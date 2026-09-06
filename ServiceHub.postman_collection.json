@@ -1,0 +1,243 @@
+{
+  "info": {
+    "name": "ServiceHub APF1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Especialidades - Listar",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "http://localhost:8080/api/especialidades"
+        }
+      }
+    },
+    {
+      "name": "Clientes - Crear",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Juan\",\n  \"apellido\": \"Perez\",\n  \"dni\": \"12345678\",\n  \"email\": \"juan@test.com\",\n  \"telefono\": \"999888777\",\n  \"direccion\": \"Av. Lima 123\",\n  \"distrito\": \"Lima\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/clientes"
+        }
+      }
+    },
+    {
+      "name": "Clientes - Listar",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "http://localhost:8080/api/clientes"
+        }
+      }
+    },
+    {
+      "name": "Clientes - Actualizar",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Juan Carlos\",\n  \"apellido\": \"Perez Garcia\",\n  \"dni\": \"12345678\",\n  \"email\": \"juancarlos@test.com\",\n  \"telefono\": \"999777666\",\n  \"direccion\": \"Av. Lima 456\",\n  \"distrito\": \"Lima\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/clientes/1"
+        }
+      }
+    },
+    {
+      "name": "Clientes - Eliminar",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "http://localhost:8080/api/clientes/1"
+        }
+      }
+    },
+    {
+      "name": "Tecnicos - Crear INFORMATICA Lima",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Carlos\",\n  \"apellido\": \"Tech\",\n  \"dni\": \"87654321\",\n  \"telefono\": \"999111222\",\n  \"email\": \"carlos@servicehub.com\",\n  \"especialidadId\": 1,\n  \"distrito\": \"Lima\",\n  \"calificacion\": 4.8\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/tecnicos"
+        }
+      }
+    },
+    {
+      "name": "Tecnicos - Actualizar",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Carlos Alberto\",\n  \"apellido\": \"Tech Lopez\",\n  \"dni\": \"87654321\",\n  \"telefono\": \"999333444\",\n  \"email\": \"carlos.tech@servicehub.com\",\n  \"especialidadId\": 1,\n  \"distrito\": \"Lima\",\n  \"calificacion\": 4.9\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/tecnicos/1"
+        }
+      }
+    },
+    {
+      "name": "Tecnicos - Eliminar",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "http://localhost:8080/api/tecnicos/1"
+        }
+      }
+    },
+    {
+      "name": "Solicitudes - Crear",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"titulo\": \"Reparación laptop no enciende\",\n  \"descripcion\": \"Laptop Dell Inspiron no enciende, posible falla de placa madre\",\n  \"direccionServicio\": \"Av. Lima 123\",\n  \"distrito\": \"Lima\",\n  \"prioridad\": \"ALTA\",\n  \"clienteId\": 1,\n  \"especialidadRequeridaId\": 1\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/solicitudes"
+        }
+      }
+    },
+    {
+      "name": "Solicitudes - Listar",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "http://localhost:8080/api/solicitudes"
+        }
+      }
+    },
+    {
+      "name": "Solicitudes - Asignar Auto",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "http://localhost:8080/api/solicitudes/1/asignar-auto"
+        }
+      }
+    },
+    {
+      "name": "Solicitudes - Asignar Manual",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tecnicoId\": 1\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/solicitudes/1/asignar"
+        }
+      }
+    },
+    {
+      "name": "Solicitudes - Diagnosticar",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"diagnostico\": \"Falla en placa madre, requiere reemplazo de componente. Tiempo estimado: 2 horas.\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/solicitudes/1/diagnostico"
+        }
+      }
+    },
+    {
+      "name": "Solicitudes - Completar",
+      "request": {
+        "method": "PUT",
+        "url": {
+          "raw": "http://localhost:8080/api/solicitudes/1/completar"
+        }
+      }
+    },
+    {
+      "name": "Solicitudes - Cancelar",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "http://localhost:8080/api/solicitudes/1"
+        }
+      }
+    },
+    {
+      "name": "ERROR - Completar solicitud SOLICITADA (debe dar 409)",
+      "request": {
+        "method": "PUT",
+        "url": {
+          "raw": "http://localhost:8080/api/solicitudes/1/completar"
+        },
+        "description": "Caso de error: intentar completar una solicitud que aún está en estado SOLICITADA. Debe devolver 409 Conflict."
+      }
+    },
+    {
+      "name": "ERROR - Diagnosticar solicitud SOLICITADA (debe dar 409)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"diagnostico\": \"Este diagnóstico no debería aplicarse porque la solicitud no está ASIGNADA\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/solicitudes/1/diagnostico"
+        },
+        "description": "Caso de error: intentar diagnosticar una solicitud en estado SOLICITADA. Debe devolver 409 Conflict."
+      }
+    }
+  ]
+}

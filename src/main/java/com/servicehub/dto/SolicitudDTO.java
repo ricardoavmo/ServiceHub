@@ -1,0 +1,92 @@
+package com.servicehub.dto;
+
+import com.servicehub.model.EstadoSolicitud;
+import com.servicehub.model.Prioridad;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+
+/** DTOs de transferencia para SolicitudServicio: creación, respuesta, asignación y diagnóstico. */
+public class SolicitudDTO {
+
+    /** Datos requeridos para crear una nueva solicitud de servicio. */
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class CreateRequest {
+        @NotBlank
+        @Size(min = 5, max = 255)
+        private String titulo;
+        @NotBlank
+        @Size(min = 10, max = 1000)
+        private String descripcion;
+        @NotBlank
+        private String direccionServicio;
+        @NotBlank
+        private String distrito;
+        @NotNull
+        private Prioridad prioridad;
+        @NotNull
+        private Long clienteId;
+        @NotNull
+        private Long especialidadRequeridaId;
+    }
+
+    /** Respuesta completa de una solicitud (lectura). */
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Response {
+        private Long id;
+        private String titulo;
+        private String descripcion;
+        private String direccionServicio;
+        private String distrito;
+        private Prioridad prioridad;
+        private EstadoSolicitud estado;
+        private LocalDateTime fechaSolicitud;
+        private LocalDateTime fechaAsignacion;
+        private LocalDateTime fechaCompletada;
+        private Long clienteId;
+        private String clienteNombre;
+        private Long especialidadRequeridaId;
+        private String especialidadNombre;
+        private Long tecnicoAsignadoId;
+        private String tecnicoNombre;
+        private String diagnostico;
+    }
+
+    /** Datos para asignación manual de un técnico a una solicitud. */
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class AsignacionRequest {
+        @NotNull
+        private Long tecnicoId;
+    }
+
+    /** Datos para registrar el diagnóstico de una solicitud asignada. */
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class DiagnosticoRequest {
+        @NotBlank(message = "El diagnóstico es obligatorio")
+        @Size(min = 10, max = 2000, message = "El diagnóstico debe tener entre 10 y 2000 caracteres")
+        private String diagnostico;
+    }
+}
