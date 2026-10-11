@@ -48,5 +48,16 @@ public class DataInitializer implements CommandLineRunner {
                                         .build());
                         System.out.println(">> Usuario ADMIN precargado (admin / admin123)");
                 }
+
+                // Carga inicial idempotente de usuario técnico para pruebas de rol TECNICO
+                if (!usuarioRepository.existsByUsername("tecnico")) {
+                        usuarioRepository.save(Usuario.builder()
+                                        .username("tecnico")
+                                        .password(passwordEncoder.encode("tecnico123"))
+                                        .rol(Rol.TECNICO)
+                                        .activo(true)
+                                        .build());
+                        System.out.println(">> Usuario TECNICO precargado (tecnico / tecnico123)");
+                }
         }
 }
