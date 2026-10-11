@@ -114,7 +114,7 @@ class ClienteServiceTest {
                 .email("juan@test.com").activo(true).build();
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
         when(solicitudRepository.findByClienteId(1L)).thenReturn(List.of());
-        when(usuarioRepository.findAll()).thenReturn(List.of());
+        when(usuarioRepository.findByClienteId(1L)).thenReturn(Optional.empty());
 
         clienteService.eliminar(1L);
 

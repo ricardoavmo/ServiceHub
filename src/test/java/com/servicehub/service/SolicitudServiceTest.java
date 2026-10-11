@@ -54,7 +54,7 @@ class SolicitudServiceTest {
         @BeforeEach
         void setUp() {
                 cliente = Cliente.builder().id(1L).nombre("Juan").apellido("Perez").dni("12345678")
-                                .email("juan@test.com").direccion("Av. Lima 123").distrito("Lima").build();
+                                .email("juan@test.com").direccion("Av. Lima 123").distrito("Lima").activo(true).build();
                 informatica = Especialidad.builder().id(10L).nombre("INFORMATICA").descripcion("Soporte PCs").build();
                 tecnicoLima = Tecnico.builder().id(100L).nombre("Carlos").apellido("Tech").dni("87654321")
                                 .especialidad(informatica).estado(EstadoTecnico.DISPONIBLE).distrito("Lima")
@@ -102,6 +102,21 @@ class SolicitudServiceTest {
                 assertThatThrownBy(() -> solicitudService.crear(req))
                                 .isInstanceOf(ResourceNotFoundException.class)
                                 .hasMessageContaining("Cliente no encontrado");
+        }
+
+        @Test
+        @DisplayName("Crear solicitud con cliente inactivo debe lanzar IllegalStateException")
+        void crearSolicitud_conClienteInactivo_debeLanzarExcepcion() {
+                Cliente clienteInactivo = Cliente.builder().id(2L).nombre("Ana").activo(false).build();
+                SolicitudDTO.CreateRequest req = SolicitudDTO.CreateRequest.builder()
+                                .titulo("Falla wifi").descripcion("No hay internet")
+                                .direccionServicio("Av. Lima 123").distrito("Lima")
+                                .prioridad(Prioridad.MEDIA).clienteId(2L).especialidadRequeridaId(10L).build();
+                when(clienteRepository.findById(2L)).thenReturn(Optional.of(clienteInactivo));
+
+                assertThatThrownBy(() -> solicitudService.crear(req))
+                                .isInstanceOf(IllegalStateException.class)
+                                .hasMessageContaining("está inactivo");
         }
 
         @Test

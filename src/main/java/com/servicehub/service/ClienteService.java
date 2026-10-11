@@ -43,7 +43,7 @@ public class ClienteService {
         return toDTO(findEntity(id));
     }
 
-    /** Registra un nuevo cliente validando unicidad de DNI y email. */
+    /** Registra un nuevo cliente validando unicidad de DNI y email. Si el usuario actual es CLIENTE, enlaza su perfil. */
     @Transactional
     public ClienteDTO crear(ClienteDTO dto) {
         if (clienteRepository.existsByDni(dto.getDni())) {
@@ -54,7 +54,21 @@ public class ClienteService {
         }
         Cliente cliente = toEntity(dto);
         cliente.setActivo(true);
-        return toDTO(clienteRepository.save(cliente));
+        Cliente guardado = clienteRepository.save(cliente);
+
+        // Si la petición proviene de un usuario autenticado con rol CLIENTE, vincular su perfil de usuario
+        org.springframework.security.core.Authentication auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
+            usuarioRepository.findByUsername(auth.getName()).ifPresent(usuario -> {
+                if (usuario.getRol() == com.servicehub.model.Rol.CLIENTE && usuario.getCliente() == null) {
+                    usuario.setCliente(guardado);
+                    usuarioRepository.save(usuario);
+                }
+            });
+        }
+
+        return toDTO(guardado);
     }
 
     /** Actualiza los datos de un cliente existente. */
@@ -90,21 +104,26 @@ public class ClienteService {
         clienteRepository.save(cliente);
 
         // Si tiene un Usuario vinculado, revocar su acceso (activo = false)
-        usuarioRepository.findAll().stream()
-                .filter(u -> u.getCliente() != null && u.getCliente().getId().equals(id))
-                .findFirst()
-                .ifPresent(u -> {
-                    u.setActivo(false);
-                    usuarioRepository.save(u);
-                });
+        usuarioRepository.findByClienteId(id).ifPresent(u -> {
+            u.setActivo(false);
+            usuarioRepository.save(u);
+        });
     }
 
-    /** Reactiva un cliente previamente dado de baja. */
+    /** Reactiva un cliente previamente dado de baja y reactiva su Usuario vinculado si existe. */
     @Transactional
     public ClienteDTO reactivar(Long id) {
         Cliente cliente = findEntity(id);
         cliente.setActivo(true);
-        return toDTO(clienteRepository.save(cliente));
+        Cliente reactivado = clienteRepository.save(cliente);
+
+        // Si tiene un Usuario vinculado, reactivar su acceso (activo = true)
+        usuarioRepository.findByClienteId(id).ifPresent(u -> {
+            u.setActivo(true);
+            usuarioRepository.save(u);
+        });
+
+        return toDTO(reactivado);
     }
 
     /** Busca la entidad Cliente por ID o lanza ResourceNotFoundException. */

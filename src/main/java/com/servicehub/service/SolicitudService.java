@@ -68,6 +68,9 @@ public class SolicitudService {
     public SolicitudDTO.Response crear(SolicitudDTO.CreateRequest dto) {
         Cliente cliente = clienteRepository.findById(dto.getClienteId())
                 .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado id: " + dto.getClienteId()));
+        if (!cliente.isActivo()) {
+            throw new IllegalStateException("El cliente id: " + dto.getClienteId() + " está inactivo y no puede crear solicitudes");
+        }
         Especialidad esp = especialidadRepository.findById(dto.getEspecialidadRequeridaId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Especialidad no encontrada id: " + dto.getEspecialidadRequeridaId()));
