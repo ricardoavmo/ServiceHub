@@ -45,6 +45,13 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", "Forbidden", "message", "Acceso denegado: no cuenta con el rol o permisos necesarios"));
     }
 
+    /** DataIntegrityViolationException → 409 Conflict (violaciones de unicidad o restricciones de BD). */
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, String>> handleDataIntegrity(org.springframework.dao.DataIntegrityViolationException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Conflicto de integridad: registro duplicado o violación de clave foránea"));
+    }
+
     /** Errores de validación @Valid → 400 Bad Request con detalle por campo. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {

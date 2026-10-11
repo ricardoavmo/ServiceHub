@@ -32,7 +32,7 @@ public class EspecialidadController {
     /** POST /api/especialidades → crea una nueva especialidad (solo ADMIN). */
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Especialidad> crear(@RequestBody Especialidad esp) {
+    public ResponseEntity<Especialidad> crear(@jakarta.validation.Valid @RequestBody Especialidad esp) {
         return ResponseEntity.status(HttpStatus.CREATED).body(especialidadRepository.save(esp));
     }
 }

@@ -30,6 +30,7 @@ public class Especialidad {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @jakarta.validation.constraints.NotBlank(message = "El nombre de la especialidad es obligatorio")
     @Column(nullable = false, unique = true, length = 100)
     private String nombre; // Ej: INFORMATICA, REDES, SOPORTE
 

@@ -74,7 +74,7 @@ Al inicializar la aplicación ([DataInitializer.java](src/main/java/com/serviceh
 - Incluye 29 pruebas unitarias y de integración pasando al 100% (incluye prueba de Rollback atómico en [TransaccionRollbackIntegrationTest.java](src/test/java/com/servicehub/service/TransaccionRollbackIntegrationTest.java)).
 
 ### Colección de Pruebas en Postman
-- **Archivo de Colección:** [ServiceHub.postman_collection.json](ServiceHub.postman_collection.json) (Contiene 25 peticiones organizadas por carpetas: Auth, RBAC 401/403/200, Consultas JPQL, Rollback y Baja Lógica).
+- **Archivo de Colección:** [ServiceHub.postman_collection.json](ServiceHub.postman_collection.json) (Contiene 29 peticiones organizadas por carpetas: Preparación Base, Auth, RBAC 401/403/200, Solicitudes, Consultas JPQL, Rollback y Baja Lógica).
 - **Guía de Capturas y Evidencias:** [docs/Postman_Avance2.md](docs/Postman_Avance2.md).
 - Al hacer Login en Postman, el token se autoguarda en las variables `tokenAdmin`, `tokenTecnico` y `tokenCliente`.
 
