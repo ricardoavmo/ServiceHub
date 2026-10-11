@@ -1,5 +1,6 @@
 package com.servicehub.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -10,12 +11,16 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Entidad Técnico: especialidad, disponibilidad, distrito y métricas de rendimiento. */
 @Entity
@@ -65,8 +70,8 @@ public class Tecnico {
     @Builder.Default
     private Integer serviciosCompletados = 0;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
-    @jakarta.persistence.OneToMany(mappedBy = "tecnicoAsignado")
+    @JsonIgnore
+    @OneToMany(mappedBy = "tecnicoAsignado")
     @Builder.Default
-    private java.util.List<SolicitudServicio> solicitudesAsignadas = new java.util.ArrayList<>();
+    private List<SolicitudServicio> solicitudesAsignadas = new ArrayList<>();
 }

@@ -1,16 +1,21 @@
 package com.servicehub.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Entidad Cliente: datos personales, dirección y distrito para asignación. */
 @Entity
@@ -46,8 +51,8 @@ public class Cliente {
     @Column(length = 50)
     private String distrito; // para criterio ubicación
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
-    @jakarta.persistence.OneToMany(mappedBy = "cliente")
+    @JsonIgnore
+    @OneToMany(mappedBy = "cliente")
     @Builder.Default
-    private java.util.List<SolicitudServicio> solicitudes = new java.util.ArrayList<>();
+    private List<SolicitudServicio> solicitudes = new ArrayList<>();
 }
