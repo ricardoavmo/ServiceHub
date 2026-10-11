@@ -1,243 +1,773 @@
 {
   "info": {
-    "name": "ServiceHub APF1",
+    "name": "ServiceHub APF2 - Completa",
+    "description": "Colección completa para el Avance de Portafolio 2 (APF2): Autenticación JWT, RBAC (@PreAuthorize), Consultas JPQL, Transacciones/Rollback y Baja Lógica.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "tokenAdmin",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tokenTecnico",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tokenCliente",
+      "value": "",
+      "type": "string"
+    }
+  ],
   "item": [
     {
-      "name": "Especialidades - Listar",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "http://localhost:8080/api/especialidades"
-        }
-      }
-    },
-    {
-      "name": "Clientes - Crear",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+      "name": "01 - Autenticación (Auth)",
+      "item": [
+        {
+          "name": "01. Register - Nuevo Cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var data = pm.response.json();",
+                  "    pm.collectionVariables.set('tokenCliente', data.token);",
+                  "    pm.environment.set('tokenCliente', data.token);",
+                  "    console.log('tokenCliente guardado: ' + data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"cliente_apf2\",\n  \"password\": \"cliente123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            }
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"nombre\": \"Juan\",\n  \"apellido\": \"Perez\",\n  \"dni\": \"12345678\",\n  \"email\": \"juan@test.com\",\n  \"telefono\": \"999888777\",\n  \"direccion\": \"Av. Lima 123\",\n  \"distrito\": \"Lima\"\n}"
         },
-        "url": {
-          "raw": "http://localhost:8080/api/clientes"
-        }
-      }
-    },
-    {
-      "name": "Clientes - Listar",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "http://localhost:8080/api/clientes"
-        }
-      }
-    },
-    {
-      "name": "Clientes - Actualizar",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+        {
+          "name": "02. Login - ADMIN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var data = pm.response.json();",
+                  "    pm.collectionVariables.set('tokenAdmin', data.token);",
+                  "    pm.environment.set('tokenAdmin', data.token);",
+                  "    console.log('tokenAdmin guardado: ' + data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"nombre\": \"Juan Carlos\",\n  \"apellido\": \"Perez Garcia\",\n  \"dni\": \"12345678\",\n  \"email\": \"juancarlos@test.com\",\n  \"telefono\": \"999777666\",\n  \"direccion\": \"Av. Lima 456\",\n  \"distrito\": \"Lima\"\n}"
         },
-        "url": {
-          "raw": "http://localhost:8080/api/clientes/1"
-        }
-      }
-    },
-    {
-      "name": "Clientes - Eliminar",
-      "request": {
-        "method": "DELETE",
-        "url": {
-          "raw": "http://localhost:8080/api/clientes/1"
-        }
-      }
-    },
-    {
-      "name": "Tecnicos - Crear INFORMATICA Lima",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+        {
+          "name": "03. Login - TECNICO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var data = pm.response.json();",
+                  "    pm.collectionVariables.set('tokenTecnico', data.token);",
+                  "    pm.environment.set('tokenTecnico', data.token);",
+                  "    console.log('tokenTecnico guardado: ' + data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"tecnico\",\n  \"password\": \"tecnico123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"nombre\": \"Carlos\",\n  \"apellido\": \"Tech\",\n  \"dni\": \"87654321\",\n  \"telefono\": \"999111222\",\n  \"email\": \"carlos@servicehub.com\",\n  \"especialidadId\": 1,\n  \"distrito\": \"Lima\",\n  \"calificacion\": 4.8\n}"
         },
-        "url": {
-          "raw": "http://localhost:8080/api/tecnicos"
-        }
-      }
-    },
-    {
-      "name": "Tecnicos - Actualizar",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+        {
+          "name": "04. Login - CLIENTE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var data = pm.response.json();",
+                  "    pm.collectionVariables.set('tokenCliente', data.token);",
+                  "    pm.environment.set('tokenCliente', data.token);",
+                  "    console.log('tokenCliente guardado: ' + data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"cliente_apf2\",\n  \"password\": \"cliente123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"nombre\": \"Carlos Alberto\",\n  \"apellido\": \"Tech Lopez\",\n  \"dni\": \"87654321\",\n  \"telefono\": \"999333444\",\n  \"email\": \"carlos.tech@servicehub.com\",\n  \"especialidadId\": 1,\n  \"distrito\": \"Lima\",\n  \"calificacion\": 4.9\n}"
         },
-        "url": {
-          "raw": "http://localhost:8080/api/tecnicos/1"
-        }
-      }
-    },
-    {
-      "name": "Tecnicos - Eliminar",
-      "request": {
-        "method": "DELETE",
-        "url": {
-          "raw": "http://localhost:8080/api/tecnicos/1"
-        }
-      }
-    },
-    {
-      "name": "Solicitudes - Crear",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+        {
+          "name": "05. Login - Credenciales Incorrectas (401 Bad Credentials)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"password_errado\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"titulo\": \"Reparación laptop no enciende\",\n  \"descripcion\": \"Laptop Dell Inspiron no enciende, posible falla de placa madre\",\n  \"direccionServicio\": \"Av. Lima 123\",\n  \"distrito\": \"Lima\",\n  \"prioridad\": \"ALTA\",\n  \"clienteId\": 1,\n  \"especialidadRequeridaId\": 1\n}"
-        },
-        "url": {
-          "raw": "http://localhost:8080/api/solicitudes"
         }
-      }
+      ]
     },
     {
-      "name": "Solicitudes - Listar",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "http://localhost:8080/api/solicitudes"
-        }
-      }
-    },
-    {
-      "name": "Solicitudes - Asignar Auto",
-      "request": {
-        "method": "POST",
-        "url": {
-          "raw": "http://localhost:8080/api/solicitudes/1/asignar-auto"
-        }
-      }
-    },
-    {
-      "name": "Solicitudes - Asignar Manual",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+      "name": "02 - Pruebas RBAC y Seguridad (401, 403, 200)",
+      "item": [
+        {
+          "name": "01. 401 Unauthorized - Sin Token JWT",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes"]
+            }
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"tecnicoId\": 1\n}"
         },
-        "url": {
-          "raw": "http://localhost:8080/api/solicitudes/1/asignar"
-        }
-      }
-    },
-    {
-      "name": "Solicitudes - Diagnosticar",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+        {
+          "name": "02. 403 Forbidden - CLIENTE intenta crear Técnico (Exclusivo ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCliente}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Pedro\",\n  \"apellido\": \"Prueba\",\n  \"dni\": \"77889911\",\n  \"email\": \"pedro@test.com\",\n  \"especialidadId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tecnicos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tecnicos"]
+            }
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"diagnostico\": \"Falla en placa madre, requiere reemplazo de componente. Tiempo estimado: 2 horas.\"\n}"
         },
-        "url": {
-          "raw": "http://localhost:8080/api/solicitudes/1/diagnostico"
-        }
-      }
-    },
-    {
-      "name": "Solicitudes - Completar",
-      "request": {
-        "method": "PUT",
-        "url": {
-          "raw": "http://localhost:8080/api/solicitudes/1/completar"
-        }
-      }
-    },
-    {
-      "name": "Solicitudes - Cancelar",
-      "request": {
-        "method": "DELETE",
-        "url": {
-          "raw": "http://localhost:8080/api/solicitudes/1"
-        }
-      }
-    },
-    {
-      "name": "ERROR - Completar solicitud SOLICITADA (debe dar 409)",
-      "request": {
-        "method": "PUT",
-        "url": {
-          "raw": "http://localhost:8080/api/solicitudes/1/completar"
-        },
-        "description": "Caso de error: intentar completar una solicitud que aún está en estado SOLICITADA. Debe devolver 409 Conflict."
-      }
-    },
-    {
-      "name": "ERROR - Diagnosticar solicitud SOLICITADA (debe dar 409)",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+        {
+          "name": "03. 403 Forbidden - TECNICO intenta reasignar solicitud (Exclusivo ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTecnico}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tecnicoId\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/1/reasignar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes", "1", "reasignar"]
+            }
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"diagnostico\": \"Este diagnóstico no debería aplicarse porque la solicitud no está ASIGNADA\"\n}"
         },
-        "url": {
-          "raw": "http://localhost:8080/api/solicitudes/1/diagnostico"
+        {
+          "name": "04. 200 OK - CLIENTE lista solicitudes con su token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCliente}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes"]
+            }
+          }
         },
-        "description": "Caso de error: intentar diagnosticar una solicitud en estado SOLICITADA. Debe devolver 409 Conflict."
-      }
+        {
+          "name": "05. 200 OK - TECNICO lista especialidades",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTecnico}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/especialidades",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "especialidades"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Consultas JPQL (@Query)",
+      "item": [
+        {
+          "name": "01. JPQL - Solicitudes por Estado y Distrito",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/filtro/estado-distrito?estado=SOLICITADA&distrito=Lima",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes", "filtro", "estado-distrito"],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "SOLICITADA"
+                },
+                {
+                  "key": "distrito",
+                  "value": "Lima"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "02. JPQL - Solicitudes por Rango de Fechas (Semiabierto)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/filtro/fechas?desde=2026-01-01&hasta=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes", "filtro", "fechas"],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "2026-01-01"
+                },
+                {
+                  "key": "hasta",
+                  "value": "2026-12-31"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "03. JPQL - Solicitudes por Especialidad Requerida",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/filtro/especialidad/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes", "filtro", "especialidad", "1"]
+            }
+          }
+        },
+        {
+          "name": "04. JPQL - Técnicos por Calificación Mínima",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCliente}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tecnicos/calificacion-minima?min=4.0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tecnicos", "calificacion-minima"],
+              "query": [
+                {
+                  "key": "min",
+                  "value": "4.0"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Transaccionalidad y Rollback (@Transactional)",
+      "item": [
+        {
+          "name": "01. Crear Solicitud Base (para prueba de reasignación)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCliente}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Reparación Servidor\",\n  \"descripcion\": \"Revisión de fallo de arranque\",\n  \"direccionServicio\": \"Av. Central 500\",\n  \"distrito\": \"Lima\",\n  \"prioridad\": \"ALTA\",\n  \"clienteId\": 1,\n  \"especialidadRequeridaId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes"]
+            }
+          }
+        },
+        {
+          "name": "02. Asignar Técnico 1 a la Solicitud (Estado ASIGNADA)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tecnicoId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/1/asignar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes", "1", "asignar"]
+            }
+          }
+        },
+        {
+          "name": "03. Reasignación Fallida (Rollback Atómico - 404/409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tecnicoId\": 9999\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/1/reasignar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes", "1", "reasignar"]
+            }
+          }
+        },
+        {
+          "name": "04. Verificar Técnico 1 Sigue OCUPADO (Evidencia del Rollback)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tecnicos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tecnicos", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Baja Lógica y Reactivación (Soft Delete)",
+      "item": [
+        {
+          "name": "01. Crear Perfil Cliente (Enlaza Usuario si es CLIENTE)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCliente}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Roberto\",\n  \"apellido\": \"Gomez\",\n  \"dni\": \"88776655\",\n  \"email\": \"roberto.apf2@test.com\",\n  \"telefono\": \"987654321\",\n  \"direccion\": \"Jr. Los Pinos 123\",\n  \"distrito\": \"Lima\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"]
+            }
+          }
+        },
+        {
+          "name": "02. Desactivar Cliente (Baja Lógica - 204 No Content)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "1"]
+            }
+          }
+        },
+        {
+          "name": "03. Cliente Inactivo intenta crear solicitud (409 Conflict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Falla en oficina\",\n  \"descripcion\": \"Revisión eléctrica\",\n  \"direccionServicio\": \"Av. Principal 100\",\n  \"distrito\": \"Lima\",\n  \"prioridad\": \"MEDIA\",\n  \"clienteId\": 1,\n  \"especialidadRequeridaId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes"]
+            }
+          }
+        },
+        {
+          "name": "04. Reactivar Cliente (PATCH 200 OK)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/1/reactivar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "1", "reactivar"]
+            }
+          }
+        },
+        {
+          "name": "05. Desactivar Técnico (Baja Lógica INACTIVO)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tecnicos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tecnicos", "1"]
+            }
+          }
+        },
+        {
+          "name": "06. Reactivar Técnico (PATCH 200 OK)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tecnicos/1/reactivar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tecnicos", "1", "reactivar"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - CRUDs Base (Clientes, Técnicos, Especialidades)",
+      "item": [
+        {
+          "name": "Especialidades - Listar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/especialidades",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "especialidades"]
+            }
+          }
+        },
+        {
+          "name": "Especialidades - Crear",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"REFRIGERACION\",\n  \"descripcion\": \"Mantenimiento de sistemas de frío y aire acondicionado\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/especialidades",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "especialidades"]
+            }
+          }
+        },
+        {
+          "name": "Clientes - Listar Activos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"]
+            }
+          }
+        },
+        {
+          "name": "Técnicos - Listar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tecnicos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tecnicos"]
+            }
+          }
+        },
+        {
+          "name": "Técnicos - Registrar (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Martin\",\n  \"apellido\": \"Salas\",\n  \"dni\": \"55443322\",\n  \"telefono\": \"988776655\",\n  \"email\": \"martin.salas@servicehub.com\",\n  \"especialidadId\": 1,\n  \"distrito\": \"Lima\",\n  \"calificacion\": 4.9\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tecnicos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tecnicos"]
+            }
+          }
+        },
+        {
+          "name": "Solicitudes - Diagnóstico (Técnico)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTecnico}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"diagnostico\": \"Se verificó cortocircuito en fuente conmutada. Requiere cambio de fusibles.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/1/diagnostico",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes", "1", "diagnostico"]
+            }
+          }
+        },
+        {
+          "name": "Solicitudes - Completar (Técnico)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTecnico}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/1/completar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "solicitudes", "1", "completar"]
+            }
+          }
+        }
+      ]
     }
   ]
 }
