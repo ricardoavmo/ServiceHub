@@ -45,4 +45,9 @@ public class Cliente {
 
     @Column(length = 50)
     private String distrito; // para criterio ubicación
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @jakarta.persistence.OneToMany(mappedBy = "cliente")
+    @Builder.Default
+    private java.util.List<SolicitudServicio> solicitudes = new java.util.ArrayList<>();
 }

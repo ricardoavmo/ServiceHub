@@ -30,4 +30,9 @@ public class Especialidad {
 
     @Column(length = 255)
     private String descripcion;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @jakarta.persistence.OneToMany(mappedBy = "especialidad")
+    @Builder.Default
+    private java.util.List<Tecnico> tecnicos = new java.util.ArrayList<>();
 }

@@ -64,4 +64,9 @@ public class Tecnico {
     @Column
     @Builder.Default
     private Integer serviciosCompletados = 0;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @jakarta.persistence.OneToMany(mappedBy = "tecnicoAsignado")
+    @Builder.Default
+    private java.util.List<SolicitudServicio> solicitudesAsignadas = new java.util.ArrayList<>();
 }
