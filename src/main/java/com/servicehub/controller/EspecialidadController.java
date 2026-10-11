@@ -5,6 +5,7 @@ import com.servicehub.repository.EspecialidadRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,12 +24,14 @@ public class EspecialidadController {
 
     /** GET /api/especialidades → lista todas las especialidades. */
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
     public List<Especialidad> listar() {
         return especialidadRepository.findAll();
     }
 
-    /** POST /api/especialidades → crea una nueva especialidad. */
+    /** POST /api/especialidades → crea una nueva especialidad (solo ADMIN). */
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Especialidad> crear(@RequestBody Especialidad esp) {
         return ResponseEntity.status(HttpStatus.CREATED).body(especialidadRepository.save(esp));
     }
