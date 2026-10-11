@@ -43,5 +43,9 @@ public class ClienteDTO {
     private String distrito;
 
     @Builder.Default
-    private boolean activo = true;
+    private Boolean activo = true;
+
+    public boolean isActivo() {
+        return activo != null && activo;
+    }
 }
