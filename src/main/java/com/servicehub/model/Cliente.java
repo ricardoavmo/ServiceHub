@@ -51,6 +51,10 @@ public class Cliente {
     @Column(length = 50)
     private String distrito; // para criterio ubicación
 
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    @Builder.Default
+    private boolean activo = true;
+
     @JsonIgnore
     @OneToMany(mappedBy = "cliente")
     @Builder.Default

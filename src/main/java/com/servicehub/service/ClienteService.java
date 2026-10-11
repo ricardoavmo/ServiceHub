@@ -3,28 +3,42 @@ package com.servicehub.service;
 import com.servicehub.dto.ClienteDTO;
 import com.servicehub.exception.ResourceNotFoundException;
 import com.servicehub.model.Cliente;
+import com.servicehub.model.EstadoSolicitud;
 import com.servicehub.repository.ClienteRepository;
 import com.servicehub.repository.SolicitudRepository;
+import com.servicehub.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** Servicio de negocio para clientes: CRUD completo con validaciones de unicidad (DNI, email). */
+/** Servicio de negocio para clientes: CRUD con baja lógica (soft delete) y validaciones de integridad. */
 @Service
-@RequiredArgsConstructor // IoC: inyección por constructor (recomendado)
+@RequiredArgsConstructor
 public class ClienteService {
 
     private final ClienteRepository clienteRepository;
     private final SolicitudRepository solicitudRepository;
+    private final UsuarioRepository usuarioRepository;
 
-    /** Lista todos los clientes registrados. */
+    /** Lista todos los clientes activos por defecto. */
+    @Transactional(readOnly = true)
     public List<ClienteDTO> listar() {
-        return clienteRepository.findAll().stream().map(this::toDTO).toList();
+        return listar(false);
+    }
+
+    /** Lista clientes activos por defecto, o todos si se solicita incluir inactivos. */
+    @Transactional(readOnly = true)
+    public List<ClienteDTO> listar(boolean incluirInactivos) {
+        if (incluirInactivos) {
+            return clienteRepository.findAll().stream().map(this::toDTO).toList();
+        }
+        return clienteRepository.findByActivoTrue().stream().map(this::toDTO).toList();
     }
 
     /** Obtiene un cliente por su ID o lanza ResourceNotFoundException. */
+    @Transactional(readOnly = true)
     public ClienteDTO obtenerPorId(Long id) {
         return toDTO(findEntity(id));
     }
@@ -39,6 +53,7 @@ public class ClienteService {
             throw new IllegalArgumentException("Ya existe cliente con email: " + dto.getEmail());
         }
         Cliente cliente = toEntity(dto);
+        cliente.setActivo(true);
         return toDTO(clienteRepository.save(cliente));
     }
 
@@ -55,15 +70,41 @@ public class ClienteService {
         return toDTO(clienteRepository.save(cliente));
     }
 
-    /** Elimina un cliente; lanza IllegalStateException si tiene solicitudes asociadas. */
+    /** Baja lógica (Soft Delete): desactiva el cliente y revoca el acceso de su Usuario asociado. */
     @Transactional
     public void eliminar(Long id) {
         Cliente cliente = findEntity(id);
-        if (solicitudRepository.existsByClienteId(id)) {
+
+        // Bloquear desactivación si tiene solicitudes abiertas o en proceso
+        boolean tieneSolicitudesEnProceso = solicitudRepository.findByClienteId(id).stream()
+                .anyMatch(s -> s.getEstado() == EstadoSolicitud.SOLICITADA
+                        || s.getEstado() == EstadoSolicitud.ASIGNADA
+                        || s.getEstado() == EstadoSolicitud.EN_PROCESO);
+
+        if (tieneSolicitudesEnProceso) {
             throw new IllegalStateException(
-                    "No se puede eliminar el cliente id: " + id + " porque tiene solicitudes asociadas");
+                    "No se puede desactivar el cliente id: " + id + " porque tiene solicitudes en proceso o pendientes");
         }
-        clienteRepository.delete(cliente);
+
+        cliente.setActivo(false);
+        clienteRepository.save(cliente);
+
+        // Si tiene un Usuario vinculado, revocar su acceso (activo = false)
+        usuarioRepository.findAll().stream()
+                .filter(u -> u.getCliente() != null && u.getCliente().getId().equals(id))
+                .findFirst()
+                .ifPresent(u -> {
+                    u.setActivo(false);
+                    usuarioRepository.save(u);
+                });
+    }
+
+    /** Reactiva un cliente previamente dado de baja. */
+    @Transactional
+    public ClienteDTO reactivar(Long id) {
+        Cliente cliente = findEntity(id);
+        cliente.setActivo(true);
+        return toDTO(clienteRepository.save(cliente));
     }
 
     /** Busca la entidad Cliente por ID o lanza ResourceNotFoundException. */
@@ -77,7 +118,9 @@ public class ClienteService {
         return ClienteDTO.builder()
                 .id(c.getId()).nombre(c.getNombre()).apellido(c.getApellido())
                 .dni(c.getDni()).email(c.getEmail()).telefono(c.getTelefono())
-                .direccion(c.getDireccion()).distrito(c.getDistrito()).build();
+                .direccion(c.getDireccion()).distrito(c.getDistrito())
+                .activo(c.isActivo())
+                .build();
     }
 
     /** Convierte DTO a entidad Cliente (para creación). */
@@ -85,6 +128,8 @@ public class ClienteService {
         return Cliente.builder()
                 .nombre(dto.getNombre()).apellido(dto.getApellido())
                 .dni(dto.getDni()).email(dto.getEmail()).telefono(dto.getTelefono())
-                .direccion(dto.getDireccion()).distrito(dto.getDistrito()).build();
+                .direccion(dto.getDireccion()).distrito(dto.getDistrito())
+                .activo(true)
+                .build();
     }
 }

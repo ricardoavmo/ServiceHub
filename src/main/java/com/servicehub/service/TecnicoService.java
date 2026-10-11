@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** Servicio de negocio para técnicos: CRUD, filtrado por disponibilidad y resolución de especialidad. */
+/** Servicio de negocio para técnicos: CRUD con baja lógica (EstadoTecnico.INACTIVO) y consultas JPQL. */
 @Service
 @RequiredArgsConstructor
 public class TecnicoService {
@@ -21,17 +21,39 @@ public class TecnicoService {
     private final TecnicoRepository tecnicoRepository;
     private final EspecialidadRepository especialidadRepository;
 
-    /** Lista todos los técnicos registrados. */
+    /** Lista todos los técnicos activos por defecto. */
+    @Transactional(readOnly = true)
     public List<TecnicoDTO> listar() {
-        return tecnicoRepository.findAll().stream().map(this::toDTO).toList();
+        return listar(false);
+    }
+
+    /** Lista técnicos activos por defecto, o todos si se solicita incluir inactivos. */
+    @Transactional(readOnly = true)
+    public List<TecnicoDTO> listar(boolean incluirInactivos) {
+        if (incluirInactivos) {
+            return tecnicoRepository.findAll().stream().map(this::toDTO).toList();
+        }
+        return tecnicoRepository.findAll().stream()
+                .filter(t -> t.getEstado() != EstadoTecnico.INACTIVO)
+                .map(this::toDTO)
+                .toList();
     }
 
     /** Lista solo los técnicos con estado DISPONIBLE. */
+    @Transactional(readOnly = true)
     public List<TecnicoDTO> listarDisponibles() {
         return tecnicoRepository.findByEstado(EstadoTecnico.DISPONIBLE).stream().map(this::toDTO).toList();
     }
 
+    /** Consulta JPQL: Filtrar técnicos disponibles por calificación mínima. */
+    @Transactional(readOnly = true)
+    public List<TecnicoDTO> buscarPorCalificacionMinima(Double minCalificacion) {
+        return tecnicoRepository.buscarPorEstadoYCalificacionMinima(EstadoTecnico.DISPONIBLE, minCalificacion)
+                .stream().map(this::toDTO).toList();
+    }
+
     /** Obtiene un técnico por su ID o lanza ResourceNotFoundException. */
+    @Transactional(readOnly = true)
     public TecnicoDTO obtenerPorId(Long id) {
         return toDTO(findEntity(id));
     }
@@ -57,7 +79,7 @@ public class TecnicoService {
         return toDTO(tecnicoRepository.save(tecnico));
     }
 
-    /** Actualiza datos de un técnico existente (nombre, apellido, teléfono, email, especialidad, distrito, calificación). */
+    /** Actualiza datos de un técnico existente. */
     @Transactional
     public TecnicoDTO actualizar(Long id, TecnicoDTO dto) {
         Tecnico tecnico = findEntity(id);
@@ -77,11 +99,23 @@ public class TecnicoService {
         return toDTO(tecnicoRepository.save(tecnico));
     }
 
-    /** Elimina un técnico por su ID. */
+    /** Baja lógica (Soft Delete): cambia estado a INACTIVO; bloquea si está OCUPADO. */
     @Transactional
     public void eliminar(Long id) {
         Tecnico tecnico = findEntity(id);
-        tecnicoRepository.delete(tecnico);
+        if (tecnico.getEstado() == EstadoTecnico.OCUPADO) {
+            throw new IllegalStateException("No se puede desactivar el técnico id: " + id + " porque se encuentra OCUPADO en un servicio activo");
+        }
+        tecnico.setEstado(EstadoTecnico.INACTIVO);
+        tecnicoRepository.save(tecnico);
+    }
+
+    /** Reactiva un técnico poniéndolo nuevamente en estado DISPONIBLE. */
+    @Transactional
+    public TecnicoDTO reactivar(Long id) {
+        Tecnico tecnico = findEntity(id);
+        tecnico.setEstado(EstadoTecnico.DISPONIBLE);
+        return toDTO(tecnicoRepository.save(tecnico));
     }
 
     /** Busca la entidad Tecnico por ID o lanza ResourceNotFoundException. */
