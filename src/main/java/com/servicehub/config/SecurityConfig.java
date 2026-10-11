@@ -29,8 +29,8 @@ public class SecurityConfig {
                 // Deshabilitar CSRF para API REST stateless
                 .csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
-                // Permitir frames para la consola web de H2
-                .headers(headers -> headers.frameOptions(frame -> frame.disable()))
+                // Permitir frames del mismo origen para la consola web de H2
+                .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
                 // Manejador personalizado para respuestas 401 Unauthorized en JSON
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(customAuthenticationEntryPoint))
                 // Política de sesión sin estado (Stateless)
