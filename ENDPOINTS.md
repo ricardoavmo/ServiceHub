@@ -1,95 +1,142 @@
-# ServiceHub - Documentación Técnica Preliminar APF1
+# ServiceHub - Documentación Técnica de la API (APF2)
 
-## Arquitectura inicial
+## 1. Arquitectura del Sistema
+El backend está implementado con **Spring Boot 4.x**, utilizando una arquitectura en capas desacoplada:
+
 ```
-[Postman / Angular Futuro] -> [API REST Spring Boot :8080] -> [H2 en memoria]
-                                controller -> service -> repository -> Jpa/H2
-                                           -> DTO (validación) -> Entity
-```
-
-## Entidades (Diagrama)
-```
-Cliente 1--* SolicitudServicio *--1 Especialidad (requerida)
-Tecnico *--1 Especialidad (propia)    Solicitud *--0..1 Tecnico (asignado)
-Tecnico: estado DISPONIBLE/OCUPADO, distrito, calificacion
-Solicitud: estado SOLICITADA/ASIGNADA/EN_PROCESO/COMPLETADA, prioridad BAJA/MEDIA/ALTA/URGENTE
-```
-
-## Endpoints implementados
-
-| Método | URL | Descripción | Body entrada | Respuesta |
-|--------|-----|-------------|--------------|-----------|
-| GET | /api/especialidades | Listar especialidades | - | [ {id, nombre, descripcion} ] |
-| POST | /api/especialidades | Crear especialidad | {nombre, descripcion} | 201 + objeto |
-| GET | /api/clientes | Listar clientes | - | [ClienteDTO] |
-| GET | /api/clientes/{id} | Obtener cliente | - | ClienteDTO o 404 |
-| POST | /api/clientes | Registrar cliente | ClienteDTO (validado) | 201 + ClienteDTO |
-| GET | /api/tecnicos | Listar técnicos | - | [TecnicoDTO] |
-| GET | /api/tecnicos/disponibles | Listar disponibles | - | [TecnicoDTO] |
-| POST | /api/tecnicos | Registrar técnico | TecnicoDTO | 201 |
-| GET | /api/solicitudes | Listar solicitudes | - | [SolicitudDTO.Response] |
-| GET | /api/solicitudes/{id} | Obtener solicitud | - | SolicitudDTO.Response |
-| POST | /api/solicitudes | Crear solicitud | SolicitudDTO.CreateRequest | 201 |
-| POST | /api/solicitudes/{id}/asignar-auto | Asignación automática | - | 200 + solicitud ASIGNADA |
-| POST | /api/solicitudes/{id}/asignar | Asignación manual | {tecnicoId} | 200 |
-| PUT | /api/clientes/{id} | Actualizar cliente | ClienteDTO (validado) | 200 + ClienteDTO |
-| DELETE | /api/clientes/{id} | Eliminar cliente | - | 204 (409 si tiene solicitudes) |
-| PUT | /api/tecnicos/{id} | Actualizar técnico | TecnicoDTO (validado) | 200 + TecnicoDTO |
-| DELETE | /api/tecnicos/{id} | Eliminar técnico | - | 204 |
-| PUT | /api/solicitudes/{id}/diagnostico | Registrar diagnóstico → EN_PROCESO | {diagnostico} | 200 (409 si no está ASIGNADA) |
-| PUT | /api/solicitudes/{id}/completar | Completar solicitud → COMPLETADA | - | 200 (409 si no está EN_PROCESO) |
-| DELETE | /api/solicitudes/{id} | Cancelar solicitud (borrado lógico) | - | 200 (409 si ya COMPLETADA) |
-
-### Validaciones
-- `@NotBlank`, `@Email`, `@Size` en DTOs -> capturadas por `GlobalExceptionHandler:22` devuelve 400 con `details` por campo
-- Duplicados DNI/email -> 400
-- Técnico no disponible o especialidad no coincide -> 409/400
-
-### Ejemplos Postman
-
-**POST /api/clientes**
-```json
-{
-  "nombre": "Juan", "apellido": "Perez", "dni": "12345678",
-  "email": "juan@test.com", "telefono": "999888777",
-  "direccion": "Av. Lima 123", "distrito": "Lima"
-}
+[Postman / Cliente Frontend]
+            │ (Peticiones HTTP con Bearer JWT)
+            ▼
+┌────────────────────────────────────────────────────────┐
+│               Capa de Seguridad (Security)             │
+│   • JwtAuthenticationFilter (valida firma y activo)     │
+│   • SecurityConfig (rutas públicas y RBAC)             │
+│   • GlobalExceptionHandler (401 BadCredentials, 403)   │
+└────────────────────────────────────────────────────────┘
+            │
+            ▼
+┌────────────────────────────────────────────────────────┐
+│               Capa de Controladores (REST)             │
+│   • @PreAuthorize("hasRole('...')")                    │
+│   • Endpoints CRUD, JPQL, Ciclo de Vida y Transacciones│
+└────────────────────────────────────────────────────────┘
+            │
+            ▼
+┌────────────────────────────────────────────────────────┐
+│               Capa de Negocio (Services)               │
+│   • Reglas de negocio, @Transactional y Rollback       │
+│   • Asignación automática y Soft Delete                │
+└────────────────────────────────────────────────────────┘
+            │
+            ▼
+┌────────────────────────────────────────────────────────┐
+│               Capa de Acceso a Datos (Repositories)    │
+│   • Spring Data JPA + Consultas personalizadas @Query  │
+└────────────────────────────────────────────────────────┘
+            │
+            ▼
+┌────────────────────────────────────────────────────────┐
+│               Base de Datos Relacional                 │
+│   • MySQL (Producción / Local) / H2 (Memoria / Tests)  │
+└────────────────────────────────────────────────────────┘
 ```
 
-**POST /api/tecnicos**
-```json
-{
-  "nombre": "Carlos", "apellido": "Tech", "dni": "87654321",
-  "telefono": "999111222", "email": "carlos@servicehub.com",
-  "especialidadId": 1, "distrito": "Lima", "calificacion": 4.8
-}
-```
+---
 
-**POST /api/solicitudes**
-```json
-{
-  "titulo": "Reparación laptop no enciende",
-  "descripcion": "Laptop Dell Inspiron no enciende, posible falla de placa madre",
-  "direccionServicio": "Av. Lima 123", "distrito": "Lima",
-  "prioridad": "ALTA", "clienteId": 1, "especialidadRequeridaId": 1
-}
-```
+## 2. Seguridad y Autenticación Stateless (JWT)
 
-**POST /api/solicitudes/1/asignar-auto** -> sin body, asigna mejor técnico disponible mismo distrito+especialidad ordenado por calificación
+- **Mecanismo:** JSON Web Tokens (JJWT 0.12.6) firmados con algoritmo criptográfico HMAC-SHA256 (clave de 256 bits).
+- **Flujo:**
+  1. El cliente se autentica en `POST /api/auth/login` o se registra en `POST /api/auth/register`.
+  2. El servidor responde con un token JWT y el rol asignado.
+  3. En cada petición posterior a recursos protegidos, el cliente envía el header:
+     ```http
+     Authorization: Bearer <TOKEN_JWT>
+     ```
+  4. `JwtAuthenticationFilter` intercepta la petición, verifica la firma criptográfica, la vigencia temporal y comprueba que `userDetails.isEnabled() == true`.
+  5. `@PreAuthorize` en los controladores autoriza o deniega según el rol.
 
-## TDD
-Ver `src/test/java/com/servicehub/service/SolicitudServiceTest.java:18` comentario:
-- Se escribió test `crearSolicitud_debeAsignarEstadoSolicitada()` antes de implementar `SolicitudService.crear()`
-- Se escribieron tests de error (cliente inexistente, sin técnicos) antes de los `throw`
-- Se usa `@ExtendWith(MockitoExtension.class)` + `@Mock` + `@InjectMocks` para aislar service de repositories
+### Matriz de Roles y Permisos (RBAC)
 
-## DTO vs Entity
-DTO (Data Transfer Object) = objeto que viaja por la API. No expone la entidad JPA directamente.
-Evita exponer campos internos y permite `@Valid`. MapStruct es una librería para mapear Entity<->DTO automáticamente; para APF1 usamos mapeo manual (`toDTO`/`toEntity` en Services) para mantener simple y sin dependencias extra. Se puede migrar a MapStruct después.
+| Endpoint | Método | ADMIN | TECNICO | CLIENTE | Descripción |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| `/api/auth/**` | POST | Público | Público | Público | Registro y Login (sin token) |
+| `/api/especialidades` | GET |  |  |  | Listado de especialidades |
+| `/api/especialidades/**` | POST/PUT |  | ❌ | ❌ | Gestión de especialidades |
+| `/api/clientes` | GET |  |  | ❌ | Listado de clientes |
+| `/api/clientes/{id}` | GET |  | ❌ |  | Ver detalle de cliente |
+| `/api/clientes` | POST |  | ❌ |  | Registrar perfil (enlaza a usuario) |
+| `/api/clientes/{id}` | PUT |  | ❌ |  | Actualizar datos de cliente |
+| `/api/clientes/{id}` | DELETE |  | ❌ | ❌ | Baja lógica de cliente |
+| `/api/clientes/{id}/reactivar` | PATCH |  | ❌ | ❌ | Reactivación de cliente |
+| `/api/tecnicos` | GET |  | ❌ | ❌ | Listado completo de técnicos |
+| `/api/tecnicos/disponibles` | GET |  |  |  | Listar técnicos disponibles |
+| `/api/tecnicos/calificacion-minima` | GET |  |  |  | Filtro JPQL técnicos por nota |
+| `/api/tecnicos` | POST |  | ❌ | ❌ | Crear nuevo técnico |
+| `/api/tecnicos/{id}` | DELETE |  | ❌ | ❌ | Baja lógica técnico (INACTIVO) |
+| `/api/tecnicos/{id}/reactivar` | PATCH |  | ❌ | ❌ | Reactivación de técnico |
+| `/api/solicitudes` | GET |  |  |  | Listar solicitudes |
+| `/api/solicitudes` | POST |  | ❌ |  | Crear solicitud (bloquea si inactivo) |
+| `/api/solicitudes/{id}/asignar` | POST |  | ❌ | ❌ | Asignación manual de técnico |
+| `/api/solicitudes/{id}/asignar-auto`| POST |  | ❌ | ❌ | Asignación automática inteligente |
+| `/api/solicitudes/{id}/reasignar` | POST |  | ❌ | ❌ | Reasignación transaccional con rollback |
+| `/api/solicitudes/filtro/**` | GET |  |  |  | Filtros JPQL (fechas, distrito, etc.)|
+| `/api/solicitudes/{id}/diagnostico`| PUT |  |  | ❌ | Registrar diagnóstico técnico |
+| `/api/solicitudes/{id}/completar` | PUT |  |  | ❌ | Finalizar trabajo y liberar técnico |
+| `/api/solicitudes/{id}` | DELETE |  | ❌ |  | Cancelación lógica de solicitud |
 
-## Cómo probar sin Angular (APF1 solo back)
-```bash
-./mvnw spring-boot:run
-# H2: http://localhost:8080/h2-console (JDBC URL jdbc:h2:mem:servicehub_db, user sa)
-# Probar con Postman importando ServiceHub.postman_collection.json
-```
+---
+
+## 3. Catálogo Completo de Endpoints REST
+
+### Autenticación (`/api/auth`)
+- `POST /api/auth/register` → Registra un nuevo usuario con rol `CLIENTE`.
+- `POST /api/auth/login` → Autentica credenciales y genera token JWT.
+
+### Solicitudes de Servicio (`/api/solicitudes`)
+- `GET /api/solicitudes` → Lista solicitudes registradas.
+- `GET /api/solicitudes/{id}` → Obtiene solicitud por ID.
+- `POST /api/solicitudes` → Crea solicitud en estado `SOLICITADA` (valida cliente activo).
+- `POST /api/solicitudes/{id}/asignar` → Asigna un técnico manualmente (`ADMIN`).
+- `POST /api/solicitudes/{id}/asignar-auto` → Asignación automática por distrito y calificación (`ADMIN`).
+- `POST /api/solicitudes/{id}/reasignar` → Reasigna técnico con garantía atómica `@Transactional` (`ADMIN`).
+- `GET /api/solicitudes/filtro/estado-distrito?estado={}&distrito={}` → **JPQL** por estado y distrito.
+- `GET /api/solicitudes/filtro/fechas?desde={}&hasta={}` → **JPQL** rango semiabierto `[desde, hasta+1)`.
+- `GET /api/solicitudes/filtro/especialidad/{id}` → **JPQL** por especialidad requerida.
+- `PUT /api/solicitudes/{id}/diagnostico` → Pasa a `EN_PROCESO` y guarda diagnóstico (`TECNICO`, `ADMIN`).
+- `PUT /api/solicitudes/{id}/completar` → Pasa a `COMPLETADA` y libera técnico (`TECNICO`, `ADMIN`).
+- `DELETE /api/solicitudes/{id}` → Pasa a `CANCELADA` (baja lógica).
+
+### Técnicos (`/api/tecnicos`)
+- `GET /api/tecnicos` → Listar técnicos (filtro opcional `incluirInactivos`).
+- `GET /api/tecnicos/disponibles` → Listar técnicos en estado `DISPONIBLE`.
+- `GET /api/tecnicos/calificacion-minima?min={}` → **JPQL** técnicos con calificación >= `min`.
+- `GET /api/tecnicos/{id}` → Obtiene técnico por ID.
+- `POST /api/tecnicos` → Crea nuevo técnico en estado `DISPONIBLE`.
+- `PUT /api/tecnicos/{id}` → Actualiza datos de técnico.
+- `DELETE /api/tecnicos/{id}` → Baja lógica (pasa estado a `INACTIVO`).
+- `PATCH /api/tecnicos/{id}/reactivar` → Reactiva técnico (pasa estado a `DISPONIBLE`).
+
+### Clientes (`/api/clientes`)
+- `GET /api/clientes` → Listar clientes activos.
+- `GET /api/clientes/{id}` → Obtiene cliente por ID.
+- `POST /api/clientes` → Crea cliente (si lo llama un `CLIENTE`, vincula su `Usuario`).
+- `PUT /api/clientes/{id}` → Actualiza información del cliente.
+- `DELETE /api/clientes/{id}` → Baja lógica (`activo = false`, revoca acceso a su usuario).
+- `PATCH /api/clientes/{id}/reactivar` → Reactivación de cliente (`activo = true` y usuario reactivado).
+
+### Especialidades (`/api/especialidades`)
+- `GET /api/especialidades` → Lista especialidades disponibles.
+- `POST /api/especialidades` → Crea nueva especialidad (`ADMIN`).
+
+---
+
+## 4. Códigos de Estado HTTP y Manejo Global de Errores
+
+Traducidos de forma centralizada por `GlobalExceptionHandler`:
+- `200 OK` / `201 Created` / `204 No Content` → Operaciones exitosas.
+- `400 Bad Request` → Fallos de validación `@Valid` (Bean Validation) o datos duplicados (DNI/email).
+- `401 Unauthorized` → Token JWT ausente, alterado, expirado o credenciales erróneas en login.
+- `403 Forbidden` → Token válido pero rol sin permisos suficientes para el endpoint.
+- `404 Not Found` → Recurso no encontrado en base de datos (`ResourceNotFoundException`).
+- `409 Conflict` → Regla de negocio infringida o estado inconsistente (`IllegalStateException`).

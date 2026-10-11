@@ -3,91 +3,93 @@ Una solución integral para la coordinación eficiente de servicios técnicos ba
 
 ![Java](https://img.shields.io/badge/Java%2021-ED8B00?style=flat&logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot%204-6DB33F?style=flat&logo=springboot&logoColor=white)
+![Spring Security](https://img.shields.io/badge/Spring%20Security-6DB33F?style=flat&logo=springsecurity&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-000000?style=flat&logo=jsonwebtokens&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-C71A36?style=flat&logo=apachemaven&logoColor=white)
-![H2 Database](https://img.shields.io/badge/H2%20Database-003545?style=flat&logoColor=white)
-![JUnit 5](https://img.shields.io/badge/JUnit%205-25A162?style=flat&logo=junit5&logoColor=white)
-![Mockito](https://img.shields.io/badge/Mockito-78A731?style=flat&logo=mockito&logoColor=white)
-![Lombok](https://img.shields.io/badge/Lombok-BC252A?style=flat&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=flat&logo=mysql&logoColor=white)
+![H2 Database](https://img.shields.io/badge/H2%20Database-003545?style=flat&logo=h2&logoColor=white)
 ![Postman](https://img.shields.io/badge/Postman-FF6C37?style=flat&logo=postman&logoColor=white)
-![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)
 
-## Descripción del Proyecto
-Las empresas de servicios a domicilio suelen enfrentar problemas al coordinar manualmente la disponibilidad, especialidad y prioridad de sus técnicos para atender las solicitudes de los clientes. ServiceHub nace para automatizar este proceso. En esta primera fase del proyecto (Unidad 1 - Avance de Proyecto 1), se ha implementado el **backend a través de una API REST**, sentando las bases lógicas de registro y asignación.
+---
 
-## Alcance de esta fase (APF1)
-- **SÍ INCLUYE:** Desarrollo de API REST con Spring Boot, persistencia en memoria (H2), pruebas unitarias aplicando TDD, y colección de pruebas en Postman.
-- **NO INCLUYE (Intencional para futuras fases):** Frontend en Angular, seguridad con JWT, ni panel de dashboard visual.
+## 📌 Descripción del Proyecto
+ServiceHub automatiza la asignación y gestión integral de solicitudes de servicio técnico a domicilio. En esta segunda fase (**Avance de Portafolio 2 - APF2**), se consolida la arquitectura backend integrando:
+1. **Persistencia relacional** con Spring Data JPA y consultas avanzadas **JPQL** (`@Query`).
+2. **Atomicidad transaccional** (`@Transactional`) con demostración de rollback ante fallos.
+3. **Seguridad y Control de Acceso (RBAC)** con Spring Security, JWT (Stateless) y `@PreAuthorize`.
+4. **Baja lógica (Soft Delete)** preservando la integridad referencial histórica.
 
-## Funcionalidades implementadas
-- Registro, listado, actualización y eliminación de clientes, técnicos y especialidades.
-- Creación de solicitudes de servicio vinculando cliente y especialidad.
-- Asignación automática de técnicos basándose en la especialidad requerida, el distrito coincidente y la mejor calificación.
-- Asignación manual de un técnico a una solicitud.
-- Actualización del diagnóstico de la solicitud.
-- Cambio de estado de la solicitud (Solicitada, Asignada, En Proceso, Completada) o cancelación de la misma.
-- Validaciones de entrada en la API para evitar datos incorrectos.
+---
 
-## Estructura del Proyecto
+## 🚀 Guía de Ejecución Rápida
+
+La aplicación soporta dos perfiles de persistencia: **MySQL** (producción/local) y **H2** (en memoria para desarrollo y sustentación sin depender de MySQL instalado).
+
+### Opción A: Ejecutar con Base de Datos en Memoria (H2)
+Ideal para pruebas rápidas y demostraciones sin configurar MySQL:
+```powershell
+# En PowerShell (Windows):
+$env:SPRING_PROFILES_ACTIVE="h2"
+.\mvnw.cmd spring-boot:run
+```
+- **Consola H2 Web:** `http://localhost:8080/h2-console`
+- **JDBC URL:** `jdbc:h2:mem:servicehub_db`
+- **Usuario:** `sa` | **Password:** *(en blanco)*
+
+### Opción B: Ejecutar con MySQL Local
+Por defecto, la aplicación arranca con el perfil `mysql`.
+
+1. Asegúrate de tener tu servidor MySQL activo en el puerto `3306`.
+2. Para configurar tu contraseña de forma segura sin modificar el repositorio, crea en la raíz del proyecto un archivo llamado `secrets.properties` (ignorado por Git):
+   ```properties
+   DB_USERNAME=root
+   DB_PASSWORD=tu_password_aqui
+   ```
+3. Ejecuta la aplicación:
+   ```powershell
+   .\mvnw.cmd spring-boot:run
+   ```
+   *(La base de datos `servicehub_db` se creará automáticamente si no existe).*
+
+---
+
+## 👥 Usuarios Semilla Precargados (Demostración)
+
+Al inicializar la aplicación ([DataInitializer.java](src/main/java/com/servicehub/config/DataInitializer.java)), se precargan de forma idempotente:
+
+| Usuario | Contraseña | Rol | Descripción de Permisos |
+| :--- | :--- | :--- | :--- |
+| `admin` | `admin123` | `ADMIN` | Control total, reasignar solicitudes, crear técnicos, baja lógica. |
+| `tecnico` | `tecnico123` | `TECNICO` | Diagnosticar y completar solicitudes, consultar clientes y especialidades. |
+| *(registrado)* | *(definida)* | `CLIENTE` | Creado vía `POST /api/auth/register`, crea solicitudes y perfil. |
+
+---
+
+## 🧪 Pruebas Automatizadas y Colección Postman
+
+### Ejecución de Tests Unitarios y de Integración
+```powershell
+.\mvnw.cmd test
+```
+- Incluye 29 pruebas unitarias y de integración pasando al 100% (incluye prueba de Rollback atómico en [TransaccionRollbackIntegrationTest.java](src/test/java/com/servicehub/service/TransaccionRollbackIntegrationTest.java)).
+
+### Colección de Pruebas en Postman
+- **Archivo de Colección:** [ServiceHub.postman_collection.json](ServiceHub.postman_collection.json) (Contiene 25 peticiones organizadas por carpetas: Auth, RBAC 401/403/200, Consultas JPQL, Rollback y Baja Lógica).
+- **Guía de Capturas y Evidencias:** [docs/Postman_Avance2.md](docs/Postman_Avance2.md).
+- Al hacer Login en Postman, el token se autoguarda en las variables `tokenAdmin`, `tokenTecnico` y `tokenCliente`.
+
+---
+
+## 📁 Estructura del Proyecto
 
 ```text
 📁 src/main/java/com/servicehub/
-├── 📁 config      -> Configuraciones de inicialización de datos de prueba
-├── 📁 controller  -> Controladores REST que exponen los endpoints
-├── 📁 dto         -> Objetos de Transferencia de Datos para validaciones de entrada/salida
-├── 📁 exception   -> Manejo global de excepciones (GlobalExceptionHandler)
-├── 📁 model       -> Entidades JPA (Cliente, Tecnico, SolicitudServicio, Especialidad)
-├── 📁 repository  -> Interfaces de acceso a base de datos (Spring Data JPA)
-└── 📁 service     -> Lógica de negocio (asignación, reglas de estado, validaciones)
-
-📁 src/test/java/com/servicehub/
-└── 📁 service     -> Pruebas unitarias de la lógica de negocio (TDD)
+├── 📁 config      -> Inicialización de datos (DataInitializer) y Seguridad (SecurityConfig)
+├── 📁 controller  -> Controladores REST con @PreAuthorize (RBAC)
+├── 📁 dto         -> DTOs validados con Jakarta Bean Validation (@NotBlank, @Valid)
+├── 📁 exception   -> Manejador global de excepciones (GlobalExceptionHandler: 401, 403, 404, 409)
+├── 📁 model       -> Entidades JPA (Cliente, Tecnico, SolicitudServicio, Especialidad, Usuario)
+├── 📁 repository  -> Interfaces Spring Data JPA con consultas JPQL personalizadas (@Query)
+├── 📁 security    -> Componentes JWT (JwtService, JwtAuthenticationFilter)
+└── 📁 service     -> Servicios con reglas de negocio, @Transactional, Soft Delete y Rollback
 ```
-
-## Modelo de Datos
-El sistema se compone de 4 entidades principales:
-- **Cliente**: Registra a la persona que requiere el servicio (DNI, email, dirección). Puede tener múltiples solicitudes.
-- **Especialidad**: Define el rubro del servicio (ej. Gasfitería, Electricidad). Es requerida por la solicitud y poseída por el técnico.
-- **Tecnico**: El profesional que atiende el servicio, cuenta con una especialidad, un estado (Disponible/Ocupado), un distrito y una calificación.
-- **SolicitudServicio**: La petición generada por un cliente que requiere una especialidad en un distrito. Un técnico puede ser asignado a ella.
-
-## Endpoints principales
-
-| Método | URL | Descripción |
-|--------|-----|-------------|
-| `GET` | `/api/especialidades` | Listar especialidades |
-| `POST` | `/api/especialidades` | Crear especialidad |
-| `GET` | `/api/clientes` | Listar clientes |
-| `POST` | `/api/clientes` | Registrar cliente |
-| `GET` | `/api/tecnicos` | Listar técnicos |
-| `POST` | `/api/tecnicos` | Registrar técnico |
-| `GET` | `/api/solicitudes` | Listar solicitudes |
-| `POST` | `/api/solicitudes` | Crear solicitud |
-| `POST` | `/api/solicitudes/{id}/asignar-auto` | Asignación automática inteligente |
-| `PUT` | `/api/solicitudes/{id}/diagnostico` | Registrar diagnóstico (En Proceso) |
-| `PUT` | `/api/solicitudes/{id}/completar` | Completar solicitud |
-
-*(Para el detalle de los cuerpos de petición y respuestas, revisar la colección de Postman incluida).*
-
-## Cómo ejecutar el proyecto
-
-1. Compilar y empaquetar:
-   ```bash
-   ./mvnw clean install
-   ```
-2. Iniciar el servidor Spring Boot:
-   ```bash
-   ./mvnw spring-boot:run
-   ```
-3. La base de datos H2 está disponible en `http://localhost:8080/h2-console` (JDBC URL: `jdbc:h2:mem:servicehub_db`, user: `sa`).
-4. Para probar los endpoints, importa el archivo `ServiceHub.postman_collection.json` en Postman.
-
-## Cómo correr las pruebas
-El proyecto ha sido desarrollado bajo un enfoque **TDD** (Test-Driven Development), creando las pruebas unitarias para la lógica de negocio antes de implementarla y usando Mockito para aislar los servicios.
-Para ejecutar todas las pruebas:
-```bash
-./mvnw test
-```
-
-## Herramientas usadas en el desarrollo
-- **Postman**: Para realizar pruebas de integración manual a los endpoints expuestos.
-- **GitHub**: Para control de versiones del repositorio local y remoto.
