@@ -79,7 +79,7 @@ Al inicializar la aplicación ([DataInitializer.java](src/main/java/com/serviceh
   - Atomicidad transaccional con Rollback demostrable ([TransaccionRollbackIntegrationTest.java](src/test/java/com/servicehub/service/TransaccionRollbackIntegrationTest.java)).
 
 ### Colección de Pruebas en Postman
-- **Archivo de Colección:** [ServiceHub.postman_collection.json](ServiceHub.postman_collection.json) (Contiene **36 peticiones** organizadas en 8 carpetas: Setup, Auth con ciclo de aprobación 202/403/200, RBAC, Solicitudes, JPQL, Rollback y Baja Lógica).
+- **Archivo de Colección:** [ServiceHub.postman_collection.json](ServiceHub.postman_collection.json) (Contiene **39 peticiones** organizadas en 9 carpetas: Setup, Auth con ciclo de aprobación 202/403/200, RBAC, Solicitudes, JPQL, Rollback, Baja Lógica y CRUD).
 - **Guía de Capturas y Evidencias:** [docs/Postman_Avance2.md](docs/Postman_Avance2.md).
 - Al hacer Login en Postman, el token se autoguarda en las variables de colección `tokenAdmin`, `tokenTecnico` y `tokenCliente`.
 
