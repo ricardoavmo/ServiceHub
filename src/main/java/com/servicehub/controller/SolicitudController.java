@@ -9,6 +9,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,11 +31,21 @@ public class SolicitudController {
 
     private final SolicitudService solicitudService;
 
-    /** GET /api/solicitudes → lista todas las solicitudes. */
+    /** GET /api/solicitudes → lista todas las solicitudes (o filtradas por clienteId). */
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
-    public ResponseEntity<List<SolicitudDTO.Response>> listar() {
+    public ResponseEntity<List<SolicitudDTO.Response>> listar(@RequestParam(required = false) Long clienteId) {
+        if (clienteId != null) {
+            return ResponseEntity.ok(solicitudService.listarPorCliente(clienteId));
+        }
         return ResponseEntity.ok(solicitudService.listar());
+    }
+
+    /** GET /api/solicitudes/mis-solicitudes → lista las solicitudes asociadas al usuario autenticado. */
+    @GetMapping("/mis-solicitudes")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    public ResponseEntity<List<SolicitudDTO.Response>> misSolicitudes(Authentication auth) {
+        return ResponseEntity.ok(solicitudService.listarPorUsuario(auth.getName()));
     }
 
     /** GET /api/solicitudes/{id} → obtiene una solicitud por ID. */
@@ -120,5 +131,38 @@ public class SolicitudController {
     @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
     public ResponseEntity<SolicitudDTO.Response> cancelar(@PathVariable Long id) {
         return ResponseEntity.ok(solicitudService.cancelar(id));
+    }
+
+    /** PUT /api/solicitudes/{id}/cancelar → endpoint amigable para frontend para cancelar solicitud. */
+    @PutMapping("/{id}/cancelar")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    public ResponseEntity<SolicitudDTO.Response> cancelarPut(@PathVariable Long id) {
+        return ResponseEntity.ok(solicitudService.cancelar(id));
+    }
+
+    /** POST /api/solicitudes/{id}/foto → sube archivo de fotografía del problema (multipart/form-data). */
+    @PostMapping(value = "/{id}/foto", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    public ResponseEntity<SolicitudDTO.Response> subirFoto(
+            @PathVariable Long id,
+            @RequestParam("archivo") org.springframework.web.multipart.MultipartFile archivo) {
+        return ResponseEntity.ok(solicitudService.guardarFoto(id, archivo));
+    }
+
+    /** GET /api/solicitudes/{id}/foto → descarga/visualiza el archivo de imagen de la solicitud. */
+    @GetMapping(value = "/{id}/foto")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    public ResponseEntity<org.springframework.core.io.Resource> verFoto(@PathVariable Long id) {
+        org.springframework.core.io.Resource recurso = solicitudService.obtenerFoto(id);
+        String contentType = "image/jpeg";
+        if (recurso.getFilename() != null && recurso.getFilename().endsWith(".png")) {
+            contentType = "image/png";
+        } else if (recurso.getFilename() != null && recurso.getFilename().endsWith(".webp")) {
+            contentType = "image/webp";
+        }
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(contentType))
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + recurso.getFilename() + "\"")
+                .body(recurso);
     }
 }

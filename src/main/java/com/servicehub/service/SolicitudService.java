@@ -8,10 +8,12 @@ import com.servicehub.model.EstadoSolicitud;
 import com.servicehub.model.EstadoTecnico;
 import com.servicehub.model.SolicitudServicio;
 import com.servicehub.model.Tecnico;
+import com.servicehub.model.Usuario;
 import com.servicehub.repository.ClienteRepository;
 import com.servicehub.repository.EspecialidadRepository;
 import com.servicehub.repository.SolicitudRepository;
 import com.servicehub.repository.TecnicoRepository;
+import com.servicehub.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,11 +32,37 @@ public class SolicitudService {
     private final ClienteRepository clienteRepository;
     private final EspecialidadRepository especialidadRepository;
     private final TecnicoRepository tecnicoRepository;
+    private final UsuarioRepository usuarioRepository;
 
     /** Lista todas las solicitudes registradas. */
     @Transactional(readOnly = true)
     public List<SolicitudDTO.Response> listar() {
         return solicitudRepository.findAll().stream().map(this::toResponse).toList();
+    }
+
+    /** Lista solicitudes filtradas por cliente específico. */
+    @Transactional(readOnly = true)
+    public List<SolicitudDTO.Response> listarPorCliente(Long clienteId) {
+        return solicitudRepository.findByClienteId(clienteId).stream().map(this::toResponse).toList();
+    }
+
+    /** Lista solicitudes asociadas al usuario autenticado (si es cliente, sus solicitudes; si es técnico, sus asignadas; si es admin, todas). */
+    @Transactional(readOnly = true)
+    public List<SolicitudDTO.Response> listarPorUsuario(String username) {
+        return usuarioRepository.findByUsername(username)
+                .map(usuario -> {
+                    if (usuario.getRol() == com.servicehub.model.Rol.CLIENTE && usuario.getCliente() != null) {
+                        return listarPorCliente(usuario.getCliente().getId());
+                    } else if (usuario.getRol() == com.servicehub.model.Rol.TECNICO) {
+                        return tecnicoRepository.findAll().stream()
+                                .filter(t -> t.getDni().equalsIgnoreCase(username) || (t.getEmail() != null && t.getEmail().equalsIgnoreCase(username)))
+                                .findFirst()
+                                .map(t -> solicitudRepository.findByTecnicoAsignadoId(t.getId()).stream().map(this::toResponse).toList())
+                                .orElse(List.of());
+                    }
+                    return listar();
+                })
+                .orElseGet(this::listar);
     }
 
     /** Obtiene una solicitud por su ID o lanza ResourceNotFoundException. */
@@ -63,13 +91,38 @@ public class SolicitudService {
         return solicitudRepository.buscarPorEspecialidad(especialidadId).stream().map(this::toResponse).toList();
     }
 
-    /** Crea una nueva solicitud en estado SOLICITADA, vinculada a un cliente y especialidad existentes. */
+    /** Crea una nueva solicitud en estado SOLICITADA. Si el usuario es CLIENTE, infiere su clienteId de sesión. */
     @Transactional
     public SolicitudDTO.Response crear(SolicitudDTO.CreateRequest dto) {
-        Cliente cliente = clienteRepository.findById(dto.getClienteId())
-                .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado id: " + dto.getClienteId()));
+        Long clienteId = dto.getClienteId();
+
+        org.springframework.security.core.Authentication auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
+            var optUser = usuarioRepository.findByUsername(auth.getName());
+            if (optUser.isPresent() && optUser.get().getRol() == com.servicehub.model.Rol.CLIENTE) {
+                if (optUser.get().getCliente() == null) {
+                    throw new IllegalStateException("El usuario actual no tiene un perfil de cliente registrado");
+                }
+                Long miClienteId = optUser.get().getCliente().getId();
+                // Si el cliente envía un clienteId en el payload y no coincide con su propio ID, se bloquea explícitamente
+                if (clienteId != null && !clienteId.equals(miClienteId)) {
+                    throw new IllegalArgumentException("No tienes autorización para registrar solicitudes a nombre de otro cliente (ID no coincide con tu sesión)");
+                }
+                // Se asigna automáticamente su propio ID
+                clienteId = miClienteId;
+            }
+        }
+
+        if (clienteId == null) {
+            throw new IllegalArgumentException("El clienteId es obligatorio para registrar la solicitud");
+        }
+
+        final Long resolvedClienteId = clienteId;
+        Cliente cliente = clienteRepository.findById(resolvedClienteId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado id: " + resolvedClienteId));
         if (!cliente.isActivo()) {
-            throw new IllegalStateException("El cliente id: " + dto.getClienteId() + " está inactivo y no puede crear solicitudes");
+            throw new IllegalStateException("El cliente id: " + resolvedClienteId + " está inactivo y no puede crear solicitudes");
         }
         Especialidad esp = especialidadRepository.findById(dto.getEspecialidadRequeridaId())
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -198,6 +251,8 @@ public class SolicitudService {
     @Transactional
     public SolicitudDTO.Response registrarDiagnostico(Long id, String diagnostico) {
         SolicitudServicio sol = findEntity(id);
+        validarTecnicoAsignadoEnSesion(sol);
+
         if (sol.getEstado() != EstadoSolicitud.ASIGNADA) {
             throw new IllegalStateException(
                     "Solo solicitudes ASIGNADAS pueden pasar a EN_PROCESO. Estado actual: " + sol.getEstado());
@@ -211,6 +266,8 @@ public class SolicitudService {
     @Transactional
     public SolicitudDTO.Response completar(Long id) {
         SolicitudServicio sol = findEntity(id);
+        validarTecnicoAsignadoEnSesion(sol);
+
         if (sol.getEstado() != EstadoSolicitud.EN_PROCESO) {
             throw new IllegalStateException(
                     "Solo solicitudes EN_PROCESO pueden completarse. Estado actual: " + sol.getEstado());
@@ -224,6 +281,31 @@ public class SolicitudService {
         tecnicoRepository.save(tecnico);
 
         return toResponse(solicitudRepository.save(sol));
+    }
+
+    private void validarTecnicoAsignadoEnSesion(SolicitudServicio sol) {
+        org.springframework.security.core.Authentication auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
+            var optUser = usuarioRepository.findByUsername(auth.getName());
+            if (optUser.isPresent() && optUser.get().getRol() == com.servicehub.model.Rol.TECNICO) {
+                Usuario usuario = optUser.get();
+                Tecnico tecnicoSesion = usuario.getTecnico();
+                if (tecnicoSesion == null) {
+                    tecnicoSesion = tecnicoRepository.findByDni(usuario.getUsername())
+                            .or(() -> tecnicoRepository.findByEmail(usuario.getUsername()))
+                            .orElse(null);
+                }
+
+                boolean esElTecnicoAsignado = sol.getTecnicoAsignado() != null && tecnicoSesion != null &&
+                        sol.getTecnicoAsignado().getId().equals(tecnicoSesion.getId());
+
+                if (!esElTecnicoAsignado) {
+                    throw new org.springframework.security.access.AccessDeniedException(
+                            "Acceso denegado: solo el técnico asignado a esta solicitud puede diagnosticarla o completarla");
+                }
+            }
+        }
     }
 
     /** Cancela una solicitud (borrado lógico → CANCELADA); no permite cancelar COMPLETADA, libera técnico si aplica. */
@@ -242,6 +324,66 @@ public class SolicitudService {
             tecnicoRepository.save(tecnico);
         }
         return toResponse(solicitudRepository.save(sol));
+    }
+
+    /** Guarda la fotografía del problema subida por el cliente y actualiza fotoUrl. */
+    @Transactional
+    public SolicitudDTO.Response guardarFoto(Long id, org.springframework.web.multipart.MultipartFile archivo) {
+        SolicitudServicio sol = findEntity(id);
+
+        if (archivo == null || archivo.isEmpty()) {
+            throw new IllegalArgumentException("El archivo de imagen no puede estar vacío");
+        }
+
+        String contentType = archivo.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            throw new IllegalArgumentException("Solo se permiten archivos de imagen (JPEG, PNG, WEBP)");
+        }
+
+        try {
+            java.nio.file.Path carpetaUploads = java.nio.file.Paths.get("uploads", "solicitudes");
+            if (!java.nio.file.Files.exists(carpetaUploads)) {
+                java.nio.file.Files.createDirectories(carpetaUploads);
+            }
+
+            String extension = ".jpg";
+            if (archivo.getOriginalFilename() != null && archivo.getOriginalFilename().contains(".")) {
+                extension = archivo.getOriginalFilename().substring(archivo.getOriginalFilename().lastIndexOf("."));
+            }
+
+            String nombreArchivo = "solicitud-" + id + "-" + System.currentTimeMillis() + extension;
+            java.nio.file.Path rutaDestino = carpetaUploads.resolve(nombreArchivo);
+            java.nio.file.Files.copy(archivo.getInputStream(), rutaDestino, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+
+            sol.setFotoUrl("/api/solicitudes/" + id + "/foto");
+            return toResponse(solicitudRepository.save(sol));
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Error al almacenar la imagen en el servidor: " + e.getMessage());
+        }
+    }
+
+    /** Obtiene el recurso de la fotografía asociada a la solicitud. */
+    @Transactional(readOnly = true)
+    public org.springframework.core.io.Resource obtenerFoto(Long id) {
+        SolicitudServicio sol = findEntity(id);
+        if (sol.getFotoUrl() == null) {
+            throw new ResourceNotFoundException("La solicitud id: " + id + " no tiene fotografía adjunta");
+        }
+
+        try {
+            java.nio.file.Path carpetaUploads = java.nio.file.Paths.get("uploads", "solicitudes");
+            // Buscar archivo correspondiente al id de solicitud
+            try (java.util.stream.Stream<java.nio.file.Path> stream = java.nio.file.Files.list(carpetaUploads)) {
+                java.nio.file.Path archivoFoto = stream
+                        .filter(p -> p.getFileName().toString().startsWith("solicitud-" + id + "-"))
+                        .findFirst()
+                        .orElseThrow(() -> new ResourceNotFoundException("Archivo físico de fotografía no encontrado para solicitud id: " + id));
+
+                return new org.springframework.core.io.UrlResource(archivoFoto.toUri());
+            }
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Error al leer el archivo de la imagen: " + e.getMessage());
+        }
     }
 
     /** Busca la entidad SolicitudServicio por ID o lanza ResourceNotFoundException. */
@@ -270,13 +412,16 @@ public class SolicitudService {
                 .fechaCompletada(s.getFechaCompletada())
                 .clienteId(s.getCliente().getId())
                 .clienteNombre(s.getCliente().getNombre() + " " + s.getCliente().getApellido())
+                .clienteTelefono(s.getCliente().getTelefono())
                 .especialidadRequeridaId(s.getEspecialidadRequerida().getId())
                 .especialidadNombre(s.getEspecialidadRequerida().getNombre())
                 .tecnicoAsignadoId(s.getTecnicoAsignado() != null ? s.getTecnicoAsignado().getId() : null)
                 .tecnicoNombre(s.getTecnicoAsignado() != null
                         ? s.getTecnicoAsignado().getNombre() + " " + s.getTecnicoAsignado().getApellido()
                         : null)
+                .tecnicoTelefono(s.getTecnicoAsignado() != null ? s.getTecnicoAsignado().getTelefono() : null)
                 .diagnostico(s.getDiagnostico())
+                .fotoUrl(s.getFotoUrl())
                 .build();
     }
 }

@@ -13,6 +13,7 @@ import com.servicehub.repository.ClienteRepository;
 import com.servicehub.repository.EspecialidadRepository;
 import com.servicehub.repository.SolicitudRepository;
 import com.servicehub.repository.TecnicoRepository;
+import com.servicehub.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,8 @@ class SolicitudServiceTest {
         private EspecialidadRepository especialidadRepository;
         @Mock
         private TecnicoRepository tecnicoRepository;
+        @Mock
+        private UsuarioRepository usuarioRepository;
 
         @InjectMocks
         private SolicitudService solicitudService;

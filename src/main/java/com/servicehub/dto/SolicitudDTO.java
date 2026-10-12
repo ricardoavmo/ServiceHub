@@ -35,7 +35,7 @@ public class SolicitudDTO {
         private String distrito;
         @NotNull
         private Prioridad prioridad;
-        @NotNull
+        // Opcional en el JSON si el usuario autenticado es CLIENTE (se infiere del token)
         private Long clienteId;
         @NotNull
         private Long especialidadRequeridaId;
@@ -60,11 +60,14 @@ public class SolicitudDTO {
         private LocalDateTime fechaCompletada;
         private Long clienteId;
         private String clienteNombre;
+        private String clienteTelefono;
         private Long especialidadRequeridaId;
         private String especialidadNombre;
         private Long tecnicoAsignadoId;
         private String tecnicoNombre;
+        private String tecnicoTelefono;
         private String diagnostico;
+        private String fotoUrl;
     }
 
     /** Datos para asignación manual de un técnico a una solicitud. */

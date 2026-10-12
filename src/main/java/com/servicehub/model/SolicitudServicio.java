@@ -75,6 +75,9 @@ public class SolicitudServicio {
     @Column(length = 2000)
     private String diagnostico;
 
+    @Column(length = 500)
+    private String fotoUrl;
+
     @PrePersist
     public void prePersist() {
         if (fechaSolicitud == null)
