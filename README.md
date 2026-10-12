@@ -23,33 +23,33 @@ ServiceHub automatiza la asignación y gestión integral de solicitudes de servi
 
 ## 🚀 Guía de Ejecución Rápida
 
-La aplicación soporta dos perfiles de persistencia: **MySQL** (producción/local) y **H2** (en memoria para desarrollo y sustentación sin depender de MySQL instalado).
+La aplicación está configurada para conectarse a **MySQL por defecto**. También dispone de un perfil alternativo en memoria **H2** que permite ejecutar y sustentar el proyecto sin necesidad de tener un servidor MySQL instalado o configurado.
 
-### Opción A: Ejecutar con Base de Datos en Memoria (H2)
-Ideal para pruebas rápidas y demostraciones sin configurar MySQL:
+### Opción 1: Ejecutar con MySQL Local (Perfil por Defecto)
+1. Asegúrate de tener tu motor MySQL iniciado en el puerto `3306`.
+2. *(Opcional si root tiene contraseña)*: En la raíz del proyecto, copia la plantilla `secrets.properties.example` y renómbrala a `secrets.properties` (este archivo está en `.gitignore` para no exponer credenciales):
+   ```properties
+   DB_USERNAME=root
+   DB_PASSWORD=tu_password_real
+   ```
+3. Inicia la aplicación:
+   ```powershell
+   .\mvnw.cmd spring-boot:run
+   ```
+   *(La base de datos `servicehub_db` y sus tablas se crearán automáticamente al arrancar).*
+
+---
+
+### Opción 2: Ejecutar con Base de Datos en Memoria (H2 - Cero Instalación)
+Ideal para evaluación rápida o si el entorno no dispone de MySQL configurado:
 ```powershell
 # En PowerShell (Windows):
 $env:SPRING_PROFILES_ACTIVE="h2"
 .\mvnw.cmd spring-boot:run
 ```
-- **Consola H2 Web:** `http://localhost:8080/h2-console`
+- **Consola Web H2:** `http://localhost:8080/h2-console`
 - **JDBC URL:** `jdbc:h2:mem:servicehub_db`
 - **Usuario:** `sa` | **Password:** *(en blanco)*
-
-### Opción B: Ejecutar con MySQL Local
-Por defecto, la aplicación arranca con el perfil `mysql`.
-
-1. Asegúrate de tener tu servidor MySQL activo en el puerto `3306`.
-2. Para configurar tu contraseña de forma segura sin modificar el repositorio, crea en la raíz del proyecto un archivo llamado `secrets.properties` (ignorado por Git):
-   ```properties
-   DB_USERNAME=root
-   DB_PASSWORD=tu_password_aqui
-   ```
-3. Ejecuta la aplicación:
-   ```powershell
-   .\mvnw.cmd spring-boot:run
-   ```
-   *(La base de datos `servicehub_db` se creará automáticamente si no existe).*
 
 ---
 
