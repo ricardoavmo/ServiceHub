@@ -37,8 +37,8 @@ Al arrancar la aplicación (`DataInitializer`), se precargan automáticamente:
 | Usuario | Contraseña | Rol | Permisos Clave |
 | :--- | :--- | :--- | :--- |
 | `admin` | `admin123` | `ADMIN` | Acceso total, reasignar, crear técnicos, baja lógica |
-| `tecnico` | `tecnico123` | `TECNICO` | Diagnosticar y completar solicitudes, ver clientes |
-| *(registrado)* | *(definida)* | `CLIENTE` | Crear solicitudes y perfil de cliente |
+| `tecnico` | `tecnico123` | `TECNICO` | Carlos Soto (DNI 10203040). Diagnosticar y completar solicitudes |
+| `cliente` | `cliente123` | `CLIENTE` | Roberto Gómez (DNI 88776655). Crear solicitudes, historial propio |
 
 ---
 

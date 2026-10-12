@@ -81,50 +81,7 @@
           }
         },
         {
-          "name": "2 Crear técnico 1",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status code is 201', function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{tokenAdmin}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Carlos\",\n  \"apellido\": \"Soto\",\n  \"dni\": \"10203040\",\n  \"telefono\": \"987111222\",\n  \"email\": \"carlos.soto@servicehub.com\",\n  \"especialidadId\": 1,\n  \"distrito\": \"Lima\",\n  \"calificacion\": 4.9\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/tecnicos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "tecnicos"
-              ]
-            }
-          }
-        },
-        {
-          "name": "3 Crear técnico 2",
+          "name": "2 Crear técnico 2",
           "event": [
             {
               "listen": "test",
@@ -167,16 +124,16 @@
           }
         },
         {
-          "name": "4 Registrar cliente_demo",
+          "name": "3 Login cliente",
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Status code is 201', function () {",
-                  "    pm.response.to.have.status(201);",
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
                   "});",
-                  "if (pm.response.code === 201) {",
+                  "if (pm.response.code === 200) {",
                   "    var data = pm.response.json();",
                   "    pm.collectionVariables.set('tokenCliente', data.token);",
                   "    pm.environment.set('tokenCliente', data.token);",
@@ -196,60 +153,17 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"cliente_demo\",\n  \"password\": \"cliente123\"\n}"
+              "raw": "{\n  \"username\": \"cliente\",\n  \"password\": \"cliente123\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/auth/register",
+              "raw": "{{baseUrl}}/api/auth/login",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "auth",
-                "register"
-              ]
-            }
-          }
-        },
-        {
-          "name": "5 Crear perfil cliente",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status code is 201', function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{tokenCliente}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Roberto\",\n  \"apellido\": \"Gomez\",\n  \"dni\": \"88776655\",\n  \"email\": \"roberto.demo@test.com\",\n  \"telefono\": \"987654321\",\n  \"direccion\": \"Jr. Los Pinos 123\",\n  \"distrito\": \"Lima\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/clientes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes"
+                "login"
               ]
             }
           }
@@ -379,7 +293,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"cliente_demo\",\n  \"password\": \"cliente123\"\n}"
+              "raw": "{\n  \"username\": \"cliente\",\n  \"password\": \"cliente123\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/login",
@@ -476,7 +390,52 @@
           }
         },
         {
-          "name": "6 Registro directo de técnico integral",
+          "name": "6 Registro de cliente nuevo (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Retorna token JWT y datos de registro de cliente', function () {",
+                  "    var data = pm.response.json();",
+                  "    pm.expect(data.token).to.be.a('string');",
+                  "    pm.expect(data.rol).to.eql('CLIENTE');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"mariana.cliente\",\n  \"password\": \"password123\",\n  \"rol\": \"CLIENTE\",\n  \"nombre\": \"Mariana\",\n  \"apellido\": \"Paz\",\n  \"dni\": \"71829304\",\n  \"email\": \"mariana.paz@gmail.com\",\n  \"telefono\": \"981234567\",\n  \"direccion\": \"Av. Arequipa 1200\",\n  \"distrito\": \"Lima\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            }
+          }
+        },
+        {
+          "name": "7 Registro directo de técnico integral (202)",
           "event": [
             {
               "listen": "test",
@@ -488,7 +447,7 @@
                   "pm.test('Retorna técnico en estado pendiente sin token', function () {",
                   "    var data = pm.response.json();",
                   "    pm.expect(data.rol).to.eql('TECNICO');",
-                  "    pm.expect(data.token).to.be.undefined;",
+                  "    pm.expect(!data.token).to.be.true;",
                   "    pm.expect(data.mensaje).to.include('pendiente de aprobación');",
                   "});"
                 ],
@@ -522,7 +481,7 @@
           }
         },
         {
-          "name": "7 Login técnico pendiente (403)",
+          "name": "8 Login técnico pendiente (403)",
           "event": [
             {
               "listen": "test",
@@ -566,7 +525,7 @@
           }
         },
         {
-          "name": "8 Listar técnicos pendientes (Admin 200)",
+          "name": "9 Listar técnicos pendientes (Admin 200)",
           "event": [
             {
               "listen": "test",
@@ -612,7 +571,7 @@
           }
         },
         {
-          "name": "9 Cliente intenta aprobar técnico (403)",
+          "name": "10 Cliente intenta aprobar técnico (403)",
           "event": [
             {
               "listen": "test",
@@ -649,7 +608,7 @@
           }
         },
         {
-          "name": "10 Admin aprueba técnico (200)",
+          "name": "11 Admin aprueba técnico (200)",
           "event": [
             {
               "listen": "test",
@@ -690,7 +649,7 @@
           }
         },
         {
-          "name": "11 Login técnico aprobado (200)",
+          "name": "12 Login técnico aprobado (200)",
           "event": [
             {
               "listen": "test",

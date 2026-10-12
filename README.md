@@ -60,8 +60,8 @@ Al inicializar la aplicación ([DataInitializer.java](src/main/java/com/serviceh
 | Usuario | Contraseña | Rol | Descripción de Permisos |
 | :--- | :--- | :--- | :--- |
 | `admin` | `admin123` | `ADMIN` | Control total, reasignar solicitudes, crear técnicos, baja lógica. |
-| `tecnico` | `tecnico123` | `TECNICO` | Diagnosticar y completar solicitudes, consultar clientes y especialidades. |
-| *(registrado)* | *(definida)* | `CLIENTE` | Creado vía `POST /api/auth/register`, crea solicitudes y perfil. |
+| `tecnico` | `tecnico123` | `TECNICO` | Carlos Soto (DNI 10203040), calif. 4.9. Diagnosticar y completar solicitudes. |
+| `cliente` | `cliente123` | `CLIENTE` | Roberto Gómez (DNI 88776655). Crear solicitudes, historial propio. |
 
 ---
 
@@ -79,7 +79,7 @@ Al inicializar la aplicación ([DataInitializer.java](src/main/java/com/serviceh
   - Atomicidad transaccional con Rollback demostrable ([TransaccionRollbackIntegrationTest.java](src/test/java/com/servicehub/service/TransaccionRollbackIntegrationTest.java)).
 
 ### Colección de Pruebas en Postman
-- **Archivo de Colección:** [ServiceHub.postman_collection.json](ServiceHub.postman_collection.json) (Contiene **37 peticiones** organizadas en 8 carpetas: Setup, Auth con flujo de aprobación 202/403/200, RBAC, Solicitudes, JPQL, Rollback y Baja Lógica).
+- **Archivo de Colección:** [ServiceHub.postman_collection.json](ServiceHub.postman_collection.json) (Contiene **36 peticiones** organizadas en 8 carpetas: Setup, Auth con ciclo de aprobación 202/403/200, RBAC, Solicitudes, JPQL, Rollback y Baja Lógica).
 - **Guía de Capturas y Evidencias:** [docs/Postman_Avance2.md](docs/Postman_Avance2.md).
 - Al hacer Login en Postman, el token se autoguarda en las variables de colección `tokenAdmin`, `tokenTecnico` y `tokenCliente`.
 
