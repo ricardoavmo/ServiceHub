@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "ServiceHub APF2 - Completa",
+    "name": "ServiceHub APF2",
     "description": "Colección completa para el Avance de Portafolio 2 (APF2): Autenticación JWT, RBAC (@PreAuthorize), Consultas JPQL, Transacciones/Rollback y Baja Lógica.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -28,10 +28,10 @@
   ],
   "item": [
     {
-      "name": "00 - Preparación Base (Seed Inicial)",
+      "name": "00 Setup",
       "item": [
         {
-          "name": "01. Login Admin (Obtener Token Admin Inicial)",
+          "name": "1 Login admin",
           "event": [
             {
               "listen": "test",
@@ -64,13 +64,19 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
             }
           }
         },
         {
-          "name": "02. Crear Técnico 1 (DISPONIBLE, ID 1)",
+          "name": "2 Crear técnico 1",
           "event": [
             {
               "listen": "test",
@@ -102,13 +108,18 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/tecnicos",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tecnicos"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos"
+              ]
             }
           }
         },
         {
-          "name": "03. Crear Técnico 2 (DISPONIBLE, ID 2)",
+          "name": "3 Crear técnico 2",
           "event": [
             {
               "listen": "test",
@@ -140,13 +151,18 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/tecnicos",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tecnicos"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos"
+              ]
             }
           }
         },
         {
-          "name": "04. Register Usuario CLIENTE (cliente_demo)",
+          "name": "4 Registrar cliente_demo",
           "event": [
             {
               "listen": "test",
@@ -179,13 +195,19 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/register",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "register"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
             }
           }
         },
         {
-          "name": "05. Crear Perfil Cliente (Enlaza Usuario cliente_demo, ID 1)",
+          "name": "5 Crear perfil cliente",
           "event": [
             {
               "listen": "test",
@@ -217,18 +239,23 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/clientes",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "clientes"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "01 - Autenticación y Tokens (Auth)",
+      "name": "01 Auth",
       "item": [
         {
-          "name": "01. Login - ADMIN",
+          "name": "1 Login admin",
           "event": [
             {
               "listen": "test",
@@ -261,13 +288,19 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
             }
           }
         },
         {
-          "name": "02. Login - TECNICO",
+          "name": "2 Login técnico",
           "event": [
             {
               "listen": "test",
@@ -300,13 +333,19 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
             }
           }
         },
         {
-          "name": "03. Login - CLIENTE",
+          "name": "3 Login cliente",
           "event": [
             {
               "listen": "test",
@@ -339,13 +378,19 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
             }
           }
         },
         {
-          "name": "04. Login - Credenciales Incorrectas (401 Bad Credentials)",
+          "name": "4 Login inválido (401)",
           "event": [
             {
               "listen": "test",
@@ -373,18 +418,110 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "5 Usuario en sesión actual (/api/auth/me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna contexto de sesión y username', function () {",
+                  "    var data = pm.response.json();",
+                  "    pm.expect(data.username).to.be.a('string');",
+                  "    pm.expect(data.rol).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "6 Registro directo de técnico integral",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Retorna rol TECNICO y token', function () {",
+                  "    var data = pm.response.json();",
+                  "    pm.expect(data.rol).to.eql('TECNICO');",
+                  "    pm.expect(data.tecnicoId).to.be.above(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"javier.tecnico\",\n  \"password\": \"password123\",\n  \"rol\": \"TECNICO\",\n  \"nombre\": \"Javier\",\n  \"apellido\": \"Vargas\",\n  \"dni\": \"45678912\",\n  \"email\": \"javier.vargas@servicehub.com\",\n  \"telefono\": \"998877665\",\n  \"especialidadId\": 1,\n  \"distrito\": \"Lima\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "02 - Pruebas RBAC y Seguridad (401, 403, 200)",
+      "name": "02 Seguridad RBAC",
       "item": [
         {
-          "name": "01. 401 Unauthorized - Sin Token JWT",
+          "name": "1 Sin token (401)",
           "event": [
             {
               "listen": "test",
@@ -403,13 +540,18 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes"
+              ]
             }
           }
         },
         {
-          "name": "02. 403 Forbidden - CLIENTE intenta crear Técnico (Exclusivo ADMIN)",
+          "name": "2 Cliente crea técnico (403)",
           "event": [
             {
               "listen": "test",
@@ -441,13 +583,18 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/tecnicos",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tecnicos"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos"
+              ]
             }
           }
         },
         {
-          "name": "03. 403 Forbidden - TECNICO intenta reasignar solicitud (Exclusivo ADMIN)",
+          "name": "3 Técnico reasigna (403)",
           "event": [
             {
               "listen": "test",
@@ -479,13 +626,20 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes/1/reasignar",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes", "1", "reasignar"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "1",
+                "reasignar"
+              ]
             }
           }
         },
         {
-          "name": "04. 200 OK - CLIENTE lista solicitudes con su token",
+          "name": "4 Cliente lista solicitudes (200)",
           "event": [
             {
               "listen": "test",
@@ -509,13 +663,18 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes"
+              ]
             }
           }
         },
         {
-          "name": "05. 200 OK - TECNICO lista especialidades",
+          "name": "5 Técnico lista especialidades (200)",
           "event": [
             {
               "listen": "test",
@@ -539,18 +698,23 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/especialidades",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "especialidades"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "especialidades"
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "03 - Creación y Asignación de Solicitudes",
+      "name": "03 Solicitudes",
       "item": [
         {
-          "name": "01. Crear Solicitud 1 (Estado SOLICITADA)",
+          "name": "1 Crear solicitud",
           "event": [
             {
               "listen": "test",
@@ -582,13 +746,18 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes"
+              ]
             }
           }
         },
         {
-          "name": "02. Asignar Técnico 1 a la Solicitud 1 (Pasa a ASIGNADA y Técnico 1 OCUPADO)",
+          "name": "2 Asignar técnico",
           "event": [
             {
               "listen": "test",
@@ -620,18 +789,153 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes/1/asignar",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes", "1", "asignar"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "1",
+                "asignar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "3 Mis solicitudes del cliente en sesión",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna historial del usuario', function () {",
+                  "    var arr = pm.response.json();",
+                  "    pm.expect(arr).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCliente}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/mis-solicitudes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "mis-solicitudes"
+              ]
+            }
+          }
+        },
+        {
+          "name": "4 Subir fotografía de avería (multipart)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Solicitud actualizada con fotoUrl', function () {",
+                  "    var data = pm.response.json();",
+                  "    pm.expect(data.fotoUrl).to.not.be.null;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "archivo",
+                  "type": "text",
+                  "value": "Simulacion de binario de imagen"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/1/foto",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "1",
+                "foto"
+              ]
+            }
+          }
+        },
+        {
+          "name": "5 Consultar y descargar fotografía de avería",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/1/foto",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "1",
+                "foto"
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "04 - Consultas JPQL (@Query)",
+      "name": "04 JPQL",
       "item": [
         {
-          "name": "01. JPQL - Solicitudes por Estado y Distrito",
+          "name": "1 Por estado y distrito",
           "event": [
             {
               "listen": "test",
@@ -659,8 +963,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes/filtro/estado-distrito?estado=ASIGNADA&distrito=Lima",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes", "filtro", "estado-distrito"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "filtro",
+                "estado-distrito"
+              ],
               "query": [
                 {
                   "key": "estado",
@@ -675,7 +986,7 @@
           }
         },
         {
-          "name": "02. JPQL - Solicitudes por Rango de Fechas (Semiabierto)",
+          "name": "2 Por rango de fechas",
           "event": [
             {
               "listen": "test",
@@ -703,8 +1014,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes/filtro/fechas?desde=2026-01-01&hasta=2026-12-31",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes", "filtro", "fechas"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "filtro",
+                "fechas"
+              ],
               "query": [
                 {
                   "key": "desde",
@@ -719,7 +1037,7 @@
           }
         },
         {
-          "name": "03. JPQL - Solicitudes por Especialidad Requerida",
+          "name": "3 Por especialidad",
           "event": [
             {
               "listen": "test",
@@ -747,13 +1065,21 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes/filtro/especialidad/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes", "filtro", "especialidad", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "filtro",
+                "especialidad",
+                "1"
+              ]
             }
           }
         },
         {
-          "name": "04. JPQL - Técnicos por Calificación Mínima",
+          "name": "4 Técnicos por calificación",
           "event": [
             {
               "listen": "test",
@@ -781,8 +1107,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/tecnicos/calificacion-minima?min=4.5",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tecnicos", "calificacion-minima"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos",
+                "calificacion-minima"
+              ],
               "query": [
                 {
                   "key": "min",
@@ -795,10 +1127,10 @@
       ]
     },
     {
-      "name": "05 - Transaccionalidad y Demostración de Rollback (@Transactional)",
+      "name": "05 Rollback",
       "item": [
         {
-          "name": "01. Reasignación Fallida (Rollback Atómico - 404 Técnico Inexistente)",
+          "name": "1 Reasignar a técnico inexistente (404)",
           "event": [
             {
               "listen": "test",
@@ -830,13 +1162,20 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes/1/reasignar",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes", "1", "reasignar"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "1",
+                "reasignar"
+              ]
             }
           }
         },
         {
-          "name": "02. Verificar Técnico 1 Sigue OCUPADO (Evidencia de Rollback)",
+          "name": "2 Verificar técnico sigue OCUPADO",
           "event": [
             {
               "listen": "test",
@@ -864,18 +1203,24 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/tecnicos/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tecnicos", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos",
+                "1"
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "06 - Ciclo de Vida: Diagnóstico y Completar Solicitud",
+      "name": "06 Ciclo de vida",
       "item": [
         {
-          "name": "01. Registrar Diagnóstico (Pasa a EN_PROCESO)",
+          "name": "1 Diagnóstico",
           "event": [
             {
               "listen": "test",
@@ -911,13 +1256,20 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes/1/diagnostico",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes", "1", "diagnostico"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "1",
+                "diagnostico"
+              ]
             }
           }
         },
         {
-          "name": "02. Completar Solicitud (Pasa a COMPLETADA y Libera Técnico 1 a DISPONIBLE)",
+          "name": "2 Completar",
           "event": [
             {
               "listen": "test",
@@ -945,18 +1297,25 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes/1/completar",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes", "1", "completar"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "1",
+                "completar"
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "07 - Baja Lógica y Reactivación (Soft Delete)",
+      "name": "07 Baja lógica",
       "item": [
         {
-          "name": "01. Desactivar Cliente 1 (204 No Content - Libre de solicitudes pendientes)",
+          "name": "1 Desactivar cliente (204)",
           "event": [
             {
               "listen": "test",
@@ -980,13 +1339,19 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/clientes/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "clientes", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes",
+                "1"
+              ]
             }
           }
         },
         {
-          "name": "02. Cliente Inactivo intenta crear solicitud (409 Conflict)",
+          "name": "2 Cliente inactivo crea solicitud (409)",
           "event": [
             {
               "listen": "test",
@@ -1018,13 +1383,18 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/solicitudes",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "solicitudes"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes"
+              ]
             }
           }
         },
         {
-          "name": "03. Reactivar Cliente 1 (PATCH 200 OK)",
+          "name": "3 Reactivar cliente",
           "event": [
             {
               "listen": "test",
@@ -1052,13 +1422,20 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/clientes/1/reactivar",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "clientes", "1", "reactivar"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes",
+                "1",
+                "reactivar"
+              ]
             }
           }
         },
         {
-          "name": "04. Desactivar Técnico 1 (204 No Content - Ahora DISPONIBLE)",
+          "name": "4 Desactivar técnico (204)",
           "event": [
             {
               "listen": "test",
@@ -1082,13 +1459,19 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/tecnicos/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tecnicos", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos",
+                "1"
+              ]
             }
           }
         },
         {
-          "name": "05. Reactivar Técnico 1 (PATCH 200 OK)",
+          "name": "5 Reactivar técnico",
           "event": [
             {
               "listen": "test",
@@ -1116,8 +1499,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/tecnicos/1/reactivar",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tecnicos", "1", "reactivar"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos",
+                "1",
+                "reactivar"
+              ]
             }
           }
         }
