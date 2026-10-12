@@ -79,25 +79,17 @@ public class DataInitializer implements CommandLineRunner {
                                         .build());
                 });
 
-                if (!usuarioRepository.existsByUsername("carlos.soto")) {
+
+                if (!usuarioRepository.existsByUsername("tecnico")) {
                         usuarioRepository.save(Usuario.builder()
-                                        .username("carlos.soto")
+                                        .username("tecnico")
                                         .password(passwordEncoder.encode("tecnico123"))
                                         .rol(Rol.TECNICO)
                                         .tecnico(tecnicoSemilla)
                                         .activo(true)
                                         .build());
                         System.out.println(
-                                        ">> Usuario TECNICO precargado (carlos.soto / tecnico123) - Carlos Soto (DNI: 10203040)");
-                }
-                // Alias 'tecnico' para compatibilidad con suites de pruebas existentes
-                if (!usuarioRepository.existsByUsername("tecnico")) {
-                        usuarioRepository.save(Usuario.builder()
-                                        .username("tecnico")
-                                        .password(passwordEncoder.encode("tecnico123"))
-                                        .rol(Rol.TECNICO)
-                                        .activo(true)
-                                        .build());
+                                        ">> Usuario TECNICO precargado (tecnico / tecnico123) - Carlos Soto (DNI: 10203040)");
                 }
 
                 // 3. Perfil y Credenciales de CLIENTE SEMILLA (Roberto Gómez - Cliente Residencial/Corporativo)
@@ -113,25 +105,16 @@ public class DataInitializer implements CommandLineRunner {
                                                 .activo(true)
                                                 .build()));
 
-                if (!usuarioRepository.existsByUsername("roberto.gomez")) {
+                if (!usuarioRepository.existsByUsername("cliente")) {
                         usuarioRepository.save(Usuario.builder()
-                                        .username("roberto.gomez")
+                                        .username("cliente")
                                         .password(passwordEncoder.encode("cliente123"))
                                         .rol(Rol.CLIENTE)
                                         .cliente(clienteSemilla)
                                         .activo(true)
                                         .build());
                         System.out.println(
-                                        ">> Usuario CLIENTE precargado (roberto.gomez / cliente123) - Roberto Gómez (DNI: 88776655)");
-                }
-                // Alias 'cliente' para pruebas directas
-                if (!usuarioRepository.existsByUsername("cliente")) {
-                        usuarioRepository.save(Usuario.builder()
-                                        .username("cliente")
-                                        .password(passwordEncoder.encode("cliente123"))
-                                        .rol(Rol.CLIENTE)
-                                        .activo(true)
-                                        .build());
+                                        ">> Usuario CLIENTE precargado (cliente / cliente123) - Roberto Gómez (DNI: 88776655)");
                 }
         }
 }

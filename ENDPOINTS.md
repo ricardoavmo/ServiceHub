@@ -90,11 +90,13 @@ El backend está implementado con **Spring Boot 4.x**, utilizando una arquitectu
 ## 3. Catálogo Completo de Endpoints REST
 
 ### Autenticación (`/api/auth`)
-- `POST /api/auth/register` → Registra un nuevo usuario con rol `CLIENTE`.
-- `POST /api/auth/login` → Autentica credenciales y genera token JWT.
+- `POST /api/auth/register` → Registra un nuevo usuario con rol `CLIENTE` (201 Created) o `TECNICO` (202 Accepted, queda pendiente de aprobación).
+- `POST /api/auth/login` → Autentica credenciales y genera token JWT (403 si la cuenta está pendiente o inactiva).
+- `GET /api/auth/me` → Obtiene los datos del usuario en sesión actual para restaurar contexto en frontend.
 
 ### Solicitudes de Servicio (`/api/solicitudes`)
 - `GET /api/solicitudes` → Lista solicitudes registradas.
+- `GET /api/solicitudes/mis-solicitudes` → Lista únicamente las solicitudes asociadas al usuario autenticado.
 - `GET /api/solicitudes/{id}` → Obtiene solicitud por ID.
 - `POST /api/solicitudes` → Crea solicitud en estado `SOLICITADA` (valida cliente activo).
 - `POST /api/solicitudes/{id}/asignar` → Asigna un técnico manualmente (`ADMIN`).
@@ -103,18 +105,23 @@ El backend está implementado con **Spring Boot 4.x**, utilizando una arquitectu
 - `GET /api/solicitudes/filtro/estado-distrito?estado={}&distrito={}` → **JPQL** por estado y distrito.
 - `GET /api/solicitudes/filtro/fechas?desde={}&hasta={}` → **JPQL** rango semiabierto `[desde, hasta+1)`.
 - `GET /api/solicitudes/filtro/especialidad/{id}` → **JPQL** por especialidad requerida.
-- `PUT /api/solicitudes/{id}/diagnostico` → Pasa a `EN_PROCESO` y guarda diagnóstico (`TECNICO`, `ADMIN`).
-- `PUT /api/solicitudes/{id}/completar` → Pasa a `COMPLETADA` y libera técnico (`TECNICO`, `ADMIN`).
+- `PUT /api/solicitudes/{id}/diagnostico` → Pasa a `EN_PROCESO` y guarda diagnóstico (valida técnico asignado).
+- `PUT /api/solicitudes/{id}/completar` → Pasa a `COMPLETADA` y libera técnico (valida técnico asignado).
+- `POST /api/solicitudes/{id}/foto` → Sube fotografía de avería con validación de tipo real por bytes.
+- `GET /api/solicitudes/{id}/foto` → Descarga/visualiza la fotografía de avería de la solicitud.
 - `DELETE /api/solicitudes/{id}` → Pasa a `CANCELADA` (baja lógica).
 
 ### Técnicos (`/api/tecnicos`)
-- `GET /api/tecnicos` → Listar técnicos (filtro opcional `incluirInactivos`).
+- `GET /api/tecnicos` → Listar técnicos (excluye `INACTIVO` y `PENDIENTE` por defecto).
+- `GET /api/tecnicos/pendientes` → Listar técnicos pendientes de aprobación (`ADMIN`).
+- `PATCH /api/tecnicos/{id}/aprobar` → Aprueba un técnico pendiente pasando a `DISPONIBLE` y activando su usuario (`ADMIN`).
+- `PATCH /api/tecnicos/{id}/rechazar` → Rechaza un técnico pendiente pasando a `INACTIVO` (`ADMIN`).
 - `GET /api/tecnicos/disponibles` → Listar técnicos en estado `DISPONIBLE`.
 - `GET /api/tecnicos/calificacion-minima?min={}` → **JPQL** técnicos con calificación >= `min`.
 - `GET /api/tecnicos/{id}` → Obtiene técnico por ID.
-- `POST /api/tecnicos` → Crea nuevo técnico en estado `DISPONIBLE`.
-- `PUT /api/tecnicos/{id}` → Actualiza datos de técnico.
-- `DELETE /api/tecnicos/{id}` → Baja lógica (pasa estado a `INACTIVO`).
+- `POST /api/tecnicos` → Crea nuevo técnico en estado `DISPONIBLE` (`ADMIN`).
+- `PUT /api/tecnicos/{id}` → Actualiza datos de técnico (valida pertenencia estricta).
+- `DELETE /api/tecnicos/{id}` → Baja lógica (pasa estado a `INACTIVO` y desactiva su usuario).
 - `PATCH /api/tecnicos/{id}/reactivar` → Reactiva técnico (pasa estado a `DISPONIBLE`).
 
 ### Clientes (`/api/clientes`)

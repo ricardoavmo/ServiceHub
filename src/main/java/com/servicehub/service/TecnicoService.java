@@ -37,7 +37,7 @@ public class TecnicoService {
             return tecnicoRepository.findAll().stream().map(this::toDTO).toList();
         }
         return tecnicoRepository.findAll().stream()
-                .filter(t -> t.getEstado() != EstadoTecnico.INACTIVO)
+                .filter(t -> t.getEstado() != EstadoTecnico.INACTIVO && t.getEstado() != EstadoTecnico.PENDIENTE)
                 .map(this::toDTO)
                 .toList();
     }

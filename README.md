@@ -71,12 +71,17 @@ Al inicializar la aplicación ([DataInitializer.java](src/main/java/com/serviceh
 ```powershell
 .\mvnw.cmd test
 ```
-- Incluye 29 pruebas unitarias y de integración pasando al 100% (incluye prueba de Rollback atómico en [TransaccionRollbackIntegrationTest.java](src/test/java/com/servicehub/service/TransaccionRollbackIntegrationTest.java)).
+- Incluye **37 pruebas unitarias y de integración** pasando al 100%:
+  - Autenticación JWT, registro, login y usernames sanitizados ([AuthServiceTest.java](src/test/java/com/servicehub/service/AuthServiceTest.java)).
+  - Ciclo de vida y aprobación de técnicos ([TecnicoServiceTest.java](src/test/java/com/servicehub/service/TecnicoServiceTest.java)).
+  - Clientes y reglas de negocio ([ClienteServiceTest.java](src/test/java/com/servicehub/service/ClienteServiceTest.java)).
+  - Solicitudes, filtros JPQL y fotografías ([SolicitudServiceTest.java](src/test/java/com/servicehub/service/SolicitudServiceTest.java)).
+  - Atomicidad transaccional con Rollback demostrable ([TransaccionRollbackIntegrationTest.java](src/test/java/com/servicehub/service/TransaccionRollbackIntegrationTest.java)).
 
 ### Colección de Pruebas en Postman
-- **Archivo de Colección:** [ServiceHub.postman_collection.json](ServiceHub.postman_collection.json) (Contiene 29 peticiones organizadas por carpetas: Preparación Base, Auth, RBAC 401/403/200, Solicitudes, Consultas JPQL, Rollback y Baja Lógica).
+- **Archivo de Colección:** [ServiceHub.postman_collection.json](ServiceHub.postman_collection.json) (Contiene **37 peticiones** organizadas en 8 carpetas: Setup, Auth con flujo de aprobación 202/403/200, RBAC, Solicitudes, JPQL, Rollback y Baja Lógica).
 - **Guía de Capturas y Evidencias:** [docs/Postman_Avance2.md](docs/Postman_Avance2.md).
-- Al hacer Login en Postman, el token se autoguarda en las variables `tokenAdmin`, `tokenTecnico` y `tokenCliente`.
+- Al hacer Login en Postman, el token se autoguarda en las variables de colección `tokenAdmin`, `tokenTecnico` y `tokenCliente`.
 
 ---
 
