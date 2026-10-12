@@ -67,7 +67,7 @@ public class TecnicoController {
 
     /** PUT /api/tecnicos/{id} → actualiza datos de un técnico existente. */
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
     public ResponseEntity<TecnicoDTO> actualizar(@PathVariable Long id, @Valid @RequestBody TecnicoDTO dto) {
         return ResponseEntity.ok(tecnicoService.actualizar(id, dto));
     }

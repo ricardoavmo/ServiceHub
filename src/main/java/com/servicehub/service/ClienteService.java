@@ -71,9 +71,22 @@ public class ClienteService {
         return toDTO(guardado);
     }
 
-    /** Actualiza los datos de un cliente existente. */
+    /** Actualiza los datos de un cliente existente. Si quien llama es CLIENTE, valida que sea su propio perfil. */
     @Transactional
     public ClienteDTO actualizar(Long id, ClienteDTO dto) {
+        org.springframework.security.core.Authentication auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
+            usuarioRepository.findByUsername(auth.getName()).ifPresent(usuario -> {
+                if (usuario.getRol() == com.servicehub.model.Rol.CLIENTE) {
+                    if (usuario.getCliente() == null || !usuario.getCliente().getId().equals(id)) {
+                        throw new org.springframework.security.access.AccessDeniedException(
+                                "No tienes permiso para modificar el perfil de otro cliente");
+                    }
+                }
+            });
+        }
+
         Cliente cliente = findEntity(id);
         cliente.setNombre(dto.getNombre());
         cliente.setApellido(dto.getApellido());

@@ -19,6 +19,10 @@ public interface TecnicoRepository extends JpaRepository<Tecnico, Long> {
 
     boolean existsByDni(String dni);
 
+    java.util.Optional<Tecnico> findByDni(String dni);
+
+    java.util.Optional<Tecnico> findByEmail(String email);
+
     /** Consulta JPQL: Filtrar técnicos por estado y calificación mínima. */
     @Query("SELECT t FROM Tecnico t WHERE t.estado = :estado AND t.calificacion >= :minCalificacion ORDER BY t.calificacion DESC")
     List<Tecnico> buscarPorEstadoYCalificacionMinima(
