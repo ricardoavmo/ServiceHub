@@ -80,6 +80,27 @@ public class TecnicoController {
         return ResponseEntity.noContent().build();
     }
 
+    /** GET /api/tecnicos/pendientes → lista técnicos pendientes de aprobación (solo ADMIN). */
+    @GetMapping("/pendientes")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<TecnicoDTO>> pendientes() {
+        return ResponseEntity.ok(tecnicoService.listarPendientes());
+    }
+
+    /** PATCH /api/tecnicos/{id}/aprobar → aprueba un técnico pendiente (solo ADMIN). */
+    @PatchMapping("/{id}/aprobar")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<TecnicoDTO> aprobar(@PathVariable Long id) {
+        return ResponseEntity.ok(tecnicoService.aprobar(id));
+    }
+
+    /** PATCH /api/tecnicos/{id}/rechazar → rechaza un técnico pendiente (solo ADMIN). */
+    @PatchMapping("/{id}/rechazar")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<TecnicoDTO> rechazar(@PathVariable Long id) {
+        return ResponseEntity.ok(tecnicoService.rechazar(id));
+    }
+
     /** PATCH /api/tecnicos/{id}/reactivar → reactiva un técnico previamente dado de baja. */
     @PatchMapping("/{id}/reactivar")
     @PreAuthorize("hasRole('ADMIN')")

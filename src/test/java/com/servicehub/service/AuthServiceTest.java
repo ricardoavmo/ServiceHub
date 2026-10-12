@@ -127,6 +127,51 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("Debe registrar técnico en estado PENDIENTE, inactivo y sin token")
+    void testRegisterTecnicoQuedaPendienteSinToken() {
+        when(usuarioRepository.existsByUsername("tecnico.nuevo")).thenReturn(false);
+        when(passwordEncoder.encode("pass123")).thenReturn("encoded_pass");
+        when(especialidadRepository.findById(1L)).thenReturn(Optional.of(
+                com.servicehub.model.Especialidad.builder().id(1L).nombre("HARDWARE").build()));
+        when(tecnicoRepository.existsByDni("11223344")).thenReturn(false);
+        when(tecnicoRepository.save(any(com.servicehub.model.Tecnico.class))).thenAnswer(i -> {
+            com.servicehub.model.Tecnico t = i.getArgument(0);
+            t.setId(10L);
+            return t;
+        });
+
+        RegisterRequest req = RegisterRequest.builder()
+                .username("tecnico.nuevo")
+                .password("pass123")
+                .rol("TECNICO")
+                .especialidadId(1L)
+                .nombre("Mario")
+                .apellido("Bros")
+                .dni("11223344")
+                .email("mario@servicehub.com")
+                .build();
+
+        AuthResponse res = authService.register(req);
+
+        assertNotNull(res);
+        assertNull(res.getToken(), "El técnico pendiente no debe recibir token JWT");
+        assertEquals("TECNICO", res.getRol());
+        assertEquals(10L, res.getTecnicoId());
+        assertTrue(res.getMensaje().contains("pendiente de aprobación"));
+    }
+
+    @Test
+    @DisplayName("Debe rechazar username reservado (admin, root, etc.)")
+    void testRegisterUsernameReservadoRechazado() {
+        RegisterRequest req = RegisterRequest.builder()
+                .username("admin")
+                .password("pass123")
+                .build();
+
+        assertThrows(IllegalArgumentException.class, () -> authService.register(req));
+    }
+
+    @Test
     @DisplayName("Debe propagar BadCredentialsException si las credenciales fallan")
     void testLoginBadCredentialsThrows() {
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))

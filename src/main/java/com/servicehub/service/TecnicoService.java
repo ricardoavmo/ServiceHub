@@ -22,6 +22,7 @@ public class TecnicoService {
     private final TecnicoRepository tecnicoRepository;
     private final EspecialidadRepository especialidadRepository;
     private final SolicitudRepository solicitudRepository;
+    private final com.servicehub.repository.UsuarioRepository usuarioRepository;
 
     /** Lista todos los técnicos activos por defecto. */
     @Transactional(readOnly = true)
@@ -92,10 +93,10 @@ public class TecnicoService {
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
 
         if (!esAdmin && auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
-            String username = auth.getName();
-            boolean esElMismoTecnico = username.equalsIgnoreCase(tecnico.getDni()) ||
-                    (tecnico.getEmail() != null && username.equalsIgnoreCase(tecnico.getEmail()));
-            if (!esElMismoTecnico) {
+            var actual = usuarioRepository.findByUsername(auth.getName())
+                    .orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("Usuario no válido"));
+            boolean esElMismo = actual.getTecnico() != null && actual.getTecnico().getId().equals(id);
+            if (!esElMismo) {
                 throw new org.springframework.security.access.AccessDeniedException(
                         "No tienes permiso para modificar el perfil de otro técnico");
             }
@@ -122,7 +123,39 @@ public class TecnicoService {
         return toDTO(tecnicoRepository.save(tecnico));
     }
 
-    /** Baja lógica (Soft Delete): cambia estado a INACTIVO; bloquea si está OCUPADO o con solicitudes en curso. */
+    /** Lista técnicos en estado PENDIENTE de aprobación. */
+    @Transactional(readOnly = true)
+    public List<TecnicoDTO> listarPendientes() {
+        return tecnicoRepository.findByEstado(EstadoTecnico.PENDIENTE).stream().map(this::toDTO).toList();
+    }
+
+    /** Aprueba un técnico pendiente: pasa a DISPONIBLE y activa su cuenta de usuario. */
+    @Transactional
+    public TecnicoDTO aprobar(Long id) {
+        Tecnico t = findEntity(id);
+        if (t.getEstado() != EstadoTecnico.PENDIENTE) {
+            throw new IllegalStateException("El técnico id: " + id + " no está pendiente de aprobación");
+        }
+        t.setEstado(EstadoTecnico.DISPONIBLE);
+        usuarioRepository.findByTecnicoId(id).ifPresent(u -> {
+            u.setActivo(true);
+            usuarioRepository.save(u);
+        });
+        return toDTO(tecnicoRepository.save(t));
+    }
+
+    /** Rechaza un técnico pendiente: pasa a INACTIVO y mantiene la cuenta inactiva. */
+    @Transactional
+    public TecnicoDTO rechazar(Long id) {
+        Tecnico t = findEntity(id);
+        if (t.getEstado() != EstadoTecnico.PENDIENTE) {
+            throw new IllegalStateException("El técnico id: " + id + " no está pendiente de aprobación");
+        }
+        t.setEstado(EstadoTecnico.INACTIVO);
+        return toDTO(tecnicoRepository.save(t));
+    }
+
+    /** Baja lógica (Soft Delete): cambia estado a INACTIVO y desactiva su cuenta de usuario si existe. */
     @Transactional
     public void eliminar(Long id) {
         Tecnico tecnico = findEntity(id);
@@ -140,14 +173,25 @@ public class TecnicoService {
         }
 
         tecnico.setEstado(EstadoTecnico.INACTIVO);
+        usuarioRepository.findByTecnicoId(id).ifPresent(u -> {
+            u.setActivo(false);
+            usuarioRepository.save(u);
+        });
         tecnicoRepository.save(tecnico);
     }
 
-    /** Reactiva un técnico poniéndolo nuevamente en estado DISPONIBLE. */
+    /** Reactiva un técnico poniéndolo nuevamente en estado DISPONIBLE y activando su cuenta. */
     @Transactional
     public TecnicoDTO reactivar(Long id) {
         Tecnico tecnico = findEntity(id);
+        if (tecnico.getEstado() == EstadoTecnico.PENDIENTE) {
+            throw new IllegalStateException("Usa /aprobar para técnicos pendientes");
+        }
         tecnico.setEstado(EstadoTecnico.DISPONIBLE);
+        usuarioRepository.findByTecnicoId(id).ifPresent(u -> {
+            u.setActivo(true);
+            usuarioRepository.save(u);
+        });
         return toDTO(tecnicoRepository.save(tecnico));
     }
 

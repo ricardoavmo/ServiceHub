@@ -24,4 +24,5 @@ public class AuthResponse {
     private Long clienteId;
     private Long tecnicoId;
     private String nombre;
+    private String mensaje;
 }

@@ -24,11 +24,12 @@ public class AuthController {
 
     private final AuthService authService;
 
-    /** Endpoint público de registro de usuarios. */
+    /** Endpoint público de registro de usuarios. Devuelve 201 Created para clientes y 202 Accepted para técnicos pendientes. */
     @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
-        return authService.register(request);
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+        AuthResponse resp = authService.register(request);
+        HttpStatus status = resp.getToken() == null ? HttpStatus.ACCEPTED : HttpStatus.CREATED;
+        return ResponseEntity.status(status).body(resp);
     }
 
     /** Endpoint público de autenticación (login). */

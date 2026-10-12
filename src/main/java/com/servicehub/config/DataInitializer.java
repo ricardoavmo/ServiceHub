@@ -96,7 +96,6 @@ public class DataInitializer implements CommandLineRunner {
                                         .username("tecnico")
                                         .password(passwordEncoder.encode("tecnico123"))
                                         .rol(Rol.TECNICO)
-                                        .tecnico(tecnicoSemilla)
                                         .activo(true)
                                         .build());
                 }
@@ -131,7 +130,6 @@ public class DataInitializer implements CommandLineRunner {
                                         .username("cliente")
                                         .password(passwordEncoder.encode("cliente123"))
                                         .rol(Rol.CLIENTE)
-                                        .cliente(clienteSemilla)
                                         .activo(true)
                                         .build());
                 }

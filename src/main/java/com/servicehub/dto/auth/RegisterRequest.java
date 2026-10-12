@@ -17,7 +17,9 @@ import lombok.Setter;
 public class RegisterRequest {
 
     @NotBlank(message = "El nombre de usuario es obligatorio")
-    @Size(min = 3, max = 50, message = "El nombre de usuario debe tener entre 3 y 50 caracteres")
+    @jakarta.validation.constraints.Pattern(
+            regexp = "^(?!\\.)(?!.*\\.\\.)(?!.*\\.$)[A-Za-z0-9._]{3,30}$",
+            message = "El usuario debe tener entre 3 y 30 caracteres: letras, números, punto y guion bajo (sin empezar ni terminar en punto)")
     private String username;
 
     @NotBlank(message = "La contraseña es obligatoria")

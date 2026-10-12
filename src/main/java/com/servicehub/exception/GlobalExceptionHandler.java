@@ -45,6 +45,13 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", "Forbidden", "message", "Acceso denegado: no cuenta con el rol o permisos necesarios"));
     }
 
+    /** CuentaNoActivaException → 403 Forbidden (técnico pendiente o usuario desactivado con credenciales válidas). */
+    @ExceptionHandler(CuentaNoActivaException.class)
+    public ResponseEntity<Map<String, String>> handleCuentaNoActiva(CuentaNoActivaException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "Forbidden", "message", ex.getMessage()));
+    }
+
     /** DataIntegrityViolationException → 409 Conflict (violaciones de unicidad o restricciones de BD). */
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleDataIntegrity(org.springframework.dao.DataIntegrityViolationException ex) {

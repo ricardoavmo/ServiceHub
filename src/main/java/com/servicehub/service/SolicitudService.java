@@ -326,34 +326,78 @@ public class SolicitudService {
         return toResponse(solicitudRepository.save(sol));
     }
 
+    private String detectarTipoImagen(byte[] h) {
+        if (h.length >= 3 && (h[0] & 0xFF) == 0xFF && (h[1] & 0xFF) == 0xD8 && (h[2] & 0xFF) == 0xFF) {
+            return ".jpg";
+        }
+        if (h.length >= 4 && (h[0] & 0xFF) == 0x89 && h[1] == 'P' && h[2] == 'N' && h[3] == 'G') {
+            return ".png";
+        }
+        if (h.length >= 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
+                && h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P') {
+            return ".webp";
+        }
+        return null;
+    }
+
+    private void validarAccesoFoto(SolicitudServicio sol) {
+        org.springframework.security.core.Authentication auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+            throw new org.springframework.security.access.AccessDeniedException("Autenticación requerida para acceder a la foto");
+        }
+        boolean esAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (esAdmin) return;
+
+        var optUser = usuarioRepository.findByUsername(auth.getName());
+        if (optUser.isEmpty()) {
+            throw new org.springframework.security.access.AccessDeniedException("Usuario inválido");
+        }
+        Usuario usuario = optUser.get();
+        boolean esDuenoCliente = usuario.getCliente() != null && sol.getCliente() != null
+                && usuario.getCliente().getId().equals(sol.getCliente().getId());
+        boolean esTecnicoAsignado = usuario.getTecnico() != null && sol.getTecnicoAsignado() != null
+                && usuario.getTecnico().getId().equals(sol.getTecnicoAsignado().getId());
+
+        if (!esDuenoCliente && !esTecnicoAsignado) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "No tienes permiso para ver o subir fotos de esta solicitud");
+        }
+    }
+
     /** Guarda la fotografía del problema subida por el cliente y actualiza fotoUrl. */
     @Transactional
     public SolicitudDTO.Response guardarFoto(Long id, org.springframework.web.multipart.MultipartFile archivo) {
         SolicitudServicio sol = findEntity(id);
+        validarAccesoFoto(sol);
 
         if (archivo == null || archivo.isEmpty()) {
             throw new IllegalArgumentException("El archivo de imagen no puede estar vacío");
         }
 
-        String contentType = archivo.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
-            throw new IllegalArgumentException("Solo se permiten archivos de imagen (JPEG, PNG, WEBP)");
-        }
-
         try {
+            byte[] bytes = archivo.getBytes();
+            String extension = detectarTipoImagen(bytes);
+            if (extension == null) {
+                throw new IllegalArgumentException("Formato no permitido. Solo se aceptan imágenes JPG, PNG o WEBP reales");
+            }
+
             java.nio.file.Path carpetaUploads = java.nio.file.Paths.get("uploads", "solicitudes");
             if (!java.nio.file.Files.exists(carpetaUploads)) {
                 java.nio.file.Files.createDirectories(carpetaUploads);
             }
 
-            String extension = ".jpg";
-            if (archivo.getOriginalFilename() != null && archivo.getOriginalFilename().contains(".")) {
-                extension = archivo.getOriginalFilename().substring(archivo.getOriginalFilename().lastIndexOf("."));
+            // Eliminar foto anterior si existía para mantener exactamente un archivo por solicitud
+            try (java.util.stream.Stream<java.nio.file.Path> stream = java.nio.file.Files.list(carpetaUploads)) {
+                stream.filter(p -> p.getFileName().toString().startsWith("solicitud-" + id + "."))
+                      .forEach(p -> {
+                          try { java.nio.file.Files.deleteIfExists(p); } catch (Exception ignored) {}
+                      });
             }
 
-            String nombreArchivo = "solicitud-" + id + "-" + System.currentTimeMillis() + extension;
+            String nombreArchivo = "solicitud-" + id + extension;
             java.nio.file.Path rutaDestino = carpetaUploads.resolve(nombreArchivo);
-            java.nio.file.Files.copy(archivo.getInputStream(), rutaDestino, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            java.nio.file.Files.write(rutaDestino, bytes);
 
             sol.setFotoUrl("/api/solicitudes/" + id + "/foto");
             return toResponse(solicitudRepository.save(sol));
@@ -366,16 +410,17 @@ public class SolicitudService {
     @Transactional(readOnly = true)
     public org.springframework.core.io.Resource obtenerFoto(Long id) {
         SolicitudServicio sol = findEntity(id);
+        validarAccesoFoto(sol);
+
         if (sol.getFotoUrl() == null) {
             throw new ResourceNotFoundException("La solicitud id: " + id + " no tiene fotografía adjunta");
         }
 
         try {
             java.nio.file.Path carpetaUploads = java.nio.file.Paths.get("uploads", "solicitudes");
-            // Buscar archivo correspondiente al id de solicitud
             try (java.util.stream.Stream<java.nio.file.Path> stream = java.nio.file.Files.list(carpetaUploads)) {
                 java.nio.file.Path archivoFoto = stream
-                        .filter(p -> p.getFileName().toString().startsWith("solicitud-" + id + "-"))
+                        .filter(p -> p.getFileName().toString().startsWith("solicitud-" + id + "."))
                         .findFirst()
                         .orElseThrow(() -> new ResourceNotFoundException("Archivo físico de fotografía no encontrado para solicitud id: " + id));
 

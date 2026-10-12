@@ -37,13 +37,24 @@ public class AuthService {
         private final JwtService jwtService;
         private final AuthenticationManager authenticationManager;
 
-        /**
-         * Registra un nuevo usuario con rol CLIENTE o TECNICO según se solicite, creando su perfil correspondiente.
-         */
-        @Transactional
+    private static final java.util.Set<String> RESERVADOS =
+            java.util.Set.of("admin", "administrator", "root", "soporte", "servicehub", "sistema");
+
+    private boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+
+    /**
+     * Registra un nuevo usuario con rol CLIENTE (inmediato) o TECNICO (queda en PENDIENTE hasta aprobación por ADMIN).
+     */
+    @Transactional
         public AuthResponse register(RegisterRequest request) {
-                if (usuarioRepository.existsByUsername(request.getUsername())) {
-                        throw new IllegalStateException("El nombre de usuario '" + request.getUsername()
+                String username = request.getUsername().trim().toLowerCase(java.util.Locale.ROOT);
+                if (RESERVADOS.contains(username)) {
+                        throw new IllegalArgumentException("Ese nombre de usuario no está disponible");
+                }
+                if (usuarioRepository.existsByUsername(username)) {
+                        throw new IllegalStateException("El nombre de usuario '" + username
                                         + "' ya se encuentra registrado");
                 }
 
@@ -54,41 +65,39 @@ public class AuthService {
                 }
 
                 Usuario usuario = Usuario.builder()
-                                .username(request.getUsername())
+                                .username(username)
                                 .password(passwordEncoder.encode(request.getPassword()))
                                 .rol(rolAsignado)
-                                .activo(true)
+                                .activo(rolAsignado != Rol.TECNICO) // Técnicos inactivos hasta ser aprobados por ADMIN
                                 .build();
 
                 Long tecnicoId = null;
 
                 if (rolAsignado == Rol.TECNICO) {
-                        // Flujo de registro de TÉCNICO
+                        // Flujo de registro de TÉCNICO (queda PENDIENTE)
                         if (request.getEspecialidadId() == null) {
                                 throw new IllegalArgumentException("La especialidad es obligatoria para registrarse como técnico");
                         }
                         Especialidad esp = especialidadRepository.findById(request.getEspecialidadId())
                                         .orElseThrow(() -> new ResourceNotFoundException("Especialidad no encontrada id: " + request.getEspecialidadId()));
 
-                        if (request.getDni() == null || request.getDni().isBlank()) {
-                                throw new IllegalArgumentException("El DNI es obligatorio para registrarse como técnico");
+                        if (isBlank(request.getNombre()) || isBlank(request.getApellido())
+                                        || isBlank(request.getDni()) || isBlank(request.getEmail())) {
+                                throw new IllegalArgumentException("Nombre, apellido, DNI y correo personal son obligatorios para registrarse como técnico");
                         }
                         if (tecnicoRepository.existsByDni(request.getDni().trim())) {
                                 throw new IllegalStateException("El DNI '" + request.getDni() + "' ya se encuentra registrado");
                         }
-                        if (request.getEmail() == null || request.getEmail().isBlank()) {
-                                throw new IllegalArgumentException("El correo electrónico personal es obligatorio para registrarse como técnico");
-                        }
 
                         Tecnico tecnico = Tecnico.builder()
-                                        .nombre(request.getNombre() != null ? request.getNombre().trim() : request.getUsername())
-                                        .apellido(request.getApellido() != null ? request.getApellido().trim() : "")
+                                        .nombre(request.getNombre().trim())
+                                        .apellido(request.getApellido().trim())
                                         .dni(request.getDni().trim())
                                         .email(request.getEmail().trim())
                                         .telefono(request.getTelefono())
                                         .distrito(request.getDistrito() != null ? request.getDistrito().trim() : null)
                                         .especialidad(esp)
-                                        .estado(EstadoTecnico.DISPONIBLE)
+                                        .estado(EstadoTecnico.PENDIENTE) // Estado inicial PENDIENTE
                                         .calificacion(5.0)
                                         .serviciosCompletados(0)
                                         .build();
@@ -127,8 +136,17 @@ public class AuthService {
 
                 usuarioRepository.save(usuario);
 
-                String jwtToken = jwtService.generateToken(usuario);
+                if (rolAsignado == Rol.TECNICO) {
+                        return AuthResponse.builder()
+                                        .username(usuario.getUsername())
+                                        .rol("TECNICO")
+                                        .tecnicoId(tecnicoId)
+                                        .nombre(resolverNombreCompleto(usuario, tecnicoId))
+                                        .mensaje("Registro recibido: tu cuenta de técnico está pendiente de aprobación por un administrador")
+                                        .build(); // Sin token
+                }
 
+                String jwtToken = jwtService.generateToken(usuario);
                 Long clienteId = usuario.getCliente() != null ? usuario.getCliente().getId() : null;
                 String nombreCompleto = resolverNombreCompleto(usuario, tecnicoId);
 
@@ -147,10 +165,26 @@ public class AuthService {
          */
         @Transactional(readOnly = true)
         public AuthResponse login(LoginRequest request) {
-                authenticationManager.authenticate(
-                                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
+                String username = request.getUsername().trim().toLowerCase(java.util.Locale.ROOT);
 
-                Usuario usuario = usuarioRepository.findByUsername(request.getUsername())
+                usuarioRepository.findByUsername(username).ifPresent(u -> {
+                        if (!u.isEnabled() && passwordEncoder.matches(request.getPassword(), u.getPassword())) {
+                                boolean pendiente = u.getTecnico() != null
+                                                && u.getTecnico().getEstado() == EstadoTecnico.PENDIENTE;
+                                throw new com.servicehub.exception.CuentaNoActivaException(pendiente
+                                                ? "Tu cuenta de técnico está pendiente de aprobación por un administrador"
+                                                : "Tu cuenta está desactivada. Contacta con un administrador");
+                        }
+                });
+
+                try {
+                        authenticationManager.authenticate(
+                                        new UsernamePasswordAuthenticationToken(username, request.getPassword()));
+                } catch (org.springframework.security.authentication.DisabledException e) {
+                        throw new org.springframework.security.authentication.BadCredentialsException("Credenciales inválidas");
+                }
+
+                Usuario usuario = usuarioRepository.findByUsername(username)
                                 .orElseThrow(() -> new IllegalStateException("Usuario no encontrado tras autenticación"));
 
                 String jwtToken = jwtService.generateToken(usuario);
@@ -190,14 +224,8 @@ public class AuthService {
         }
 
         private Long resolverTecnicoId(Usuario usuario) {
-                if (usuario.getRol() == Rol.TECNICO) {
-                        if (usuario.getTecnico() != null) {
-                                return usuario.getTecnico().getId();
-                        }
-                        return tecnicoRepository.findByDni(usuario.getUsername())
-                                        .or(() -> tecnicoRepository.findByEmail(usuario.getUsername()))
-                                        .map(t -> t.getId())
-                                        .orElse(null);
+                if (usuario.getRol() == Rol.TECNICO && usuario.getTecnico() != null) {
+                        return usuario.getTecnico().getId();
                 }
                 return null;
         }
@@ -208,11 +236,6 @@ public class AuthService {
                 }
                 if (usuario.getTecnico() != null) {
                         return usuario.getTecnico().getNombre() + " " + usuario.getTecnico().getApellido();
-                }
-                if (tecnicoId != null) {
-                        return tecnicoRepository.findById(tecnicoId)
-                                        .map(t -> t.getNombre() + " " + t.getApellido())
-                                        .orElse(usuario.getUsername());
                 }
                 return usuario.getUsername();
         }

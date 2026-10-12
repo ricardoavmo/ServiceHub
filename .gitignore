@@ -35,4 +35,7 @@ build/
 ### Local Secrets ###
 secrets.properties
 
+### Uploads locales ###
+uploads/
+
 *.class
