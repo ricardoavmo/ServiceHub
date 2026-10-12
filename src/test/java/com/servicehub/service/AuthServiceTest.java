@@ -25,11 +25,24 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import com.servicehub.repository.ClienteRepository;
+import com.servicehub.repository.EspecialidadRepository;
+import com.servicehub.repository.TecnicoRepository;
+
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
     @Mock
     private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private ClienteRepository clienteRepository;
+
+    @Mock
+    private TecnicoRepository tecnicoRepository;
+
+    @Mock
+    private EspecialidadRepository especialidadRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;

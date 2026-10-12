@@ -59,6 +59,12 @@ public class Usuario implements UserDetails {
     @JsonIgnore
     private Cliente cliente;
 
+    /* Relación opcional con Tecnico para vincular identidad con perfil de técnico */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tecnico_id")
+    @JsonIgnore
+    private Tecnico tecnico;
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority("ROLE_" + rol.name()));

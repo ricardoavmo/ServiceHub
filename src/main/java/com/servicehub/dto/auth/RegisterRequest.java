@@ -23,4 +23,15 @@ public class RegisterRequest {
     @NotBlank(message = "La contraseña es obligatoria")
     @Size(min = 6, max = 100, message = "La contraseña debe tener al menos 6 caracteres")
     private String password;
+
+    // Campos opcionales para registro integral de Cliente o Técnico desde el Frontend:
+    private String rol; // "CLIENTE" (por defecto) o "TECNICO"
+    private Long especialidadId; // Obligatorio solo si rol es TECNICO
+    private String nombre;
+    private String apellido;
+    private String dni;
+    private String email;
+    private String telefono;
+    private String direccion;
+    private String distrito;
 }
