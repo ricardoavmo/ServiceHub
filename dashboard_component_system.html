@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Richard Sugiono - UI Style Replicator & Component System</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            brand: {
+              coral: '#FF5738',
+              'coral-hover': '#F04726',
+              'coral-soft': '#FFF1EE',
+              purple: '#7952FC',
+              'purple-soft': '#F1EDFD',
+              charcoal: '#111116',
+              'charcoal-light': '#212129',
+              canvas: '#ECEEF2',
+              surface: '#FFFFFF',
+              pill: '#F2F4F7',
+              muted: '#8D92A0',
+              border: '#E8ECF2'
+            }
+          },
+          boxShadow: {
+            'soft': '0 8px 30px rgba(0, 0, 0, 0.04)',
+            'card': '0 6px 24px -2px rgba(0, 0, 0, 0.04)',
+            'elevated': '0 20px 40px -10px rgba(0, 0, 0, 0.07)',
+            'coral-glow': '0 12px 28px -6px rgba(255, 87, 56, 0.4)',
+            'purple-glow': '0 12px 28px -6px rgba(121, 82, 252, 0.35)'
+          },
+          borderRadius: {
+            '2.5xl': '20px',
+            '3xl': '24px',
+            '3.5xl': '28px',
+            '4xl': '34px',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F3F6;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D1D5DB;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #9CA3AF;
+    }
+
+    /* Diagonal striped pattern for high-emphasis chart bars and progress bars */
+    .bar-striped-coral {
+      background-color: #FF5738;
+      background-image: repeating-linear-gradient(
+        45deg,
+        rgba(255, 255, 255, 0.22),
+        rgba(255, 255, 255, 0.22) 4px,
+        transparent 4px,
+        transparent 8px
+      );
+    }
+
+    .bar-striped-purple {
+      background-color: #7952FC;
+      background-image: repeating-linear-gradient(
+        45deg,
+        rgba(255, 255, 255, 0.22),
+        rgba(255, 255, 255, 0.22) 4px,
+        transparent 4px,
+        transparent 8px
+      );
+    }
+
+    /* Soft pulse badge animation */
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.75; }
+    }
+    .pulse-badge {
+      animation: pulseSoft 2.2s infinite ease-in-out;
+    }
+
+    /* Toast animation */
+    #toast-notification {
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+    }
+  </style>
+</head>
+<body class="bg-[#DFE3E8] text-brand-charcoal antialiased min-h-screen p-2 sm:p-4 md:p-6 lg:p-8 flex flex-col justify-center items-center font-sans">
+
+  <!-- Top Global Bar: Switcher & Status -->
+  <div class="w-full max-w-[1440px] mb-3 flex flex-wrap items-center justify-between gap-3 px-2">
+    <div class="flex items-center gap-2.5">
+      <div class="h-2.5 w-2.5 rounded-full bg-brand-coral pulse-badge"></div>
+      <span class="text-xs font-bold tracking-wide uppercase text-gray-500">Soft UI Design System & Dashboard</span>
+      <span class="hidden sm:inline-block text-[11px] bg-white px-2.5 py-0.5 rounded-full text-gray-500 font-semibold shadow-sm border border-white">v2.4 Full Kit</span>
+    </div>
+    
+    <!-- View Switcher -->
+    <div class="inline-flex p-1 bg-white/90 backdrop-blur rounded-2xl shadow-sm border border-white">
+      <button id="btn-view-dashboard" onclick="switchView('dashboard')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all bg-brand-charcoal text-white shadow-sm flex items-center gap-2">
+        <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i>
+        <span>Dashboard Replica</span>
+      </button>
+      <button id="btn-view-components" onclick="switchView('components')" class="px-4 py-2 rounded-xl text-xs font-bold text-gray-500 hover:text-brand-charcoal transition-all flex items-center gap-2">
+        <i data-lucide="component" class="w-3.5 h-3.5"></i>
+        <span>Sistema de Componentes (Design System)</span>
+        <span class="w-2 h-2 rounded-full bg-brand-coral"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-notification" class="fixed top-5 right-5 z-50 transform translate-y-[-120%] opacity-0 pointer-events-none transition-all duration-300">
+    <div class="bg-white rounded-2xl p-4 shadow-elevated border border-gray-100 flex items-center gap-3 min-w-[300px]">
+      <div class="w-9 h-9 rounded-xl bg-brand-coral-soft text-brand-coral flex items-center justify-center font-bold">
+        <i data-lucide="check" class="w-4 h-4"></i>
+      </div>
+      <div class="flex-1">
+        <h4 id="toast-title" class="text-xs font-bold text-brand-charcoal">Notificación</h4>
+        <p id="toast-message" class="text-[11px] text-gray-400">Acción completada con éxito.</p>
+      </div>
+      <button onclick="hideToast()" class="text-gray-400 hover:text-brand-charcoal p-1">
+        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Outer Dashboard Canvas -->
+  <div class="w-full max-w-[1440px] bg-brand-canvas rounded-[32px] sm:rounded-[40px] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] p-3 sm:p-5 md:p-7 border border-white/70 relative overflow-hidden transition-all">
+    
+    <!-- ========================================== -->
+    <!-- VIEW 1: DASHBOARD REPLICA                  -->
+    <!-- ========================================== -->
+    <div id="view-dashboard" class="flex flex-col lg:flex-row gap-4 md:gap-6">
+
+      <!-- Left Rail Navigation -->
+      <aside class="flex lg:flex-col items-center justify-between lg:justify-start gap-3 lg:gap-4 shrink-0 bg-transparent py-1">
+        <!-- Top Logo -->
+        <a href="#" class="w-12 h-12 rounded-full bg-brand-charcoal flex items-center justify-center text-white shadow-md hover:scale-105 transition-transform" title="Logo Brand">
+          <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 14.93V15c0-.55-.45-1-1-1s-1 .45-1 1v1.93c-3.1-.47-5.5-3.08-5.5-6.28 0-3.53 2.87-6.4 6.4-6.4 3.12 0 5.73 2.27 6.27 5.25h-2.12c-.49-1.84-2.16-3.25-4.15-3.25-2.43 0-4.4 1.97-4.4 4.4 0 2.22 1.63 4.07 3.75 4.35V13c0-.55.45-1 1-1s1 .45 1 1v1.28c2.12-.28 3.75-2.13 3.75-4.35 0-.28-.03-.55-.08-.82h2.04c.03.27.04.54.04.82 0 3.2-2.4 5.81-5.5 6.28z"/>
+          </svg>
+        </a>
+
+        <!-- Vertical Pill Rail -->
+        <div class="flex lg:flex-col items-center gap-2.5 bg-white/85 backdrop-blur rounded-full p-2 border border-white/80 shadow-soft">
+          <!-- Active Coral Button -->
+          <button class="w-10 h-10 rounded-full bg-brand-coral text-white flex items-center justify-center shadow-coral-glow hover:brightness-105 transition-all" title="Dashboard">
+            <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          </button>
+          
+          <!-- Secondary Navigation Icons -->
+          <button class="w-9 h-9 rounded-full flex items-center justify-center text-brand-muted hover:text-brand-charcoal hover:bg-brand-pill transition-all" title="Order List" onclick="showToast('List View', 'Visualizando listado de ventas general.')">
+            <i data-lucide="list" class="w-4 h-4"></i>
+          </button>
+          
+          <button class="w-9 h-9 rounded-full flex items-center justify-center text-brand-muted hover:text-brand-charcoal hover:bg-brand-pill transition-all" title="Stock Inventory" onclick="showToast('Inventory', 'Módulo de inventario y SKU activo.')">
+            <i data-lucide="box" class="w-4 h-4"></i>
+          </button>
+          
+          <button class="w-9 h-9 rounded-full flex items-center justify-center text-brand-muted hover:text-brand-charcoal hover:bg-brand-pill transition-all" title="Analytics" onclick="showToast('Analytics', 'Explorando reportes analíticos de conversión.')">
+            <i data-lucide="pie-chart" class="w-4 h-4"></i>
+          </button>
+          
+          <button class="w-9 h-9 rounded-full flex items-center justify-center text-brand-muted hover:text-brand-charcoal hover:bg-brand-pill transition-all" title="Starred Items" onclick="showToast('Bookmarks', 'Artículos destacados sincronizados.')">
+            <i data-lucide="star" class="w-4 h-4"></i>
+          </button>
+          
+          <button class="w-9 h-9 rounded-full flex items-center justify-center text-brand-muted hover:text-brand-charcoal hover:bg-brand-pill transition-all" title="Notifications" onclick="showToast('Notificaciones', 'No hay alertas críticas pendientes.')">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+          </button>
+          
+          <button class="w-9 h-9 rounded-full flex items-center justify-center text-brand-muted hover:text-brand-charcoal hover:bg-brand-pill transition-all" title="Storefront" onclick="showToast('Storefront', 'Conectado a 3 canales de venta activos.')">
+            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+          </button>
+
+          <button class="w-9 h-9 rounded-full flex items-center justify-center text-brand-muted hover:text-brand-charcoal hover:bg-brand-pill transition-all" title="Preferences" onclick="showToast('Settings', 'Ajustes del sistema.')">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Bottom Rail Sub-items -->
+        <div class="hidden lg:flex flex-col items-center gap-2.5 bg-white/85 backdrop-blur rounded-full p-2 border border-white/80 shadow-soft mt-auto">
+          <button class="w-9 h-9 rounded-full flex items-center justify-center text-brand-coral hover:bg-red-50 transition-all" title="Live status">
+            <i data-lucide="radio" class="w-4 h-4"></i>
+          </button>
+          <button class="w-9 h-9 rounded-full flex items-center justify-center text-brand-coral hover:bg-red-50 transition-all">
+            <span class="w-2.5 h-2.5 rounded-full bg-brand-coral pulse-badge"></span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Center & Right Content Grid -->
+      <main class="flex-1 flex flex-col gap-5 min-w-0">
+
+        <!-- Top Navigation Bar -->
+        <header class="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <!-- Navigation Pills -->
+          <nav class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0" id="top-nav-tabs">
+            <button class="dash-tab active px-5 py-2.5 rounded-full text-xs font-semibold bg-brand-charcoal text-white shadow-sm transition-all" data-tab="Overview" onclick="setActiveTab(this)">
+              Overview
+            </button>
+            <button class="dash-tab px-5 py-2.5 rounded-full text-xs font-semibold text-gray-500 hover:text-brand-charcoal hover:bg-white/80 transition-all" data-tab="Member" onclick="setActiveTab(this)">
+              Member
+            </button>
+            <button class="dash-tab px-5 py-2.5 rounded-full text-xs font-semibold text-gray-500 hover:text-brand-charcoal hover:bg-white/80 transition-all" data-tab="Account" onclick="setActiveTab(this)">
+              Account
+            </button>
+            <button class="dash-tab px-5 py-2.5 rounded-full text-xs font-semibold text-gray-500 hover:text-brand-charcoal hover:bg-white/80 transition-all" data-tab="Payment" onclick="setActiveTab(this)">
+              Payment
+            </button>
+          </nav>
+
+          <!-- Search Input & User Controls -->
+          <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+            <!-- Search Pill -->
+            <div class="relative flex-1 sm:w-56 md:w-64">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2"></i>
+              <input 
+                id="global-search-input"
+                type="text" 
+                placeholder="Start searching here..." 
+                class="w-full bg-white/95 border-0 rounded-full pl-10 pr-4 py-2.5 text-xs text-brand-charcoal placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-purple/40 shadow-soft transition-all"
+              />
+            </div>
+
+            <!-- Date & Alert Capsule -->
+            <div class="flex items-center gap-2 bg-white/95 rounded-full px-3.5 py-2 shadow-soft border border-white cursor-pointer hover:bg-white transition-colors" onclick="showToast('Date Filter', 'Rango actual: Sábado 26 de Agosto.')">
+              <i data-lucide="bell" class="w-3.5 h-3.5 text-gray-400"></i>
+              <span class="text-xs font-semibold text-gray-700">Sat, 26 Aug</span>
+              <span class="w-2.5 h-2.5 rounded-full bg-brand-coral ml-0.5 pulse-badge"></span>
+            </div>
+
+            <!-- Settings Button -->
+            <button onclick="openGenericModal('Configuraciones Generales', 'Ajustes del perfil, parámetros de sincronización y claves de API de Shopee, Tokopedia y Amazon.')" class="w-9 h-9 rounded-full bg-white/95 flex items-center justify-center text-gray-500 hover:text-brand-charcoal shadow-soft border border-white hover:rotate-45 transition-all" title="Settings">
+              <i data-lucide="settings" class="w-4 h-4"></i>
+            </button>
+
+            <!-- User Avatar -->
+            <div class="relative cursor-pointer" onclick="openGenericModal('Perfil de Usuario', 'Sesión activa: Richard Sugiono (Pro Merchant Tier).')">
+              <img 
+                src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&h=120&q=80" 
+                alt="Richard Sugiono" 
+                class="w-9 h-9 rounded-full object-cover ring-2 ring-white shadow-soft"
+                onerror="this.src='https://placehold.co/80x80/17171C/ffffff?text=RS'"
+              />
+            </div>
+          </div>
+        </header>
+
+        <!-- Row: Welcome / Balance + Sales Target -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+
+          <!-- Left Column: Hero Greetings & Two Balance Cards -->
+          <div class="xl:col-span-7 flex flex-col gap-4">
+            <!-- Hero Heading -->
+            <div>
+              <h1 class="text-2xl sm:text-3xl font-extrabold text-brand-charcoal tracking-tight">Hi Richard Sugiono</h1>
+              <p class="text-xs sm:text-sm text-gray-400 font-medium mt-1">Hi Richard, How Is Your Day? Below We Show Your Sales Report For This Month</p>
+            </div>
+
+            <!-- Two Balance Cards Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              
+              <!-- Available Balance Card -->
+              <div class="bg-white rounded-3xl p-5 shadow-card hover:shadow-lg transition-all flex items-center justify-between border border-white/60 group cursor-pointer" onclick="showToast('Available Balance', 'Saldo disponible total: $27,980.24 USD.')">
+                <div class="flex items-center gap-3.5">
+                  <div class="w-12 h-12 rounded-2xl bg-brand-purple flex items-center justify-center text-white shadow-purple-glow group-hover:scale-105 transition-transform">
+                    <i data-lucide="wallet" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <span class="text-xs font-semibold text-gray-400 block mb-0.5">Available Balance</span>
+                    <span class="text-lg sm:text-xl font-extrabold text-brand-charcoal tracking-tight">$ 27,980.24</span>
+                  </div>
+                </div>
+                <div class="self-end mb-1">
+                  <span class="text-[10px] font-bold bg-brand-charcoal text-white px-2 py-0.5 rounded-full tracking-wider">+13%</span>
+                </div>
+              </div>
+
+              <!-- Pending Balance Card -->
+              <div class="bg-white rounded-3xl p-5 shadow-card hover:shadow-lg transition-all flex items-center justify-between border border-white/60 group cursor-pointer" onclick="showToast('Pending Balance', 'Retenciones en proceso: $3,980.23 USD.')">
+                <div class="flex items-center gap-3.5">
+                  <div class="w-12 h-12 rounded-2xl bg-brand-coral flex items-center justify-center text-white shadow-coral-glow group-hover:scale-105 transition-transform">
+                    <i data-lucide="credit-card" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <span class="text-xs font-semibold text-gray-400 block mb-0.5">Pending Balance</span>
+                    <span class="text-lg sm:text-xl font-extrabold text-brand-charcoal tracking-tight">$ 3980.23</span>
+                  </div>
+                </div>
+                <div class="self-end mb-1">
+                  <span class="text-[10px] font-bold bg-brand-charcoal text-white px-2 py-0.5 rounded-full tracking-wider">-11%</span>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Right Column: Sales Target Card -->
+          <div class="xl:col-span-5 bg-white rounded-3xl p-5 shadow-card border border-white/60 flex flex-col justify-between">
+            <!-- Header -->
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-brand-charcoal"></span>
+                <span class="text-xs font-bold text-brand-charcoal">Sales target</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button class="px-3 py-1 rounded-full text-[11px] font-bold bg-brand-purple text-white shadow-purple-glow">All</button>
+                <button class="p-1 rounded-full text-gray-400 hover:text-brand-charcoal" onclick="showToast('Options', 'Filtros y opciones avanzadas.')">
+                  <i data-lucide="more-vertical" class="w-3.5 h-3.5"></i>
+                </button>
+                <button class="p-1 rounded-full text-gray-400 hover:text-brand-charcoal" onclick="openGenericModal('Sales Target Details', 'Meta total: 32% sobre el mes anterior. Desglose completo de canales conectados.')">
+                  <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                </button>
+                <button class="flex items-center gap-1 text-[11px] font-semibold text-gray-500 hover:text-brand-charcoal ml-1 px-2.5 py-1 rounded-full bg-brand-pill">
+                  <i data-lucide="filter" class="w-3 h-3"></i>
+                  Filter
+                </button>
+              </div>
+            </div>
+
+            <!-- Body Grid: Metric + Channel Nodes Map -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center pt-2">
+              <!-- Left Mini Stat -->
+              <div class="sm:col-span-5 flex flex-col justify-between">
+                <div>
+                  <div class="text-2xl sm:text-3xl font-extrabold text-brand-charcoal tracking-tight">% 32</div>
+                  <p class="text-[11px] text-gray-400 font-medium mt-0.5">Better than last month</p>
+                </div>
+                <!-- Period Pill -->
+                <div class="mt-4 flex items-center gap-2 bg-brand-pill px-3 py-1.5 rounded-full w-fit">
+                  <i data-lucide="clock" class="w-3 h-3 text-brand-charcoal"></i>
+                  <span class="text-[10px] font-bold text-brand-charcoal">26 Jul - 26 Aug</span>
+                </div>
+              </div>
+
+              <!-- Right Connected Node Distribution Map -->
+              <div class="sm:col-span-7 relative h-36 bg-[#F8F9FB] rounded-2.5xl p-2.5 flex flex-col items-center justify-between border border-dashed border-gray-200">
+                <!-- Background grid lines -->
+                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <div class="w-full h-[1px] bg-gray-200"></div>
+                  <div class="absolute h-full w-[2px] bg-brand-coral/40"></div>
+                </div>
+
+                <!-- Top Center Node: Shopee -->
+                <div class="relative z-10 flex flex-col items-center cursor-pointer hover:scale-105 transition-transform" onclick="showToast('Canal Shopee', '962 artículos vendidos vía Shopee Marketplace.')">
+                  <span class="text-[9px] text-gray-400 font-bold mb-0.5">962 Item</span>
+                  <div class="px-3.5 py-1 rounded-full bg-brand-coral text-white text-[10px] font-bold shadow-coral-glow">
+                    Shopee
+                  </div>
+                </div>
+
+                <!-- Center Crossroad Dot -->
+                <div class="relative z-10 w-2.5 h-2.5 rounded-full bg-brand-coral ring-4 ring-white shadow-sm"></div>
+
+                <!-- Bottom Nodes: Tokopedia & Amazon -->
+                <div class="relative z-10 w-full flex items-center justify-between px-2">
+                  <div class="px-3 py-1 rounded-full bg-white text-gray-700 text-[10px] font-bold shadow-soft border border-gray-100 hover:scale-105 transition-transform cursor-pointer" onclick="showToast('Tokopedia', 'Conexión activa. 481 ventas sincronizadas.')">
+                    Tokopedia
+                  </div>
+                  <div class="px-3 py-1 rounded-full bg-white text-gray-700 text-[10px] font-bold shadow-soft border border-gray-100 hover:scale-105 transition-transform cursor-pointer" onclick="showToast('Amazon', 'Conexión activa. 692 ventas sincronizadas.')">
+                    Amazon
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row: Product Analytics + (Review Rating & Recent Sales) -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          
+          <!-- Product Analytics Main Container -->
+          <div class="xl:col-span-8 bg-white rounded-3xl p-5 shadow-card border border-white/60 flex flex-col">
+            <!-- Header Filter Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div class="flex items-center gap-2">
+                <i data-lucide="trending-up" class="w-4 h-4 text-brand-charcoal"></i>
+                <h3 class="text-xs sm:text-sm font-bold text-brand-charcoal">Product Analytics</h3>
+              </div>
+
+              <!-- Channel Pills & Utilities -->
+              <div class="flex flex-wrap items-center gap-1.5" id="channel-filter-group">
+                <button class="channel-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-500 hover:text-brand-charcoal hover:bg-brand-pill transition-all" onclick="selectAnalyticsChannel(this, 'All')">All</button>
+                <button class="channel-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-brand-purple text-white shadow-purple-glow transition-all" onclick="selectAnalyticsChannel(this, 'Shopee')">Shopee</button>
+                <button class="channel-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-500 hover:text-brand-charcoal hover:bg-brand-pill transition-all" onclick="selectAnalyticsChannel(this, 'Tokopedia')">Tokopedia</button>
+                <button class="channel-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-500 hover:text-brand-charcoal hover:bg-brand-pill transition-all" onclick="selectAnalyticsChannel(this, 'Amazon')">Amazon</button>
+
+                <!-- Month Selector Dropdown -->
+                <div class="relative inline-block ml-1">
+                  <button class="flex items-center gap-1 text-[11px] font-semibold text-gray-600 bg-brand-pill px-2.5 py-1 rounded-full hover:bg-gray-200 transition-all" onclick="showToast('Mes Seleccionado', 'Periodo fijado a: Agosto 2026.')">
+                    Month
+                    <i data-lucide="chevron-down" class="w-3 h-3 text-gray-500"></i>
+                  </button>
+                </div>
+
+                <!-- Action Controls -->
+                <div class="flex items-center gap-1 text-gray-400">
+                  <button class="p-1 hover:text-brand-charcoal"><i data-lucide="more-vertical" class="w-3.5 h-3.5"></i></button>
+                  <button class="p-1 hover:text-brand-charcoal" onclick="openGenericModal('Analíticas Completas', 'Gráficas en tiempo real, desglose de márgenes brutos y ventas netas.')"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
+                  <button class="flex items-center gap-1 text-[11px] font-semibold text-gray-500 hover:text-brand-charcoal ml-0.5 px-2.5 py-1 rounded-full bg-brand-pill">
+                    <i data-lucide="filter" class="w-3 h-3"></i>
+                    Filter
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Inner Grid: 3 Sub-widgets -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 flex-1">
+              
+              <!-- 1. Bar Chart Widget -->
+              <div class="md:col-span-5 bg-[#F9FAFC] rounded-2.5xl p-4 flex flex-col justify-between border border-gray-100">
+                <div class="flex items-center justify-between mb-4">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-gray-400">$</span>
+                    <span class="text-xs font-bold text-gray-600">Sales</span>
+                  </div>
+                  <button class="text-gray-400 hover:text-brand-charcoal" onclick="showToast('Sales Metrics', 'Detalle mensual de ventas.')">
+                    <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+                  </button>
+                </div>
+
+                <!-- Interactive Bars -->
+                <div class="relative pt-6 pb-2">
+                  <!-- Highlight Tag for March -->
+                  <div id="chart-tooltip" class="absolute top-0 left-[50%] -translate-x-1/2 flex items-center gap-1 text-[11px] font-extrabold text-brand-coral bg-white px-2 py-0.5 rounded-full shadow-sm border border-orange-100 transition-all">
+                    <span class="text-[10px]">$</span> <span id="tooltip-val">8762</span>
+                  </div>
+
+                  <!-- Bar Columns -->
+                  <div class="flex items-end justify-between gap-2.5 h-32 px-1">
+                    <!-- Jan -->
+                    <div class="flex-1 flex flex-col items-center gap-2 group cursor-pointer" onclick="updateChartBar('Jan', 5420, this)">
+                      <div class="bar-col w-full max-w-[28px] h-20 bg-brand-charcoal rounded-xl transition-all group-hover:bg-brand-charcoal-light"></div>
+                      <span class="text-[11px] font-semibold text-gray-500">Jan</span>
+                    </div>
+
+                    <!-- Feb -->
+                    <div class="flex-1 flex flex-col items-center gap-2 group cursor-pointer" onclick="updateChartBar('Feb', 4180, this)">
+                      <div class="bar-col w-full max-w-[28px] h-14 bg-brand-charcoal rounded-xl transition-all group-hover:bg-brand-charcoal-light"></div>
+                      <span class="text-[11px] font-semibold text-gray-500">Feb</span>
+                    </div>
+
+                    <!-- Mar (Active Highlight) -->
+                    <div class="flex-1 flex flex-col items-center gap-2 group cursor-pointer" onclick="updateChartBar('Mar', 8762, this)">
+                      <div class="bar-col w-full max-w-[28px] h-28 bar-striped-coral rounded-xl transition-all shadow-coral-glow group-hover:scale-105"></div>
+                      <span class="text-[11px] font-bold text-brand-charcoal">Mar</span>
+                    </div>
+
+                    <!-- Apr -->
+                    <div class="flex-1 flex flex-col items-center gap-2 group cursor-pointer" onclick="updateChartBar('Apr', 6950, this)">
+                      <div class="bar-col w-full max-w-[28px] h-24 bg-brand-charcoal rounded-xl transition-all group-hover:bg-brand-charcoal-light"></div>
+                      <span class="text-[11px] font-semibold text-gray-500">Apr</span>
+                    </div>
+
+                    <!-- Mei -->
+                    <div class="flex-1 flex flex-col items-center gap-2 group cursor-pointer" onclick="updateChartBar('Mei', 3100, this)">
+                      <div class="bar-col w-full max-w-[28px] h-10 bg-brand-charcoal rounded-xl transition-all group-hover:bg-brand-charcoal-light"></div>
+                      <span class="text-[11px] font-semibold text-gray-500">Mei</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Circular Growth Donut Widget -->
+              <div class="md:col-span-3 bg-[#F9FAFC] rounded-2.5xl p-4 flex flex-col justify-between items-center text-center border border-gray-100">
+                <div class="w-full flex items-center justify-between mb-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-gray-400">#</span>
+                    <span class="text-xs font-bold text-gray-600">Growth</span>
+                  </div>
+                  <button class="text-gray-400 hover:text-brand-charcoal" onclick="showToast('Growth Rate', '+32% proyectado para fin de trimestre.')">
+                    <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+                  </button>
+                </div>
+
+                <!-- Donut Chart SVG -->
+                <div class="relative w-28 h-28 my-auto flex items-center justify-center">
+                  <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" stroke="#111116" stroke-width="12" fill="none" />
+                    <circle 
+                      cx="50" cy="50" r="40" 
+                      stroke="#7952FC" 
+                      stroke-width="12" 
+                      stroke-linecap="round"
+                      stroke-dasharray="251.2" 
+                      stroke-dashoffset="170" 
+                      fill="none" 
+                    />
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-sm font-extrabold text-white bg-brand-charcoal px-2.5 py-1 rounded-full shadow-sm">+32%</span>
+                    <span class="text-[9px] text-gray-400 font-semibold mt-1">Growth rate</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Total Customer Widget -->
+              <div class="md:col-span-4 bg-[#F9FAFC] rounded-2.5xl p-4 flex flex-col justify-between border border-gray-100">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-1.5">
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-gray-400"></i>
+                    <span class="text-xs font-bold text-gray-600">Total Customer</span>
+                  </div>
+                  <button class="text-gray-400 hover:text-brand-charcoal">
+                    <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+                  </button>
+                </div>
+
+                <div class="my-4 text-center">
+                  <span class="text-3xl sm:text-4xl font-extrabold text-brand-charcoal tracking-tight">2135</span>
+                  
+                  <!-- Striped Progress Bar -->
+                  <div class="w-full bg-white h-4 rounded-full mt-3 p-0.5 overflow-hidden border border-gray-100 shadow-inner">
+                    <div class="h-full w-[65%] bar-striped-coral rounded-full shadow-sm transition-all duration-500"></div>
+                  </div>
+                </div>
+
+                <div class="text-center">
+                  <button onclick="openGenericModal('Clientes Registrados', '2,135 clientes activos totales: Shopee (1,120), Amazon (615), Tokopedia (400).')" class="text-xs font-bold text-gray-500 hover:text-brand-charcoal transition-all">
+                    View Details
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Right Column: Review Rating & Recent Sales -->
+          <div class="xl:col-span-4 flex flex-col gap-4">
+
+            <!-- Review Rating Card -->
+            <div id="review-card" class="bg-white rounded-3xl p-5 shadow-card border border-white/60 relative">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-semibold text-gray-400">Review Rating</span>
+                <button onclick="dismissReviewCard()" class="text-gray-400 hover:text-brand-charcoal p-1 rounded-full" title="Cerrar widget">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
+              <h4 class="text-sm sm:text-base font-extrabold text-brand-charcoal leading-snug mb-4">
+                Does our dashboard help your business?
+              </h4>
+
+              <!-- 5 Emoji Reaction Buttons -->
+              <div class="flex items-center justify-between gap-1.5 pt-1">
+                <!-- 1. Super Happy (Active Coral) -->
+                <button onclick="selectReaction(1)" class="reaction-item w-9 h-9 rounded-full bg-brand-coral text-white flex items-center justify-center shadow-coral-glow hover:scale-110 transition-all" data-reaction="1" title="Excelente">
+                  <i data-lucide="smile" class="w-4 h-4"></i>
+                </button>
+                <!-- 2. Happy -->
+                <button onclick="selectReaction(2)" class="reaction-item w-9 h-9 rounded-full bg-brand-charcoal text-white flex items-center justify-center hover:scale-110 transition-all" data-reaction="2" title="Bueno">
+                  <i data-lucide="smile-plus" class="w-4 h-4"></i>
+                </button>
+                <!-- 3. Neutral -->
+                <button onclick="selectReaction(3)" class="reaction-item w-9 h-9 rounded-full bg-brand-charcoal text-white flex items-center justify-center hover:scale-110 transition-all" data-reaction="3" title="Neutral">
+                  <i data-lucide="meh" class="w-4 h-4"></i>
+                </button>
+                <!-- 4. Sad -->
+                <button onclick="selectReaction(4)" class="reaction-item w-9 h-9 rounded-full bg-brand-charcoal text-white flex items-center justify-center hover:scale-110 transition-all" data-reaction="4" title="Insatisfecho">
+                  <i data-lucide="frown" class="w-4 h-4"></i>
+                </button>
+                <!-- 5. Angry -->
+                <button onclick="selectReaction(5)" class="reaction-item w-9 h-9 rounded-full bg-brand-charcoal text-white flex items-center justify-center hover:scale-110 transition-all" data-reaction="5" title="Malo">
+                  <i data-lucide="angry" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div id="rating-feedback-text" class="text-[10px] font-bold text-brand-coral mt-2.5 text-center min-h-[14px]"></div>
+            </div>
+
+            <!-- Recent Sales Card -->
+            <div class="bg-white rounded-3xl p-5 shadow-card border border-white/60 flex-1 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-brand-charcoal"></span>
+                    <span class="text-xs font-bold text-brand-charcoal">Recent Sales</span>
+                  </div>
+                  <button onclick="openGenericModal('Historial de Ventas Recientes', 'Listado completo de las últimas 50 transacciones en todos los canales conectados.')" class="text-[11px] font-semibold text-gray-400 hover:text-brand-charcoal flex items-center gap-0.5">
+                    See all
+                    <i data-lucide="chevron-right" class="w-3 h-3"></i>
+                  </button>
+                </div>
+
+                <!-- Sales Transactions List -->
+                <div class="space-y-3">
+                  <!-- User 1: Karen Chi -->
+                  <div class="flex items-center justify-between p-2 rounded-2xl hover:bg-brand-pill/60 transition-colors cursor-pointer" onclick="showToast('Karen Chi', 'Venta confirmada: +$50.00 USD (Stripe).')">
+                    <div class="flex items-center gap-3">
+                      <img 
+                        src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=100&h=100&q=80" 
+                        alt="Karen Chi" 
+                        class="w-9 h-9 rounded-full object-cover ring-2 ring-gray-100"
+                        onerror="this.src='https://placehold.co/60x60/17171C/ffffff?text=KC'"
+                      />
+                      <div>
+                        <h5 class="text-xs font-bold text-brand-charcoal">Karen Chi</h5>
+                        <span class="text-[10px] text-gray-400 font-medium">01 Day Ago</span>
+                      </div>
+                    </div>
+                    <span class="text-xs font-extrabold text-emerald-500">+$50.00</span>
+                  </div>
+
+                  <!-- User 2: Jonathan K -->
+                  <div class="flex items-center justify-between p-2 rounded-2xl hover:bg-brand-pill/60 transition-colors cursor-pointer" onclick="showToast('Jonathan K', 'Venta confirmada: +$50.00 USD (Shopee Pay).')">
+                    <div class="flex items-center gap-3">
+                      <img 
+                        src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&h=100&q=80" 
+                        alt="Jonathan K" 
+                        class="w-9 h-9 rounded-full object-cover ring-2 ring-gray-100"
+                        onerror="this.src='https://placehold.co/60x60/17171C/ffffff?text=JK'"
+                      />
+                      <div>
+                        <h5 class="text-xs font-bold text-brand-charcoal">Jonathan K</h5>
+                        <span class="text-[10px] text-gray-400 font-medium">01 Day Ago</span>
+                      </div>
+                    </div>
+                    <span class="text-xs font-extrabold text-emerald-500">+$50.00</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Bottom Row: Online Status Pipeline Sequence -->
+        <div class="bg-white rounded-3xl p-5 shadow-card border border-white/60">
+          <!-- Header -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2">
+              <i data-lucide="wifi" class="w-4 h-4 text-brand-charcoal"></i>
+              <h3 class="text-xs sm:text-sm font-bold text-brand-charcoal">Online Status</h3>
+            </div>
+
+            <!-- Header Controls -->
+            <div class="flex items-center gap-2">
+              <button class="px-3 py-1 rounded-full text-[11px] font-bold bg-brand-purple text-white shadow-purple-glow">All</button>
+              
+              <div class="relative inline-block">
+                <button class="flex items-center gap-1 text-[11px] font-semibold text-gray-600 bg-brand-pill px-2.5 py-1 rounded-full hover:bg-gray-200 transition-all">
+                  Month
+                  <i data-lucide="chevron-down" class="w-3 h-3 text-gray-500"></i>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-1 text-gray-400">
+                <button class="p-1 hover:text-brand-charcoal"><i data-lucide="more-vertical" class="w-3.5 h-3.5"></i></button>
+                <button class="p-1 hover:text-brand-charcoal" onclick="openGenericModal('Pipeline de Pedidos', 'Resumen de etapas logísticas: Empaque, Envío, Pendientes y Entregas.')"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Horizontal Status Items Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+
+            <!-- 1. Total Order (Vibrant Coral Active Card) -->
+            <div class="bg-brand-coral rounded-2.5xl p-4 text-white shadow-coral-glow flex items-center justify-between hover:scale-[1.02] transition-transform cursor-pointer" onclick="openGenericModal('Total Order (2458)', '2,458 órdenes procesadas este mes. 98.2% de efectividad de despacho en tiempo récord.')">
+              <div>
+                <span class="text-xl sm:text-2xl font-extrabold tracking-tight block">2458</span>
+                <div class="flex items-center gap-1.5 mt-1 text-white/90">
+                  <i data-lucide="shopping-bag" class="w-3 h-3"></i>
+                  <span class="text-[11px] font-semibold">Total Order</span>
+                </div>
+              </div>
+              <div class="w-8 h-8 rounded-full bg-white text-brand-coral flex items-center justify-center shadow-sm">
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </div>
+            </div>
+
+            <!-- 2. Packing Card -->
+            <div class="bg-[#F9FAFC] border border-gray-100 rounded-2.5xl p-4 flex items-center justify-between hover:bg-white hover:shadow-soft transition-all cursor-pointer" onclick="openGenericModal('En Empaque (356)', '356 paquetes en bodega central etiquetándose para recolección express.')">
+              <div>
+                <span class="text-xl sm:text-2xl font-extrabold text-brand-charcoal tracking-tight block">356</span>
+                <div class="flex items-center gap-1.5 mt-1 text-gray-400">
+                  <i data-lucide="package" class="w-3 h-3"></i>
+                  <span class="text-[11px] font-semibold text-gray-500">Packing</span>
+                </div>
+              </div>
+              <div class="w-7 h-7 rounded-full bg-brand-pill flex items-center justify-center text-gray-400">
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </div>
+            </div>
+
+            <!-- 3. Shipping Card -->
+            <div class="bg-[#F9FAFC] border border-gray-100 rounded-2.5xl p-4 flex items-center justify-between hover:bg-white hover:shadow-soft transition-all cursor-pointer" onclick="openGenericModal('En Tránsito (792)', '792 paquetes en ruta con transportistas afiliados (J&T, SiCepat, DHL).')">
+              <div>
+                <span class="text-xl sm:text-2xl font-extrabold text-brand-charcoal tracking-tight block">792</span>
+                <div class="flex items-center gap-1.5 mt-1 text-gray-400">
+                  <i data-lucide="truck" class="w-3 h-3"></i>
+                  <span class="text-[11px] font-semibold text-gray-500">Shipping</span>
+                </div>
+              </div>
+              <div class="w-7 h-7 rounded-full bg-brand-pill flex items-center justify-center text-gray-400">
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </div>
+            </div>
+
+            <!-- 4. Pending Card -->
+            <div class="bg-[#F9FAFC] border border-gray-100 rounded-2.5xl p-4 flex items-center justify-between hover:bg-white hover:shadow-soft transition-all cursor-pointer" onclick="openGenericModal('Pendientes de Confirmación (10)', '10 pedidos esperando confirmación de pago o revisión antifraude.')">
+              <div>
+                <span class="text-xl sm:text-2xl font-extrabold text-brand-charcoal tracking-tight block">10</span>
+                <div class="flex items-center gap-1.5 mt-1 text-gray-400">
+                  <i data-lucide="hourglass" class="w-3 h-3"></i>
+                  <span class="text-[11px] font-semibold text-gray-500">Pending</span>
+                </div>
+              </div>
+              <div class="w-7 h-7 rounded-full bg-brand-pill flex items-center justify-center text-gray-400">
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </div>
+            </div>
+
+            <!-- 5. Delivered Card -->
+            <div class="bg-[#F9FAFC] border border-gray-100 rounded-2.5xl p-4 flex items-center justify-between hover:bg-white hover:shadow-soft transition-all cursor-pointer col-span-2 sm:col-span-1" onclick="openGenericModal('Entregados (1300)', '1,300 envíos completados con éxito y confirmados por compradores.')">
+              <div>
+                <span class="text-xl sm:text-2xl font-extrabold text-brand-charcoal tracking-tight block">1300</span>
+                <div class="flex items-center gap-1.5 mt-1 text-gray-400">
+                  <i data-lucide="check-circle" class="w-3 h-3"></i>
+                  <span class="text-[11px] font-semibold text-gray-500">Delivered</span>
+                </div>
+              </div>
+              <div class="w-7 h-7 rounded-full bg-brand-pill flex items-center justify-center text-gray-400">
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </main>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- VIEW 2: COMPLETE COMPONENT SYSTEM (EXTRAÍDOS Y FALTANTES)       -->
+    <!-- ============================================================== -->
+    <div id="view-components" class="hidden space-y-8 py-2">
+      
+      <!-- System Header -->
+      <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-card border border-white flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 mb-2">
+            <span class="px-3 py-1 rounded-full text-[11px] font-extrabold bg-brand-coral-soft text-brand-coral">Component Spec v2.4</span>
+            <span class="text-xs text-gray-400 font-semibold">• Soft Tactile UI System</span>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-brand-charcoal">Design System & Reusable UI Components</h2>
+          <p class="text-xs sm:text-sm text-gray-500 mt-1 max-w-2xl leading-relaxed">
+            Todos los componentes del dashboard extraídos a nivel modular junto con los <strong>componentes faltantes</strong> complementarios requeridos para un sistema de diseño robusto (Formularios, Toggles, Tablas de datos, Modales, Toast badges, y selectores).
+          </p>
+        </div>
+        <div class="flex items-center gap-3">
+          <button onclick="copySnippet('all')" class="px-4 py-2.5 rounded-full text-xs font-bold bg-brand-charcoal text-white hover:bg-black transition-all flex items-center gap-2 shadow-sm">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            Copiar Clases Globales
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. TOKENS DE COLOR Y ELEVACIÓN -->
+      <section class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-400 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-brand-coral"></span>
+            1. Tokens de Color, Superficies y Sombras
+          </h3>
+          <span class="text-xs text-gray-400">tailwind / tokens</span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+          <!-- Coral -->
+          <div class="bg-brand-coral p-4 rounded-3xl text-white shadow-coral-glow flex flex-col justify-between h-28">
+            <span class="text-xs font-extrabold">Coral Primary</span>
+            <div>
+              <span class="text-xs font-mono block">#FF5738</span>
+              <span class="text-[10px] text-white/80">Acción primaria & Alertas</span>
+            </div>
+          </div>
+          <!-- Purple -->
+          <div class="bg-brand-purple p-4 rounded-3xl text-white shadow-purple-glow flex flex-col justify-between h-28">
+            <span class="text-xs font-extrabold">Purple Soft Accent</span>
+            <div>
+              <span class="text-xs font-mono block">#7952FC</span>
+              <span class="text-[10px] text-white/80">Filtros activos & Métricas</span>
+            </div>
+          </div>
+          <!-- Charcoal -->
+          <div class="bg-brand-charcoal p-4 rounded-3xl text-white shadow-soft flex flex-col justify-between h-28">
+            <span class="text-xs font-extrabold">Charcoal Dark</span>
+            <div>
+              <span class="text-xs font-mono block">#111116</span>
+              <span class="text-[10px] text-white/80">Texto principal & Cápsulas</span>
+            </div>
+          </div>
+          <!-- Surface -->
+          <div class="bg-white p-4 rounded-3xl text-brand-charcoal shadow-card border border-white flex flex-col justify-between h-28">
+            <span class="text-xs font-extrabold">Card Surface</span>
+            <div>
+              <span class="text-xs font-mono block">#FFFFFF</span>
+              <span class="text-[10px] text-gray-400">Radios 24px - 28px</span>
+            </div>
+          </div>
+          <!-- Canvas -->
+          <div class="bg-brand-canvas p-4 rounded-3xl text-brand-charcoal border border-gray-200 flex flex-col justify-between h-28">
+            <span class="text-xs font-extrabold">Canvas Soft</span>
+            <div>
+              <span class="text-xs font-mono block">#ECEEF2</span>
+              <span class="text-[10px] text-gray-500">Fondo contenedor</span>
+            </div>
+          </div>
+          <!-- Pill Neutral -->
+          <div class="bg-brand-pill p-4 rounded-3xl text-brand-charcoal border border-gray-100 flex flex-col justify-between h-28">
+            <span class="text-xs font-extrabold">Pill Neutral</span>
+            <div>
+              <span class="text-xs font-mono block">#F2F4F7</span>
+              <span class="text-[10px] text-gray-500">Sub-botones y badges</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. BOTONES, PÍLDORAS Y CONTROLES SEGMENTADOS -->
+      <section class="bg-white p-6 sm:p-7 rounded-3.5xl shadow-card space-y-5 border border-white">
+        <div class="flex flex-wrap items-center justify-between border-b border-gray-100 pb-3 gap-2">
+          <div>
+            <h4 class="text-sm sm:text-base font-extrabold text-brand-charcoal">2. Botones & Cápsulas de Navegación</h4>
+            <p class="text-xs text-gray-400">Cápsulas redondeadas para navegación principal, estados activos y filtros secundarios.</p>
+          </div>
+          <button onclick="copyComponentCode('buttons-code')" class="px-3 py-1 rounded-full text-xs font-semibold bg-brand-pill text-gray-600 hover:text-brand-charcoal transition-all flex items-center gap-1.5">
+            <i data-lucide="code" class="w-3.5 h-3.5"></i>
+            Ver / Copiar Código
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Pill variants -->
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="px-5 py-2.5 rounded-full text-xs font-bold bg-brand-charcoal text-white shadow-sm hover:bg-black transition-all">Pill Dark Active</button>
+            <button class="px-4 py-2 rounded-full text-xs font-bold bg-brand-coral text-white shadow-coral-glow hover:brightness-105 transition-all">Pill Coral Glow</button>
+            <button class="px-4 py-2 rounded-full text-xs font-bold bg-brand-purple text-white shadow-purple-glow hover:brightness-105 transition-all">Pill Purple Glow</button>
+            <button class="px-4 py-2 rounded-full text-xs font-semibold bg-brand-pill text-gray-600 hover:bg-gray-200 transition-all">Pill Inactive Gray</button>
+            <button class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-gray-700 border border-gray-200 shadow-soft hover:border-gray-300 transition-all">Pill Surface Outline</button>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-brand-charcoal text-white">+13% Delta</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-600 border border-emerald-200">+$50.00 Verified</span>
+          </div>
+
+          <!-- Icon buttons -->
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <span class="text-xs font-bold text-gray-400 mr-2">Icon Buttons:</span>
+            <div class="w-10 h-10 rounded-full bg-brand-coral text-white flex items-center justify-center shadow-coral-glow cursor-pointer hover:scale-105 transition-all">
+              <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-brand-purple text-white flex items-center justify-center shadow-purple-glow cursor-pointer hover:scale-105 transition-all">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-brand-charcoal text-white flex items-center justify-center cursor-pointer hover:scale-105 transition-all">
+              <i data-lucide="search" class="w-4 h-4"></i>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-brand-pill text-gray-600 flex items-center justify-center cursor-pointer hover:text-brand-charcoal transition-all">
+              <i data-lucide="bell" class="w-4 h-4"></i>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-white border border-gray-200 text-gray-600 flex items-center justify-center shadow-soft cursor-pointer hover:rotate-45 transition-all">
+              <i data-lucide="settings" class="w-4 h-4"></i>
+            </div>
+          </div>
+        </div>
+
+        <pre id="buttons-code" class="hidden text-xs font-mono bg-gray-900 text-gray-100 p-4 rounded-2xl overflow-x-auto">
+&lt;!-- Active Dark Pill --&gt;
+&lt;button class="px-5 py-2.5 rounded-full text-xs font-semibold bg-[#111116] text-white shadow-sm"&gt;Overview&lt;/button&gt;
+
+&lt;!-- Active Coral Pill --&gt;
+&lt;button class="px-4 py-2 rounded-full text-xs font-bold bg-[#FF5738] text-white shadow-[0_12px_28px_-6px_rgba(255,87,56,0.4)]"&gt;Action&lt;/button&gt;
+
+&lt;!-- Active Purple Pill --&gt;
+&lt;button class="px-4 py-2 rounded-full text-xs font-bold bg-[#7952FC] text-white shadow-[0_12px_28px_-6px_rgba(121,82,252,0.35)]"&gt;Shopee&lt;/button&gt;
+        </pre>
+      </section>
+
+      <!-- 3. COMPONENTES FALTANTES: FORMULARIOS, INPUTS, SWITCHES Y DROPDOWNS -->
+      <section class="bg-white p-6 sm:p-7 rounded-3.5xl shadow-card space-y-5 border border-white">
+        <div class="flex flex-wrap items-center justify-between border-b border-gray-100 pb-3 gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-700 uppercase">Componente Faltante Añadido</span>
+              <h4 class="text-sm sm:text-base font-extrabold text-brand-charcoal">3. Inputs de Formulario, Toggles y Selectores Suaves</h4>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">Campos de búsqueda, inputs con iconos, selectores y toggles al estilo suave de la interfaz.</p>
+          </div>
+          <button onclick="copyComponentCode('forms-code')" class="px-3 py-1 rounded-full text-xs font-semibold bg-brand-pill text-gray-600 hover:text-brand-charcoal transition-all flex items-center gap-1.5">
+            <i data-lucide="code" class="w-3.5 h-3.5"></i>
+            Ver Código
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <!-- Soft Input 1: Search Pill -->
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-gray-500">Search Input Pill</label>
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2"></i>
+              <input type="text" placeholder="Buscar pedidos, SKUs..." class="w-full bg-[#F5F6F9] border-0 rounded-full pl-10 pr-4 py-2.5 text-xs text-brand-charcoal placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-coral/40" />
+            </div>
+          </div>
+
+          <!-- Soft Input 2: Floating Style Input -->
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-gray-500">Currency / Balance Input</label>
+            <div class="relative">
+              <span class="text-xs font-bold text-gray-400 absolute left-4 top-1/2 -translate-y-1/2">$</span>
+              <input type="text" value="27,980.24" class="w-full bg-[#F5F6F9] border-0 rounded-2xl pl-8 pr-4 py-2.5 text-xs font-extrabold text-brand-charcoal focus:outline-none focus:ring-2 focus:ring-brand-purple/40" />
+            </div>
+          </div>
+
+          <!-- Soft Dropdown Selector -->
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-gray-500">Period Dropdown</label>
+            <div class="relative">
+              <select class="w-full appearance-none bg-[#F5F6F9] border-0 rounded-full pl-4 pr-10 py-2.5 text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-purple/40 cursor-pointer">
+                <option>This Month (Aug 2026)</option>
+                <option>Previous Month (Jul 2026)</option>
+                <option>Quarterly Performance</option>
+              </select>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Switches and Checkbox Controls -->
+        <div class="pt-2 flex flex-wrap items-center gap-6 border-t border-gray-100">
+          <!-- Toggle 1: Coral Active Switch -->
+          <label class="flex items-center gap-3 cursor-pointer">
+            <input type="checkbox" checked class="sr-only peer" id="toggle-coral" onchange="showToast('Notificaciones', 'Preferencia actualizada.')">
+            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-coral relative"></div>
+            <span class="text-xs font-bold text-gray-700">Notificaciones en tiempo real</span>
+          </label>
+
+          <!-- Toggle 2: Purple Active Switch -->
+          <label class="flex items-center gap-3 cursor-pointer">
+            <input type="checkbox" checked class="sr-only peer" id="toggle-purple" onchange="showToast('Sincronización', 'Canales sincronizados automáticamente.')">
+            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-purple relative"></div>
+            <span class="text-xs font-bold text-gray-700">Auto-sincronizar Shopee & Amazon</span>
+          </label>
+
+          <!-- Checkbox with soft UI -->
+          <label class="flex items-center gap-2.5 cursor-pointer">
+            <input type="checkbox" checked class="w-4 h-4 rounded-lg text-brand-coral focus:ring-0 accent-[#FF5738]" />
+            <span class="text-xs font-bold text-gray-700">Generar reporte al cierre</span>
+          </label>
+        </div>
+
+        <pre id="forms-code" class="hidden text-xs font-mono bg-gray-900 text-gray-100 p-4 rounded-2xl overflow-x-auto">
+&lt;!-- Soft Input Pill --&gt;
+&lt;div class="relative"&gt;
+  &lt;i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2"&gt;&lt;/i&gt;
+  &lt;input type="text" placeholder="Search..." class="w-full bg-[#F5F6F9] rounded-full pl-10 pr-4 py-2.5 text-xs focus:ring-2 focus:ring-[#FF5738]/40" /&gt;
+&lt;/div&gt;
+
+&lt;!-- Soft iOS-style Toggle --&gt;
+&lt;label class="flex items-center gap-3 cursor-pointer"&gt;
+  &lt;input type="checkbox" checked class="sr-only peer"&gt;
+  &lt;div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-[#FF5738] relative"&gt;&lt;/div&gt;
+&lt;/label&gt;
+        </pre>
+      </section>
+
+      <!-- 4. TARJETAS DE MÉTRICAS & BENTO BOXES -->
+      <section class="bg-white p-6 sm:p-7 rounded-3.5xl shadow-card space-y-5 border border-white">
+        <div class="flex flex-wrap items-center justify-between border-b border-gray-100 pb-3 gap-2">
+          <div>
+            <h4 class="text-sm sm:text-base font-extrabold text-brand-charcoal">4. Tarjetas de Balance, Métricas & Pipeline de Órdenes</h4>
+            <p class="text-xs text-gray-400">Modelos de tarjetas Bento modulares con acentos de color, porcentajes y estados.</p>
+          </div>
+          <button onclick="copyComponentCode('cards-code')" class="px-3 py-1 rounded-full text-xs font-semibold bg-brand-pill text-gray-600 hover:text-brand-charcoal transition-all flex items-center gap-1.5">
+            <i data-lucide="code" class="w-3.5 h-3.5"></i>
+            Ver Código
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Balance Purple Card -->
+          <div class="bg-[#FAFBFD] rounded-3xl p-5 border border-gray-100 flex items-center justify-between shadow-soft">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-brand-purple flex items-center justify-center text-white shadow-purple-glow">
+                <i data-lucide="wallet" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <span class="text-xs font-semibold text-gray-400 block">Available Balance</span>
+                <span class="text-lg font-extrabold text-brand-charcoal">$ 27,980.24</span>
+              </div>
+            </div>
+            <span class="text-[10px] font-bold bg-brand-charcoal text-white px-2 py-0.5 rounded-full">+13%</span>
+          </div>
+
+          <!-- Balance Coral Card -->
+          <div class="bg-[#FAFBFD] rounded-3xl p-5 border border-gray-100 flex items-center justify-between shadow-soft">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-brand-coral flex items-center justify-center text-white shadow-coral-glow">
+                <i data-lucide="credit-card" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <span class="text-xs font-semibold text-gray-400 block">Pending Balance</span>
+                <span class="text-lg font-extrabold text-brand-charcoal">$ 3980.23</span>
+              </div>
+            </div>
+            <span class="text-[10px] font-bold bg-brand-charcoal text-white px-2 py-0.5 rounded-full">-11%</span>
+          </div>
+
+          <!-- Pipeline Active Status Card -->
+          <div class="bg-brand-coral rounded-3xl p-5 text-white shadow-coral-glow flex items-center justify-between">
+            <div>
+              <span class="text-xl font-extrabold block">2458</span>
+              <div class="flex items-center gap-1.5 mt-1 text-white/90">
+                <i data-lucide="shopping-bag" class="w-3 h-3"></i>
+                <span class="text-xs font-semibold">Total Order</span>
+              </div>
+            </div>
+            <div class="w-8 h-8 rounded-full bg-white text-brand-coral flex items-center justify-center font-bold">
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </div>
+          </div>
+        </div>
+
+        <pre id="cards-code" class="hidden text-xs font-mono bg-gray-900 text-gray-100 p-4 rounded-2xl overflow-x-auto">
+&lt;!-- Balance Metric Card --&gt;
+&lt;div class="bg-white rounded-3xl p-5 shadow-[0_6px_24px_-2px_rgba(0,0,0,0.04)] flex items-center justify-between"&gt;
+  &lt;div class="flex items-center gap-3.5"&gt;
+    &lt;div class="w-12 h-12 rounded-2xl bg-[#7952FC] flex items-center justify-center text-white shadow-[0_12px_28px_-6px_rgba(121,82,252,0.35)]"&gt;
+      &lt;i data-lucide="wallet" class="w-5 h-5"&gt;&lt;/i&gt;
+    &lt;/div&gt;
+    &lt;div&gt;
+      &lt;span class="text-xs font-semibold text-gray-400 block"&gt;Available Balance&lt;/span&gt;
+      &lt;span class="text-xl font-extrabold text-[#111116]"&gt;$ 27,980.24&lt;/span&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;span class="text-[10px] font-bold bg-[#111116] text-white px-2 py-0.5 rounded-full"&gt;+13%&lt;/span&gt;
+&lt;/div&gt;
+        </pre>
+      </section>
+
+      <!-- 5. COMPONENTES FALTANTES: TABLA DE DATOS INTERACTIVA -->
+      <section class="bg-white p-6 sm:p-7 rounded-3.5xl shadow-card space-y-4 border border-white">
+        <div class="flex flex-wrap items-center justify-between border-b border-gray-100 pb-3 gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-700 uppercase">Componente Faltante Añadido</span>
+              <h4 class="text-sm sm:text-base font-extrabold text-brand-charcoal">5. Tabla de Datos Suave (Soft Data Table)</h4>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">Estructura para listado de transacciones, órdenes de clientes y estados de entrega.</p>
+          </div>
+          <button onclick="copyComponentCode('table-code')" class="px-3 py-1 rounded-full text-xs font-semibold bg-brand-pill text-gray-600 hover:text-brand-charcoal transition-all flex items-center gap-1.5">
+            <i data-lucide="code" class="w-3.5 h-3.5"></i>
+            Ver Código
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="text-gray-400 border-b border-gray-100 uppercase text-[10px] tracking-wider font-extrabold">
+                <th class="py-3 px-4">Cliente / Usuario</th>
+                <th class="py-3 px-4">Canal</th>
+                <th class="py-3 px-4">Fecha</th>
+                <th class="py-3 px-4">Estado</th>
+                <th class="py-3 px-4 text-right">Monto</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50 font-medium">
+              <tr class="hover:bg-brand-pill/50 transition-colors">
+                <td class="py-3.5 px-4 flex items-center gap-3">
+                  <img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=80&h=80&q=80" class="w-7 h-7 rounded-full object-cover ring-2 ring-white" alt="Karen Chi" />
+                  <span class="font-bold text-brand-charcoal">Karen Chi</span>
+                </td>
+                <td class="py-3.5 px-4">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-brand-coral-soft text-brand-coral">Shopee</span>
+                </td>
+                <td class="py-3.5 px-4 text-gray-400">Sat, 26 Aug 2026</td>
+                <td class="py-3.5 px-4">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Delivered
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-right font-extrabold text-emerald-500">+$50.00</td>
+              </tr>
+
+              <tr class="hover:bg-brand-pill/50 transition-colors">
+                <td class="py-3.5 px-4 flex items-center gap-3">
+                  <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=80&h=80&q=80" class="w-7 h-7 rounded-full object-cover ring-2 ring-white" alt="Jonathan K" />
+                  <span class="font-bold text-brand-charcoal">Jonathan K</span>
+                </td>
+                <td class="py-3.5 px-4">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-brand-purple-soft text-brand-purple">Amazon</span>
+                </td>
+                <td class="py-3.5 px-4 text-gray-400">Fri, 25 Aug 2026</td>
+                <td class="py-3.5 px-4">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-100">
+                    <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Shipping
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-right font-extrabold text-emerald-500">+$50.00</td>
+              </tr>
+
+              <tr class="hover:bg-brand-pill/50 transition-colors">
+                <td class="py-3.5 px-4 flex items-center gap-3">
+                  <div class="w-7 h-7 rounded-full bg-brand-charcoal text-white flex items-center justify-center font-bold text-[10px]">RS</div>
+                  <span class="font-bold text-brand-charcoal">Rendra Pratama</span>
+                </td>
+                <td class="py-3.5 px-4">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600">Tokopedia</span>
+                </td>
+                <td class="py-3.5 px-4 text-gray-400">Thu, 24 Aug 2026</td>
+                <td class="py-3.5 px-4">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 border border-amber-100">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Packing
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-right font-extrabold text-emerald-500">+$124.50</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre id="table-code" class="hidden text-xs font-mono bg-gray-900 text-gray-100 p-4 rounded-2xl overflow-x-auto">
+&lt;table class="w-full text-left text-xs"&gt;
+  &lt;thead class="text-gray-400 border-b border-gray-100 uppercase text-[10px]"&gt;
+    &lt;tr&gt;&lt;th&gt;Cliente&lt;/th&gt;&lt;th&gt;Canal&lt;/th&gt;&lt;th&gt;Estado&lt;/th&gt;&lt;th class="text-right"&gt;Monto&lt;/th&gt;&lt;/tr&gt;
+  &lt;/thead&gt;
+  &lt;tbody&gt;
+    &lt;tr class="hover:bg-gray-50"&gt;
+      &lt;td class="font-bold"&gt;Karen Chi&lt;/td&gt;
+      &lt;td&gt;&lt;span class="bg-[#FFF1EE] text-[#FF5738] px-2 py-0.5 rounded-full"&gt;Shopee&lt;/span&gt;&lt;/td&gt;
+      &lt;td&gt;Delivered&lt;/td&gt;
+      &lt;td class="text-right text-emerald-500 font-extrabold"&gt;+$50.00&lt;/td&gt;
+    &lt;/tr&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;
+        </pre>
+      </section>
+
+      <!-- 6. FEEDBACK, MODAL Y DIÁLOGOS DE NOTIFICACIÓN -->
+      <section class="bg-white p-6 sm:p-7 rounded-3.5xl shadow-card space-y-4 border border-white">
+        <div class="flex flex-wrap items-center justify-between border-b border-gray-100 pb-3 gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-700 uppercase">Componentes Faltantes Añadidos</span>
+              <h4 class="text-sm sm:text-base font-extrabold text-brand-charcoal">6. Diálogo Modal, Alertas Toast & Selector de Satisfacción</h4>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">Componentes de diálogo accesibles, feedback emergente y calificaciones con un clic.</p>
+          </div>
+          <button onclick="copyComponentCode('feedback-code')" class="px-3 py-1 rounded-full text-xs font-semibold bg-brand-pill text-gray-600 hover:text-brand-charcoal transition-all flex items-center gap-1.5">
+            <i data-lucide="code" class="w-3.5 h-3.5"></i>
+            Ver Código
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
+          <!-- Live Interactive Reactions Group -->
+          <div class="p-4 bg-[#FAFBFD] rounded-2.5xl border border-gray-100 flex flex-col gap-2">
+            <span class="text-xs font-bold text-gray-600">Reaction Rating Group:</span>
+            <div class="flex items-center gap-2">
+              <div class="w-9 h-9 rounded-full bg-brand-coral text-white flex items-center justify-center shadow-coral-glow cursor-pointer hover:scale-110 transition-transform">
+                <i data-lucide="smile" class="w-4 h-4"></i>
+              </div>
+              <div class="w-9 h-9 rounded-full bg-brand-charcoal text-white flex items-center justify-center cursor-pointer hover:scale-110 transition-transform">
+                <i data-lucide="smile-plus" class="w-4 h-4"></i>
+              </div>
+              <div class="w-9 h-9 rounded-full bg-brand-charcoal text-white flex items-center justify-center cursor-pointer hover:scale-110 transition-transform">
+                <i data-lucide="meh" class="w-4 h-4"></i>
+              </div>
+              <div class="w-9 h-9 rounded-full bg-brand-charcoal text-white flex items-center justify-center cursor-pointer hover:scale-110 transition-transform">
+                <i data-lucide="frown" class="w-4 h-4"></i>
+              </div>
+              <div class="w-9 h-9 rounded-full bg-brand-charcoal text-white flex items-center justify-center cursor-pointer hover:scale-110 transition-transform">
+                <i data-lucide="angry" class="w-4 h-4"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Trigger Buttons for Modal & Toast -->
+          <div class="flex flex-wrap items-center gap-3">
+            <button onclick="openGenericModal('Ventana Modal Soft', 'Este es un modal totalmente estilizado acorde al sistema de diseño con esquinas redondeadas (28px), fondo desenfocado y botón de confirmación.')" class="px-5 py-2.5 rounded-full text-xs font-bold bg-brand-charcoal text-white hover:bg-black transition-all shadow-sm flex items-center gap-2">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              Probar Diálogo Modal
+            </button>
+            <button onclick="showToast('Alerta Toast Disparada', 'Operación registrada en tiempo real con acento coral.')" class="px-5 py-2.5 rounded-full text-xs font-bold bg-brand-coral text-white shadow-coral-glow hover:brightness-105 transition-all flex items-center gap-2">
+              <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+              Disparar Notificación Toast
+            </button>
+          </div>
+        </div>
+
+        <pre id="feedback-code" class="hidden text-xs font-mono bg-gray-900 text-gray-100 p-4 rounded-2xl overflow-x-auto">
+&lt;!-- Coral Action Toast --&gt;
+&lt;div class="bg-white rounded-2xl p-4 shadow-2xl border flex items-center gap-3"&gt;
+  &lt;div class="w-9 h-9 rounded-xl bg-[#FFF1EE] text-[#FF5738] flex items-center justify-center"&gt;
+    &lt;i data-lucide="check" class="w-4 h-4"&gt;&lt;/i&gt;
+  &lt;/div&gt;
+  &lt;div&gt;
+    &lt;h4 class="text-xs font-bold text-[#111116]"&gt;Actualización completada&lt;/h4&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+        </pre>
+      </section>
+
+    </div>
+
+  </div>
+
+  <!-- Reusable Interactive Modal -->
+  <div id="generic-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3.5xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-white transform transition-all scale-95 opacity-0 duration-200" id="modal-container">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+        <div class="flex items-center gap-2">
+          <div class="w-2.5 h-2.5 rounded-full bg-brand-coral"></div>
+          <h3 id="modal-heading" class="text-sm sm:text-base font-extrabold text-brand-charcoal">Título del Modal</h3>
+        </div>
+        <button onclick="closeGenericModal()" class="w-8 h-8 rounded-full bg-brand-pill flex items-center justify-center text-gray-400 hover:text-brand-charcoal transition-all">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p id="modal-body" class="text-xs sm:text-sm text-gray-500 mt-4 leading-relaxed">
+        Contenido explicativo del modal con detalles de la operación.
+      </p>
+
+      <div class="mt-6 flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+        <button onclick="closeGenericModal()" class="px-4 py-2 rounded-full text-xs font-semibold text-gray-500 hover:bg-brand-pill transition-all">
+          Cancelar
+        </button>
+        <button onclick="confirmModalAction()" class="px-5 py-2 rounded-full text-xs font-bold bg-brand-coral text-white shadow-coral-glow hover:brightness-105 transition-all">
+          Aceptar y Continuar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Initialize Lucide icons on start
+    lucide.createIcons();
+
+    // Switch between Dashboard replica view and Component System view
+    function switchView(view) {
+      const dash = document.getElementById('view-dashboard');
+      const comp = document.getElementById('view-components');
+      const bDash = document.getElementById('btn-view-dashboard');
+      const bComp = document.getElementById('btn-view-components');
+
+      if (view === 'dashboard') {
+        dash.classList.remove('hidden');
+        comp.classList.add('hidden');
+        bDash.className = "px-4 py-2 rounded-xl text-xs font-bold transition-all bg-brand-charcoal text-white shadow-sm flex items-center gap-2";
+        bComp.className = "px-4 py-2 rounded-xl text-xs font-bold text-gray-500 hover:text-brand-charcoal transition-all flex items-center gap-2";
+      } else {
+        dash.classList.add('hidden');
+        comp.classList.remove('hidden');
+        bComp.className = "px-4 py-2 rounded-xl text-xs font-bold transition-all bg-brand-charcoal text-white shadow-sm flex items-center gap-2";
+        bDash.className = "px-4 py-2 rounded-xl text-xs font-bold text-gray-500 hover:text-brand-charcoal transition-all flex items-center gap-2";
+      }
+      lucide.createIcons();
+    }
+
+    // Top Navigation Pills Switcher
+    function setActiveTab(clickedPill) {
+      const allTabs = document.querySelectorAll('.dash-tab');
+      allTabs.forEach(t => {
+        t.className = "dash-tab px-5 py-2.5 rounded-full text-xs font-semibold text-gray-500 hover:text-brand-charcoal hover:bg-white/80 transition-all";
+      });
+      clickedPill.className = "dash-tab active px-5 py-2.5 rounded-full text-xs font-semibold bg-brand-charcoal text-white shadow-sm transition-all";
+      showToast(`Pestaña: ${clickedPill.dataset.tab}`, `Has navegado a la sección de ${clickedPill.dataset.tab}.`);
+    }
+
+    // Product Analytics Channel Switcher
+    function selectAnalyticsChannel(btn, channelName) {
+      const buttons = document.querySelectorAll('.channel-btn');
+      buttons.forEach(b => {
+        b.className = "channel-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-500 hover:text-brand-charcoal hover:bg-brand-pill transition-all";
+      });
+      btn.className = "channel-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-brand-purple text-white shadow-purple-glow transition-all";
+      showToast('Filtro de Canal', `Mostrando métricas filtradas para ${channelName}.`);
+    }
+
+    // Bar Chart interactive clicks
+    function updateChartBar(month, val, el) {
+      const tooltip = document.getElementById('chart-tooltip');
+      const tooltipVal = document.getElementById('tooltip-val');
+      
+      // Update bars
+      document.querySelectorAll('.bar-col').forEach(bar => {
+        bar.className = "bar-col w-full max-w-[28px] h-16 bg-brand-charcoal rounded-xl transition-all group-hover:bg-brand-charcoal-light";
+      });
+
+      const activeBar = el.querySelector('.bar-col');
+      activeBar.className = "bar-col w-full max-w-[28px] h-28 bar-striped-coral rounded-xl transition-all shadow-coral-glow scale-105";
+
+      tooltipVal.textContent = val;
+      showToast(`Ventas de ${month}`, `$${val.toLocaleString()} USD registrados en el periodo.`);
+    }
+
+    // Reaction rating click handler
+    function selectReaction(idx) {
+      const items = document.querySelectorAll('.reaction-item');
+      items.forEach(item => {
+        item.classList.remove('bg-brand-coral', 'shadow-coral-glow');
+        item.classList.add('bg-brand-charcoal');
+      });
+
+      const selected = document.querySelector(`.reaction-item[data-reaction="${idx}"]`);
+      if (selected) {
+        selected.classList.remove('bg-brand-charcoal');
+        selected.classList.add('bg-brand-coral', 'shadow-coral-glow');
+      }
+
+      const feedback = document.getElementById('rating-feedback-text');
+      const messages = {
+        1: "¡Muchas gracias! Nos alegra que el dashboard potencie tus ventas. 🎉",
+        2: "¡Excelente! Seguiremos optimizando la plataforma. 👍",
+        3: "Agradecemos tu valoración neutral. 🤝",
+        4: "Tomamos nota. Nuestro equipo de soporte está atento. 💬",
+        5: "¿En qué podemos mejorar? Escríbenos a soporte técnico. 🛠️"
+      };
+      feedback.textContent = messages[idx] || "";
+    }
+
+    // Dismiss review card
+    function dismissReviewCard() {
+      const card = document.getElementById('review-card');
+      card.style.opacity = '0';
+      card.style.transform = 'scale(0.96)';
+      setTimeout(() => card.classList.add('hidden'), 200);
+      showToast('Widget ocultado', 'Puedes reabrirlo desde la sección de configuración.');
+    }
+
+    // Toast Notification System
+    let toastTimeout;
+    function showToast(title, message) {
+      const toast = document.getElementById('toast-notification');
+      document.getElementById('toast-title').textContent = title;
+      document.getElementById('toast-message').textContent = message;
+
+      clearTimeout(toastTimeout);
+      toast.classList.remove('translate-y-[-120%]', 'opacity-0', 'pointer-events-none');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      toastTimeout = setTimeout(() => {
+        hideToast();
+      }, 3500);
+    }
+
+    function hideToast() {
+      const toast = document.getElementById('toast-notification');
+      toast.classList.remove('translate-y-0', 'opacity-100');
+      toast.classList.add('translate-y-[-120%]', 'opacity-0', 'pointer-events-none');
+    }
+
+    // Generic Modal
+    function openGenericModal(title, text) {
+      const modal = document.getElementById('generic-modal');
+      const container = document.getElementById('modal-container');
+      document.getElementById('modal-heading').textContent = title;
+      document.getElementById('modal-body').textContent = text;
+
+      modal.classList.remove('hidden');
+      setTimeout(() => {
+        container.classList.remove('scale-95', 'opacity-0');
+        container.classList.add('scale-100', 'opacity-100');
+      }, 15);
+    }
+
+    function closeGenericModal() {
+      const modal = document.getElementById('generic-modal');
+      const container = document.getElementById('modal-container');
+      container.classList.remove('scale-100', 'opacity-100');
+      container.classList.add('scale-95', 'opacity-0');
+      setTimeout(() => modal.classList.add('hidden'), 200);
+    }
+
+    function confirmModalAction() {
+      closeGenericModal();
+      showToast('Confirmado', 'Los cambios han sido guardados satisfactoriamente.');
+    }
+
+    // Toggle code view in component catalog
+    function copyComponentCode(preId) {
+      const pre = document.getElementById(preId);
+      if (pre.classList.contains('hidden')) {
+        pre.classList.remove('hidden');
+      } else {
+        pre.classList.add('hidden');
+      }
+      copySnippet(pre.textContent.trim());
+    }
+
+    // Safe fallback clipboard copy
+    function copySnippet(text) {
+      const dummy = document.createElement("textarea");
+      dummy.value = text === 'all' 
+        ? "bg-brand-coral: #FF5738 | bg-brand-purple: #7952FC | bg-brand-charcoal: #111116 | canvas: #ECEEF2"
+        : text;
+      document.body.appendChild(dummy);
+      dummy.select();
+      try {
+        document.execCommand("copy");
+        showToast('Copiado', 'Código / tokens copiados al portapapeles.');
+      } catch (err) {
+        showToast('Error', 'No se pudo copiar.');
+      }
+      document.body.removeChild(dummy);
+    }
+
+    // Global search interaction
+    const searchInp = document.getElementById('global-search-input');
+    searchInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && searchInp.value.trim() !== '') {
+        showToast('Búsqueda', `Consultando "${searchInp.value}" en Shopee, Amazon y Tokopedia...`);
+      }
+    });
+  </script>
+</body>
+</html>
