@@ -1,0 +1,1292 @@
+{
+  "tool": "comp-spec",
+  "version": 1,
+  "createdAt": "2026-10-13T13:50:44.497Z",
+  "comp": ".impeccable/mocks/comp-b-topnav.jpg",
+  "warnings": [
+    "region queue-panel: \"container\": true set in the regions file (the region-size refusal is overridden: one undivided element)",
+    "region detail-panel: \"container\": true set in the regions file (the region-size refusal is overridden: one undivided element)"
+  ],
+  "uncoveredInkCells": [],
+  "compSize": {
+    "width": 1376,
+    "height": 768
+  },
+  "aspect": 1.7917,
+  "orientation": "landscape",
+  "palette": [
+    {
+      "hex": "#f0f0f6",
+      "coverage": 0.944
+    },
+    {
+      "hex": "#101010",
+      "coverage": 0.0205
+    },
+    {
+      "hex": "#f76745",
+      "coverage": 0.0166
+    },
+    {
+      "hex": "#c3c5ca",
+      "coverage": 0.0118
+    },
+    {
+      "hex": "#67676a",
+      "coverage": 0.007
+    }
+  ],
+  "bands": [
+    {
+      "y": 0.0563,
+      "strength": 0.324
+    },
+    {
+      "y": 0.0845,
+      "strength": 0.3744
+    },
+    {
+      "y": 0.1549,
+      "strength": 0.2363
+    },
+    {
+      "y": 0.2254,
+      "strength": 0.2731
+    },
+    {
+      "y": 0.2535,
+      "strength": 0.2266
+    },
+    {
+      "y": 0.2817,
+      "strength": 0.2472
+    },
+    {
+      "y": 0.338,
+      "strength": 0.7422
+    },
+    {
+      "y": 0.4507,
+      "strength": 0.2633
+    },
+    {
+      "y": 0.6479,
+      "strength": 0.2815
+    },
+    {
+      "y": 0.7606,
+      "strength": 0.2373
+    },
+    {
+      "y": 0.7887,
+      "strength": 0.2369
+    },
+    {
+      "y": 0.831,
+      "strength": 0.2074
+    },
+    {
+      "y": 0.9296,
+      "strength": 0.408
+    },
+    {
+      "y": 0.9577,
+      "strength": 0.2731
+    }
+  ],
+  "regions": [
+    {
+      "id": "brand",
+      "kind": "chrome",
+      "note": "coral square logo mark plus ServiceHub wordmark, charcoal extra-bold",
+      "grid": null,
+      "box": {
+        "x": 0.0349,
+        "y": 0.0469,
+        "w": 0.1192,
+        "h": 0.0443
+      },
+      "px": {
+        "x": 48,
+        "y": 36,
+        "w": 164,
+        "h": 34
+      },
+      "aspect": 4.8235,
+      "palette": [
+        {
+          "hex": "#eaeaf5",
+          "coverage": 0.7835
+        },
+        {
+          "hex": "#090a0b",
+          "coverage": 0.1099
+        },
+        {
+          "hex": "#b9babd",
+          "coverage": 0.0452
+        },
+        {
+          "hex": "#f86c4b",
+          "coverage": 0.0355
+        },
+        {
+          "hex": "#87878a",
+          "coverage": 0.0258
+        }
+      ],
+      "detail": {
+        "energy": 44.6996
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "nav",
+      "kind": "control",
+      "note": "top navigation capsules: Despacho active solid charcoal pill with white text, then Solicitudes, Técnicos, Clientes, Especialidades, Consola API as muted grey text",
+      "grid": null,
+      "box": {
+        "x": 0.2093,
+        "y": 0.0417,
+        "w": 0.4956,
+        "h": 0.0547
+      },
+      "px": {
+        "x": 288,
+        "y": 32,
+        "w": 682,
+        "h": 42
+      },
+      "aspect": 16.2381,
+      "palette": [
+        {
+          "hex": "#e8e9f7",
+          "coverage": 0.794
+        },
+        {
+          "hex": "#161617",
+          "coverage": 0.1168
+        },
+        {
+          "hex": "#b1b3ba",
+          "coverage": 0.0421
+        },
+        {
+          "hex": "#5d5f68",
+          "coverage": 0.0355
+        },
+        {
+          "hex": "#7e8388",
+          "coverage": 0.0116
+        }
+      ],
+      "detail": {
+        "energy": 29.8815
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "mode-toggle",
+      "kind": "control",
+      "note": "white outlined capsule reading Simulado | Backend :8080",
+      "grid": null,
+      "box": {
+        "x": 0.7282,
+        "y": 0.0417,
+        "w": 0.1613,
+        "h": 0.0547
+      },
+      "px": {
+        "x": 1002,
+        "y": 32,
+        "w": 222,
+        "h": 42
+      },
+      "aspect": 5.2857,
+      "palette": [
+        {
+          "hex": "#e6e7f3",
+          "coverage": 0.8879
+        },
+        {
+          "hex": "#0e0f0f",
+          "coverage": 0.0541
+        },
+        {
+          "hex": "#4e4f52",
+          "coverage": 0.0271
+        },
+        {
+          "hex": "#a8aaac",
+          "coverage": 0.0184
+        },
+        {
+          "hex": "#7e7f83",
+          "coverage": 0.0126
+        }
+      ],
+      "detail": {
+        "energy": 41.1401
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "user-actions",
+      "kind": "control",
+      "note": "circular bell icon button and circular avatar AD",
+      "grid": null,
+      "box": {
+        "x": 0.8968,
+        "y": 0.0417,
+        "w": 0.0683,
+        "h": 0.0547
+      },
+      "px": {
+        "x": 1234,
+        "y": 32,
+        "w": 94,
+        "h": 42
+      },
+      "aspect": 2.2381,
+      "palette": [
+        {
+          "hex": "#e6e7f4",
+          "coverage": 0.9553
+        },
+        {
+          "hex": "#121216",
+          "coverage": 0.0179
+        },
+        {
+          "hex": "#b3b8bd",
+          "coverage": 0.0134
+        },
+        {
+          "hex": "#353b3e",
+          "coverage": 0.0112
+        },
+        {
+          "hex": "#586868",
+          "coverage": 0.0022
+        }
+      ],
+      "detail": {
+        "energy": 12.6666
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "kpi-unassigned",
+      "kind": "control",
+      "note": "white rounded card: coral glowing icon tile, label Sin asignar, big numeral 2, red soft chip 1 urgente",
+      "grid": null,
+      "box": {
+        "x": 0.0363,
+        "y": 0.1328,
+        "w": 0.2217,
+        "h": 0.1224
+      },
+      "px": {
+        "x": 50,
+        "y": 102,
+        "w": 305,
+        "h": 94
+      },
+      "aspect": 3.2447,
+      "palette": [
+        {
+          "hex": "#f6f4f3",
+          "coverage": 0.849
+        },
+        {
+          "hex": "#f66741",
+          "coverage": 0.1004
+        },
+        {
+          "hex": "#f8ccc0",
+          "coverage": 0.0264
+        },
+        {
+          "hex": "#d2c9d7",
+          "coverage": 0.0137
+        },
+        {
+          "hex": "#e97b60",
+          "coverage": 0.0105
+        }
+      ],
+      "detail": {
+        "energy": 17.4815
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "kpi-inprogress",
+      "kind": "control",
+      "note": "white rounded card: purple icon tile with clock, label En curso, big numeral 2",
+      "grid": null,
+      "box": {
+        "x": 0.2718,
+        "y": 0.1328,
+        "w": 0.2217,
+        "h": 0.1224
+      },
+      "px": {
+        "x": 374,
+        "y": 102,
+        "w": 305,
+        "h": 94
+      },
+      "aspect": 3.2447,
+      "palette": [
+        {
+          "hex": "#f6f6f6",
+          "coverage": 0.8827
+        },
+        {
+          "hex": "#6d58f5",
+          "coverage": 0.0843
+        },
+        {
+          "hex": "#6b59cb",
+          "coverage": 0.0162
+        },
+        {
+          "hex": "#0a0a0c",
+          "coverage": 0.009
+        },
+        {
+          "hex": "#9989e0",
+          "coverage": 0.0078
+        }
+      ],
+      "detail": {
+        "energy": 14.1039
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "kpi-techs",
+      "kind": "control",
+      "note": "white rounded card: grey icon tile with users, label Técnicos disponibles, big numeral 2/6",
+      "grid": null,
+      "box": {
+        "x": 0.5073,
+        "y": 0.1328,
+        "w": 0.2217,
+        "h": 0.1224
+      },
+      "px": {
+        "x": 698,
+        "y": 102,
+        "w": 305,
+        "h": 94
+      },
+      "aspect": 3.2447,
+      "palette": [
+        {
+          "hex": "#f4f4f6",
+          "coverage": 0.9552
+        },
+        {
+          "hex": "#0b0b0d",
+          "coverage": 0.0207
+        },
+        {
+          "hex": "#919191",
+          "coverage": 0.0108
+        },
+        {
+          "hex": "#3b3a3f",
+          "coverage": 0.0074
+        },
+        {
+          "hex": "#c0c3c5",
+          "coverage": 0.0059
+        }
+      ],
+      "detail": {
+        "energy": 24.0688
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "kpi-resolution",
+      "kind": "control",
+      "note": "white rounded card: grey icon tile, label Resolución, big numeral 29%, small coral ring chart at right",
+      "grid": null,
+      "box": {
+        "x": 0.7427,
+        "y": 0.1328,
+        "w": 0.2217,
+        "h": 0.1224
+      },
+      "px": {
+        "x": 1022,
+        "y": 102,
+        "w": 305,
+        "h": 94
+      },
+      "aspect": 3.2447,
+      "palette": [
+        {
+          "hex": "#f4f4f6",
+          "coverage": 0.9595
+        },
+        {
+          "hex": "#0a0b0e",
+          "coverage": 0.0181
+        },
+        {
+          "hex": "#b2b2b2",
+          "coverage": 0.0081
+        },
+        {
+          "hex": "#f8653f",
+          "coverage": 0.0072
+        },
+        {
+          "hex": "#36363f",
+          "coverage": 0.0072
+        }
+      ],
+      "detail": {
+        "energy": 21.763
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "queue-panel",
+      "kind": "chrome",
+      "note": "white rounded 24px panel holding the queue",
+      "grid": null,
+      "container": true,
+      "box": {
+        "x": 0.0363,
+        "y": 0.2786,
+        "w": 0.3765,
+        "h": 0.6159
+      },
+      "px": {
+        "x": 50,
+        "y": 214,
+        "w": 518,
+        "h": 473
+      },
+      "aspect": 1.0951,
+      "palette": [
+        {
+          "hex": "#f6f4f4",
+          "coverage": 0.9271
+        },
+        {
+          "hex": "#0c0b0b",
+          "coverage": 0.0269
+        },
+        {
+          "hex": "#b9babc",
+          "coverage": 0.0246
+        },
+        {
+          "hex": "#39393a",
+          "coverage": 0.0127
+        },
+        {
+          "hex": "#f8c881",
+          "coverage": 0.0088
+        }
+      ],
+      "detail": {
+        "energy": 30.6536
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": true
+      }
+    },
+    {
+      "id": "queue-tabs",
+      "kind": "control",
+      "note": "tabs Sin asignar 2 (active, charcoal underline), Asignadas 1, En proceso 1",
+      "grid": null,
+      "parentId": "queue-panel",
+      "box": {
+        "x": 0.0465,
+        "y": 0.2969,
+        "w": 0.2587,
+        "h": 0.0521
+      },
+      "px": {
+        "x": 64,
+        "y": 228,
+        "w": 356,
+        "h": 40
+      },
+      "aspect": 8.9,
+      "palette": [
+        {
+          "hex": "#f8f8f8",
+          "coverage": 0.8668
+        },
+        {
+          "hex": "#0d0d0d",
+          "coverage": 0.043
+        },
+        {
+          "hex": "#c3c4c7",
+          "coverage": 0.0412
+        },
+        {
+          "hex": "#505152",
+          "coverage": 0.0327
+        },
+        {
+          "hex": "#818387",
+          "coverage": 0.0163
+        }
+      ],
+      "detail": {
+        "energy": 48.5269
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "queue-search",
+      "kind": "control",
+      "note": "grey capsule search input with magnifier, placeholder Filtrar por distrito o especialidad",
+      "grid": null,
+      "parentId": "queue-panel",
+      "box": {
+        "x": 0.0494,
+        "y": 0.3594,
+        "w": 0.3503,
+        "h": 0.0547
+      },
+      "px": {
+        "x": 68,
+        "y": 276,
+        "w": 482,
+        "h": 42
+      },
+      "aspect": 11.4762,
+      "palette": [
+        {
+          "hex": "#f7f7f8",
+          "coverage": 0.9351
+        },
+        {
+          "hex": "#51545a",
+          "coverage": 0.0253
+        },
+        {
+          "hex": "#b9bbc2",
+          "coverage": 0.02
+        },
+        {
+          "hex": "#82878b",
+          "coverage": 0.0196
+        }
+      ],
+      "detail": {
+        "energy": 20.3369
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "queue-rows",
+      "kind": "control",
+      "note": "queue rows: left priority color bar, monospace id #103, bold title, client · district subline, priority pill, age; selected first row soft coral fill",
+      "grid": null,
+      "parentId": "queue-panel",
+      "box": {
+        "x": 0.0363,
+        "y": 0.4245,
+        "w": 0.3765,
+        "h": 0.4688
+      },
+      "px": {
+        "x": 50,
+        "y": 326,
+        "w": 518,
+        "h": 360
+      },
+      "aspect": 1.4389,
+      "palette": [
+        {
+          "hex": "#f7f5f4",
+          "coverage": 0.9143
+        },
+        {
+          "hex": "#0c0b0b",
+          "coverage": 0.0337
+        },
+        {
+          "hex": "#c9c8cc",
+          "coverage": 0.0209
+        },
+        {
+          "hex": "#f6ca89",
+          "coverage": 0.0163
+        },
+        {
+          "hex": "#9b999b",
+          "coverage": 0.0147
+        }
+      ],
+      "detail": {
+        "energy": 33.4141
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "detail-panel",
+      "kind": "chrome",
+      "note": "white rounded 24px panel holding the selected request detail",
+      "grid": null,
+      "container": true,
+      "box": {
+        "x": 0.4259,
+        "y": 0.2786,
+        "w": 0.5385,
+        "h": 0.6159
+      },
+      "px": {
+        "x": 586,
+        "y": 214,
+        "w": 741,
+        "h": 473
+      },
+      "aspect": 1.5666,
+      "palette": [
+        {
+          "hex": "#f3f2f6",
+          "coverage": 0.8982
+        },
+        {
+          "hex": "#f76746",
+          "coverage": 0.0421
+        },
+        {
+          "hex": "#f7d9cd",
+          "coverage": 0.0219
+        },
+        {
+          "hex": "#0f0e0e",
+          "coverage": 0.0211
+        },
+        {
+          "hex": "#c0c1c7",
+          "coverage": 0.0167
+        }
+      ],
+      "detail": {
+        "energy": 26.9597
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": true
+      }
+    },
+    {
+      "id": "detail-title",
+      "kind": "text",
+      "note": "#103 Instalación de cerradura inteligente biométrica Yale, bold charcoal headline",
+      "grid": null,
+      "parentId": "detail-panel",
+      "box": {
+        "x": 0.439,
+        "y": 0.3073,
+        "w": 0.423,
+        "h": 0.0443
+      },
+      "px": {
+        "x": 604,
+        "y": 236,
+        "w": 582,
+        "h": 34
+      },
+      "aspect": 17.1176,
+      "palette": [
+        {
+          "hex": "#f8f8f8",
+          "coverage": 0.7888
+        },
+        {
+          "hex": "#0a0a0a",
+          "coverage": 0.1194
+        },
+        {
+          "hex": "#c4c3c5",
+          "coverage": 0.0364
+        },
+        {
+          "hex": "#333336",
+          "coverage": 0.0338
+        },
+        {
+          "hex": "#666667",
+          "coverage": 0.0215
+        }
+      ],
+      "detail": {
+        "energy": 96.1439
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "type": {
+        "comp": {
+          "lines": 1,
+          "glyphs": 51,
+          "capHeightPx": 17.6,
+          "inkIsDark": true,
+          "allCaps": false,
+          "advance": 0.5979,
+          "advTall": 0.4128,
+          "advX": 0.5979,
+          "gap": 0.0854,
+          "xRatio": 0.7527,
+          "stemW": 0.1826,
+          "contrast": 1.1182,
+          "serif": null,
+          "densTall": 0.5726,
+          "densX": 0.6228,
+          "weight": 0.5726
+        },
+        "widthClass": "normal",
+        "weightClass": "bold",
+        "chosen": {
+          "family": "Ruda",
+          "weight": 700,
+          "fontSizePx": 23,
+          "source": "index",
+          "fp": {
+            "lines": 1,
+            "glyphs": 26,
+            "capHeightPx": 17.6,
+            "inkIsDark": true,
+            "allCaps": false,
+            "advance": 0.5696,
+            "advTall": 0.6265,
+            "advX": 0.5696,
+            "gap": 0.1709,
+            "xRatio": 0.786,
+            "stemW": 0.1611,
+            "contrast": 1.1895,
+            "serif": 0.8026,
+            "densTall": 0.5252,
+            "densX": 0.5625,
+            "weight": 0.5252
+          },
+          "stamp": "953abb47c37b"
+        }
+      }
+    },
+    {
+      "id": "detail-address",
+      "kind": "text",
+      "note": "Calle Los Libertadores 320, San Isidro in charcoal regular",
+      "grid": null,
+      "parentId": "detail-panel",
+      "box": {
+        "x": 0.484,
+        "y": 0.3516,
+        "w": 0.2035,
+        "h": 0.0286
+      },
+      "px": {
+        "x": 666,
+        "y": 270,
+        "w": 280,
+        "h": 22
+      },
+      "aspect": 12.7273,
+      "palette": [
+        {
+          "hex": "#f6f6f6",
+          "coverage": 0.8362
+        },
+        {
+          "hex": "#3e3e3e",
+          "coverage": 0.0506
+        },
+        {
+          "hex": "#bebfbc",
+          "coverage": 0.0439
+        },
+        {
+          "hex": "#0f0f0f",
+          "coverage": 0.036
+        },
+        {
+          "hex": "#848484",
+          "coverage": 0.0333
+        }
+      ],
+      "detail": {
+        "energy": 103.2833
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "type": {
+        "comp": {
+          "lines": 1,
+          "glyphs": 31,
+          "capHeightPx": 13,
+          "inkIsDark": true,
+          "allCaps": false,
+          "advance": 0.577,
+          "advTall": 0.577,
+          "advX": 0.577,
+          "gap": 0.1154,
+          "xRatio": 0.7481,
+          "stemW": 0.1623,
+          "contrast": 1.0413,
+          "serif": null,
+          "densTall": 0.5325,
+          "densX": 0.577,
+          "weight": 0.5325
+        },
+        "widthClass": "condensed",
+        "weightClass": "medium"
+      }
+    },
+    {
+      "id": "detail-tag",
+      "kind": "control",
+      "note": "grey capsule tag Cerrajería",
+      "grid": null,
+      "parentId": "detail-panel",
+      "box": {
+        "x": 0.8808,
+        "y": 0.3047,
+        "w": 0.0698,
+        "h": 0.0443
+      },
+      "px": {
+        "x": 1212,
+        "y": 234,
+        "w": 96,
+        "h": 34
+      },
+      "aspect": 2.8235,
+      "palette": [
+        {
+          "hex": "#eeeef7",
+          "coverage": 0.8856
+        },
+        {
+          "hex": "#111212",
+          "coverage": 0.0426
+        },
+        {
+          "hex": "#4f5151",
+          "coverage": 0.0293
+        },
+        {
+          "hex": "#9a9b9b",
+          "coverage": 0.0266
+        },
+        {
+          "hex": "#c5cbcb",
+          "coverage": 0.016
+        }
+      ],
+      "detail": {
+        "energy": 22.3731
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "district-map",
+      "kind": "plate",
+      "note": "flat schematic map of Lima districts in pale grey with white borders, San Isidro filled coral; district labels and technician pins are drawn by code over it",
+      "grid": null,
+      "parentId": "detail-panel",
+      "box": {
+        "x": 0.439,
+        "y": 0.401,
+        "w": 0.2631,
+        "h": 0.4036
+      },
+      "px": {
+        "x": 604,
+        "y": 308,
+        "w": 362,
+        "h": 310
+      },
+      "aspect": 1.1677,
+      "palette": [
+        {
+          "hex": "#eaeaf5",
+          "coverage": 0.8689
+        },
+        {
+          "hex": "#f76747",
+          "coverage": 0.1131
+        },
+        {
+          "hex": "#131114",
+          "coverage": 0.0091
+        },
+        {
+          "hex": "#db745d",
+          "coverage": 0.0045
+        },
+        {
+          "hex": "#f8d8cf",
+          "coverage": 0.0045
+        }
+      ],
+      "detail": {
+        "energy": 18.2317
+      },
+      "medium": "raster",
+      "plate": "assets/plates/district-map.png",
+      "text": null
+    },
+    {
+      "id": "ranking-head",
+      "kind": "text",
+      "note": "Técnicos recomendados section heading, semibold",
+      "grid": null,
+      "parentId": "detail-panel",
+      "box": {
+        "x": 0.7137,
+        "y": 0.4036,
+        "w": 0.1424,
+        "h": 0.0339
+      },
+      "px": {
+        "x": 982,
+        "y": 310,
+        "w": 196,
+        "h": 26
+      },
+      "aspect": 7.5385,
+      "palette": [
+        {
+          "hex": "#f7f7f7",
+          "coverage": 0.7892
+        },
+        {
+          "hex": "#0d0d0c",
+          "coverage": 0.1315
+        },
+        {
+          "hex": "#4c4c4c",
+          "coverage": 0.0388
+        },
+        {
+          "hex": "#bebdbe",
+          "coverage": 0.0219
+        },
+        {
+          "hex": "#8c8c8c",
+          "coverage": 0.0185
+        }
+      ],
+      "detail": {
+        "energy": 70.1066
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "type": {
+        "comp": {
+          "lines": 1,
+          "glyphs": 20,
+          "capHeightPx": 14,
+          "inkIsDark": true,
+          "allCaps": false,
+          "advance": 0.571,
+          "advTall": 0.6067,
+          "advX": 0.571,
+          "gap": 0.1071,
+          "xRatio": 0.7276,
+          "stemW": 0.1695,
+          "contrast": 1.0293,
+          "serif": null,
+          "densTall": 0.5859,
+          "densX": 0.605,
+          "weight": 0.5859
+        },
+        "widthClass": "condensed",
+        "weightClass": "bold"
+      }
+    },
+    {
+      "id": "ranking",
+      "kind": "control",
+      "note": "ranked technician rows with round avatars, name · rating, district · distance, percent, diagonal-striped match bars coral / purple / grey; top row has coral glow Asignar capsule",
+      "grid": null,
+      "parentId": "detail-panel",
+      "box": {
+        "x": 0.7137,
+        "y": 0.4479,
+        "w": 0.2369,
+        "h": 0.3542
+      },
+      "px": {
+        "x": 982,
+        "y": 344,
+        "w": 326,
+        "h": 272
+      },
+      "aspect": 1.1985,
+      "palette": [
+        {
+          "hex": "#f6f1f1",
+          "coverage": 0.9047
+        },
+        {
+          "hex": "#f8d1c2",
+          "coverage": 0.0308
+        },
+        {
+          "hex": "#11100f",
+          "coverage": 0.0251
+        },
+        {
+          "hex": "#f5b4a3",
+          "coverage": 0.021
+        },
+        {
+          "hex": "#f76745",
+          "coverage": 0.0183
+        }
+      ],
+      "detail": {
+        "energy": 40.357
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "auto-assign",
+      "kind": "control",
+      "note": "purple capsule button Asignación automática",
+      "grid": null,
+      "parentId": "detail-panel",
+      "box": {
+        "x": 0.8198,
+        "y": 0.8229,
+        "w": 0.1308,
+        "h": 0.0469
+      },
+      "px": {
+        "x": 1128,
+        "y": 632,
+        "w": 180,
+        "h": 36
+      },
+      "aspect": 5,
+      "palette": [
+        {
+          "hex": "#6f58eb",
+          "coverage": 0.5252
+        },
+        {
+          "hex": "#6b59cb",
+          "coverage": 0.2285
+        },
+        {
+          "hex": "#f8f6f8",
+          "coverage": 0.1647
+        },
+        {
+          "hex": "#d8cef6",
+          "coverage": 0.0475
+        },
+        {
+          "hex": "#7669b6",
+          "coverage": 0.0341
+        }
+      ],
+      "detail": {
+        "energy": 36.9178
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      }
+    },
+    {
+      "id": "activity",
+      "kind": "text",
+      "note": "Actividad reciente label in bold followed by three compact timeline entries with colored dots",
+      "grid": null,
+      "box": {
+        "x": 0.0349,
+        "y": 0.9167,
+        "w": 0.9331,
+        "h": 0.0495
+      },
+      "px": {
+        "x": 48,
+        "y": 704,
+        "w": 1284,
+        "h": 38
+      },
+      "aspect": 33.7895,
+      "palette": [
+        {
+          "hex": "#e9e9f6",
+          "coverage": 0.8994
+        },
+        {
+          "hex": "#aaacb2",
+          "coverage": 0.0303
+        },
+        {
+          "hex": "#101112",
+          "coverage": 0.0303
+        },
+        {
+          "hex": "#76787e",
+          "coverage": 0.0249
+        },
+        {
+          "hex": "#494a4e",
+          "coverage": 0.015
+        }
+      ],
+      "detail": {
+        "energy": 37.952
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "type": {
+        "comp": {
+          "lines": 1,
+          "glyphs": 114,
+          "capHeightPx": 12.5,
+          "inkIsDark": true,
+          "allCaps": false,
+          "advance": 0.5598,
+          "advTall": 0.4998,
+          "advX": 0.5598,
+          "gap": 0.12,
+          "xRatio": 0.7387,
+          "stemW": 0.1642,
+          "contrast": 1.0218,
+          "serif": 0.5255,
+          "densTall": 0.5197,
+          "densX": 0.5697,
+          "weight": 0.5197
+        },
+        "widthClass": "condensed",
+        "weightClass": "medium"
+      }
+    }
+  ],
+  "compSha256": "1d9ff615234281a0c3fa23d7f2a15f043c0e897c7e663633803e56d5e713e56f",
+  "regionsSource": {
+    "path": ".impeccable/build/regions.json",
+    "sha256": "11e2e557d928107bcb075ebdf4edaee3c7c38b09091108ae5033c928445262e7"
+  }
+}

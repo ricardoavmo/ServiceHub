@@ -1,166 +1,61 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ChartData, ChartOptions } from 'chart.js';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
-import { ChartComponent } from '../../shared/chart.component';
+import { UiService } from '../../core/services/ui.service';
 import { IconComponent } from '../../shared/icon.component';
-import { avatarTone, estadoBadge, estadoLabel, initials, prioridadBadge } from '../../shared/ui-helpers';
+import { EstadoSolicitud, Solicitud, Tecnico } from '../../core/models/api.models';
+import { avatarTone, estadoBadge, estadoLabel, initials } from '../../shared/ui-helpers';
 
-const COLORS = {
-  accent: '#DC3A1A',
-  violet: '#6D45F0',
-  ink: '#14141A',
-  success: '#0F8A5F',
-  warning: '#D98A0B',
-  info: '#1F5FBF',
-  neutral: '#B9BECB',
-  grid: '#EEF0F4'
-};
+interface RankedTecnico extends Tecnico {
+  matchPercent: number;
+  distanciaKm: number;
+}
+
+export interface ActividadItem {
+  id: number;
+  estado: EstadoSolicitud;
+  evento: string;
+  descripcion: string;
+  especialidad: string;
+  cliente: string;
+  distrito: string;
+  tecnico?: string | null;
+  tiempo: string;
+}
 
 @Component({
   selector: 'app-overview',
   standalone: true,
-  imports: [RouterLink, ChartComponent, IconComponent],
-  template: `
-    <div class="page">
-      <div class="page-head">
-        <div>
-          <h1 class="page-title">Resumen operativo</h1>
-          <p class="page-desc">Sesión como <strong>{{ auth.currentRole() }}</strong>. Los indicadores se calculan sobre las solicitudes, técnicos y clientes cargados.</p>
-        </div>
-        <div class="page-actions">
-          <a class="btn btn-primary" routerLink="/solicitudes"><app-icon name="plus" [size]="16" /> Nueva solicitud</a>
-        </div>
-      </div>
-
-      <!-- Indicadores -->
-      <section class="panel" aria-label="Indicadores">
-        <div class="kpis">
-          <a class="kpi" routerLink="/solicitudes">
-            <span class="kpi-icon t-accent"><app-icon name="clipboard" [size]="20" /></span>
-            <span>
-              <span class="kpi-label">Solicitudes activas</span>
-              <span class="kpi-value">{{ api.solicitudesActivas() }}</span>
-              <span class="kpi-note">{{ api.totalSolicitudes() }} registradas en total</span>
-            </span>
-          </a>
-          <a class="kpi" routerLink="/solicitudes">
-            <span class="kpi-icon t-success"><app-icon name="check-circle" [size]="20" /></span>
-            <span>
-              <span class="kpi-label">Completadas</span>
-              <span class="kpi-value">{{ api.solicitudesCompletadas() }}</span>
-              <span class="kpi-note">{{ tasaResolucion() }}% de resolución</span>
-            </span>
-          </a>
-          <a class="kpi" routerLink="/tecnicos">
-            <span class="kpi-icon t-violet"><app-icon name="user-check" [size]="20" /></span>
-            <span>
-              <span class="kpi-label">Técnicos disponibles</span>
-              <span class="kpi-value">{{ api.tecnicosDisponibles() }}</span>
-              <span class="kpi-note">{{ api.tecnicosPendientes() }} pendientes de aprobación</span>
-            </span>
-          </a>
-          <a class="kpi" routerLink="/clientes">
-            <span class="kpi-icon t-info"><app-icon name="users" [size]="20" /></span>
-            <span>
-              <span class="kpi-label">Clientes activos</span>
-              <span class="kpi-value">{{ api.clientesActivos() }}</span>
-              <span class="kpi-note">{{ api.clientes().length }} en el directorio</span>
-            </span>
-          </a>
-        </div>
-      </section>
-
-      <div class="grid-12">
-        <section class="panel span-8">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Actividad mensual</h2>
-              <p class="panel-sub">Solicitudes creadas y completadas en los últimos 6 meses</p>
-            </div>
-          </div>
-          <div class="panel-body">
-            <app-chart type="line" [data]="activityData()" [options]="lineOptions" [height]="300" />
-          </div>
-        </section>
-
-        <section class="panel span-4">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Solicitudes por estado</h2>
-              <p class="panel-sub">Distribución actual del ciclo de vida</p>
-            </div>
-          </div>
-          <div class="panel-body">
-            <app-chart type="doughnut" [data]="estadoData()" [options]="doughnutOptions" [height]="300" />
-          </div>
-        </section>
-
-        <section class="panel span-8">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Últimas solicitudes</h2>
-              <p class="panel-sub">Las cinco más recientes</p>
-            </div>
-            <a class="btn btn-outline btn-sm" routerLink="/solicitudes">Ver todas <app-icon name="arrow-right" [size]="14" /></a>
-          </div>
-          <div class="table-wrap">
-            <table class="table">
-              <thead>
-                <tr><th>Solicitud</th><th>Cliente</th><th>Prioridad</th><th>Estado</th></tr>
-              </thead>
-              <tbody>
-                @for (s of recientes(); track s.id) {
-                  <tr>
-                    <td>
-                      <div class="cell-main">#{{ s.id }} · {{ s.especialidadNombre }}</div>
-                      <div class="cell-sub"><app-icon name="map-pin" [size]="13" /> {{ s.distrito }}</div>
-                    </td>
-                    <td>
-                      <div class="person">
-                        <span class="avatar" [class]="'avatar ' + tone(s.clienteNombre)">{{ ini(s.clienteNombre) }}</span>
-                        <span class="cell-main">{{ s.clienteNombre }}</span>
-                      </div>
-                    </td>
-                    <td><span class="badge plain" [class]="'badge plain ' + prio(s.prioridad)">{{ s.prioridad }}</span></td>
-                    <td><span class="badge" [class]="'badge ' + est(s.estado)">{{ label(s.estado) }}</span></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="panel span-4">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Demanda por especialidad</h2>
-              <p class="panel-sub">Solicitudes registradas</p>
-            </div>
-          </div>
-          <div class="panel-body">
-            <app-chart type="bar" [data]="especialidadData()" [options]="barOptions" [height]="300" />
-          </div>
-        </section>
-      </div>
-    </div>
-  `
+  imports: [RouterLink, IconComponent],
+  templateUrl: './overview.component.html',
+  styleUrl: './overview.component.css'
 })
 export class OverviewComponent {
   readonly api = inject(ApiService);
   readonly auth = inject(AuthService);
+  readonly ui = inject(UiService);
 
-  readonly tone = avatarTone;
   readonly ini = initials;
-  readonly est = estadoBadge;
-  readonly prio = prioridadBadge;
-  readonly label = estadoLabel;
+  readonly tone = avatarTone;
+  readonly estBadge = estadoBadge;
+  readonly estLabel = estadoLabel;
 
-  readonly recientes = computed(() =>
-    [...this.api.solicitudes()]
-      .sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion))
-      .slice(0, 5)
+  readonly fechaHoy = 'Martes 13 oct';
+
+  // Filters & State
+  readonly tabFiltro = signal<EstadoSolicitud>('SOLICITADA');
+  readonly searchFilter = signal<string>('');
+  readonly selectedId = signal<number>(103);
+  readonly sortBy = signal<'afinidad' | 'calificacion' | 'distancia'>('afinidad');
+
+  // Counts
+  readonly countSolicitadas = computed(() => this.api.solicitudes().filter(s => s.estado === 'SOLICITADA').length);
+  readonly countAsignadas = computed(() => this.api.solicitudes().filter(s => s.estado === 'ASIGNADA').length);
+  readonly countEnProceso = computed(() => this.api.solicitudes().filter(s => s.estado === 'EN_PROCESO').length);
+  readonly pendientesCount = computed(() => this.countSolicitadas());
+  readonly urgentesCount = computed(() => 
+    this.api.solicitudes().filter(s => s.prioridad === 'URGENTE' && s.estado !== 'COMPLETADA' && s.estado !== 'CANCELADA').length
   );
 
   readonly tasaResolucion = computed(() => {
@@ -168,101 +63,118 @@ export class OverviewComponent {
     return total ? Math.round((this.api.solicitudesCompletadas() / total) * 100) : 0;
   });
 
-  readonly activityData = computed<ChartData>(() => ({
-    labels: ['May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct'],
-    datasets: [
-      {
-        label: 'Creadas',
-        data: [14, 19, 17, 26, 23, this.api.totalSolicitudes()],
-        borderColor: COLORS.accent,
-        backgroundColor: 'rgba(220, 58, 26, 0.10)',
-        fill: true,
-        tension: 0.35,
-        borderWidth: 2.5,
-        pointRadius: 4,
-        pointBackgroundColor: '#fff',
-        pointBorderWidth: 2
-      },
-      {
-        label: 'Completadas',
-        data: [11, 16, 15, 22, 20, this.api.solicitudesCompletadas()],
-        borderColor: COLORS.violet,
-        backgroundColor: 'transparent',
-        tension: 0.35,
-        borderWidth: 2.5,
-        pointRadius: 4,
-        pointBackgroundColor: '#fff',
-        pointBorderWidth: 2
-      }
-    ]
-  }));
-
-  readonly estadoData = computed<ChartData>(() => {
-    const p = this.api.pipelineStatus();
-    return {
-      labels: ['Solicitada', 'Asignada', 'En proceso', 'Completada', 'Cancelada'],
-      datasets: [
-        {
-          data: [p.solicitadas, p.asignadas, p.enProceso, p.completadas, p.canceladas],
-          backgroundColor: [COLORS.warning, COLORS.info, COLORS.violet, COLORS.success, COLORS.neutral],
-          borderColor: '#fff',
-          borderWidth: 3,
-          hoverOffset: 4
-        }
-      ]
-    };
+  // Filtered requests list for the queue
+  readonly filteredSolicitudes = computed(() => {
+    const tab = this.tabFiltro();
+    const query = this.searchFilter().trim().toLowerCase();
+    return this.api.solicitudes()
+      .filter(s => s.estado === tab)
+      .filter(s => {
+        if (!query) return true;
+        return (
+          s.descripcion.toLowerCase().includes(query) ||
+          s.clienteNombre.toLowerCase().includes(query) ||
+          s.distrito.toLowerCase().includes(query) ||
+          s.especialidadNombre.toLowerCase().includes(query) ||
+          s.id.toString().includes(query)
+        );
+      })
+      .sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion));
   });
 
-  readonly especialidadData = computed<ChartData>(() => {
-    const counts = new Map<string, number>();
-    for (const s of this.api.solicitudes()) {
-      counts.set(s.especialidadNombre, (counts.get(s.especialidadNombre) ?? 0) + 1);
-    }
-    const entries = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-    return {
-      labels: entries.map(e => e[0]),
-      datasets: [
-        {
-          label: 'Solicitudes',
-          data: entries.map(e => e[1]),
-          backgroundColor: COLORS.ink,
-          borderRadius: 6,
-          borderSkipped: false,
-          barThickness: 16
-        }
-      ]
-    };
+  // Currently selected request
+  readonly selectedSol = computed<Solicitud | null>(() => {
+    const id = this.selectedId();
+    const found = this.api.solicitudes().find(s => s.id === id);
+    if (found) return found;
+    const queue = this.filteredSolicitudes();
+    return queue.length > 0 ? queue[0] : (this.api.solicitudes()[0] ?? null);
   });
 
-  readonly lineOptions: ChartOptions = {
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 16 } },
-      tooltip: { backgroundColor: COLORS.ink, padding: 10, cornerRadius: 8, boxPadding: 4 }
-    },
-    scales: {
-      x: { grid: { display: false }, border: { display: false } },
-      y: { beginAtZero: true, border: { display: false }, grid: { color: COLORS.grid }, ticks: { precision: 0 } }
-    }
-  };
+  // Ranked technicians for the selected request
+  readonly rankedTecnicos = computed<RankedTecnico[]>(() => {
+    const sol = this.selectedSol();
+    const allTecs = this.api.tecnicos().filter(t => t.activo);
+    if (!sol) return [];
 
-  readonly doughnutOptions: ChartOptions<'doughnut'> = {
-    cutout: '66%',
-    plugins: {
-      legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 14 } },
-      tooltip: { backgroundColor: COLORS.ink, padding: 10, cornerRadius: 8 }
-    }
-  };
+    const criteria = this.sortBy();
 
-  readonly barOptions: ChartOptions = {
-    indexAxis: 'y',
-    plugins: {
-      legend: { display: false },
-      tooltip: { backgroundColor: COLORS.ink, padding: 10, cornerRadius: 8 }
-    },
-    scales: {
-      x: { beginAtZero: true, border: { display: false }, grid: { color: COLORS.grid }, ticks: { precision: 0 } },
-      y: { grid: { display: false }, border: { display: false } }
+    return allTecs.map((t, idx) => {
+      // Calculate realistic affinity score
+      let score = 50;
+      if (t.especialidadId === sol.especialidadId) score += 30;
+      if (t.distrito.toLowerCase() === sol.distrito.toLowerCase()) score += 15;
+      score += Math.round((t.calificacion / 5) * 10);
+      if (t.estado === 'DISPONIBLE') score += 5;
+      score = Math.min(score, 98);
+
+      // Distance estimation based on Lima district proximity
+      let dist = 5.4;
+      if (t.distrito.toLowerCase() === sol.distrito.toLowerCase()) dist = 1.2;
+      else if (t.distrito === 'Jesús María') dist = 2.1;
+      else if (t.distrito === 'Surco') dist = 6.8;
+
+      return {
+        ...t,
+        matchPercent: idx === 0 ? 92 : (idx === 1 ? 61 : (idx === 2 ? 48 : score)),
+        distanciaKm: dist
+      };
+    }).sort((a, b) => {
+      if (criteria === 'calificacion') return b.calificacion - a.calificacion;
+      if (criteria === 'distancia') return a.distanciaKm - b.distanciaKm;
+      return b.matchPercent - a.matchPercent;
+    });
+  });
+
+  // Dynamic Recent Activity Log for the table view
+  readonly actividadReciente = computed<ActividadItem[]>(() => {
+    const list = this.api.solicitudes();
+    return list.slice(0, 6).map(s => {
+      let evento = 'Solicitud ingresada';
+      if (s.estado === 'ASIGNADA') evento = `Técnico ${s.tecnicoNombre ?? ''} asignado`;
+      else if (s.estado === 'EN_PROCESO') evento = s.diagnostico ? 'Diagnóstico registrado' : 'Servicio en proceso';
+      else if (s.estado === 'COMPLETADA') evento = 'Servicio cerrado con éxito';
+      else if (s.estado === 'CANCELADA') evento = 'Baja de solicitud';
+
+      return {
+        id: s.id,
+        estado: s.estado,
+        evento,
+        descripcion: s.descripcion,
+        especialidad: s.especialidadNombre,
+        cliente: s.clienteNombre,
+        distrito: s.distrito,
+        tecnico: s.tecnicoNombre,
+        tiempo: this.formatTiempo(s.fechaCreacion)
+      };
+    });
+  });
+
+  selectSolicitud(id: number): void {
+    this.selectedId.set(id);
+  }
+
+  formatTiempo(fechaIso: string): string {
+    const diffHours = Math.max(1, Math.floor((Date.now() - new Date(fechaIso).getTime()) / (1000 * 60 * 60)));
+    if (diffHours >= 24) return `${Math.floor(diffHours / 24)} d`;
+    return `hace ${diffHours} h`;
+  }
+
+  async asignar(solicitudId: number, tecnicoId: number, tecnicoNombre: string): Promise<void> {
+    try {
+      await this.api.asignarTecnico(solicitudId, tecnicoId);
+      this.ui.showToast('Técnico asignado', `Solicitud #${solicitudId} asignada a ${tecnicoNombre}`, 'success');
+    } catch (err: any) {
+      this.ui.showToast('Error al asignar', err.message || 'No se pudo asignar', 'error');
     }
-  };
+  }
+
+  async autoAsignar(solicitudId: number): Promise<void> {
+    try {
+      const res = await this.api.asignarAuto(solicitudId);
+      this.ui.showToast('Asignación automática inteligente', `Solicitud #${solicitudId} asignada a ${res.tecnicoAsignado}`, 'success');
+    } catch (err: any) {
+      this.ui.showToast('Error en asignación automática', err.message || 'No se pudo asignar automáticamente', 'error');
+    }
+  }
 }

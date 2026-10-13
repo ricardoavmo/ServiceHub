@@ -1,94 +1,123 @@
-<div class="shell" [class.collapsed]="ui.sidebarCollapsed()" [class.mobile-open]="ui.mobileMenuOpen()">
-
-  <!-- ===== Sidebar ===== -->
-  <aside class="sidebar" aria-label="Navegación principal">
-    <div class="brand">
-      <div class="brand-mark"><app-icon name="logo" [size]="20" /></div>
-      <div class="brand-text">
-        <span class="brand-name">ServiceHub</span>
-        <span class="brand-tag">Servicios técnicos</span>
+<div class="shell" [class.mobile-open]="ui.mobileMenuOpen()">
+  <!-- Lateral Navigation Rail (Aside - Comp C Dense Style) -->
+  <aside class="rail-aside" aria-label="Navegación lateral">
+    <!-- Top Logo Box with 'S' / Brand Mark -->
+    <a class="rail-brand" routerLink="/resumen" title="ServiceHub Despacho">
+      <div class="brand-badge-coral">
+        <span class="brand-letter">S</span>
       </div>
-    </div>
+    </a>
 
-    <nav class="nav">
-      @for (group of groups(); track group.label) {
-        <div class="nav-group">
-          <span class="nav-heading">{{ group.label }}</span>
-          @for (item of group.items; track item.path) {
-            <a class="nav-link" [routerLink]="item.path" routerLinkActive="active" (click)="navigate()" [attr.title]="ui.sidebarCollapsed() ? item.label : null">
-              <app-icon [name]="item.icon" [size]="19" />
-              <span class="nav-label">{{ item.label }}</span>
-            </a>
-          }
-        </div>
+    <!-- Navigation Icon Buttons Stack -->
+    <nav class="rail-nav" aria-label="Módulos del sistema">
+      @for (item of navItems(); track item.path) {
+        <a
+          class="rail-item"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          (click)="navigate()"
+          [title]="item.label"
+          [attr.aria-label]="item.label"
+        >
+          <app-icon [name]="item.icon" [size]="20" />
+          <span class="rail-tooltip">{{ item.label }}</span>
+        </a>
       }
     </nav>
 
-    <div class="sidebar-foot">
-      <div class="role-box">
-        <span class="role-caption">Rol de la sesión</span>
-        <div class="role-switch" role="group" aria-label="Cambiar rol">
-          @for (r of roles; track r.value) {
-            <button type="button" class="role-btn" [class.active]="auth.currentRole() === r.value" (click)="changeRole(r.value)">{{ r.label }}</button>
-          }
-        </div>
+    <!-- Bottom Actions: Avatar & Logout -->
+    <div class="rail-footer">
+      <div class="rail-avatar" [class]="userTone()" [title]="userName() || 'Usuario'">
+        {{ userInitials() }}
       </div>
-
-      <div class="user-row">
-        <div class="avatar" [class]="'avatar ' + userTone()">{{ userInitials() }}</div>
-        <div class="user-meta">
-          <span class="user-name">{{ userName() }}</span>
-          <span class="user-role">{{ auth.currentRole() }}</span>
-        </div>
-        <button type="button" class="icon-btn" (click)="logout()" title="Cerrar sesión" aria-label="Cerrar sesión">
-          <app-icon name="logout" [size]="18" />
-        </button>
-      </div>
-
-      <button type="button" class="collapse-btn" (click)="ui.sidebarCollapsed.set(!ui.sidebarCollapsed())" [attr.aria-label]="ui.sidebarCollapsed() ? 'Expandir menú' : 'Contraer menú'">
-        <app-icon [name]="ui.sidebarCollapsed() ? 'chevron-right' : 'chevron-left'" [size]="16" />
-        <span class="nav-label">Contraer menú</span>
+      <button
+        type="button"
+        class="rail-logout-btn"
+        (click)="logout()"
+        title="Cerrar sesión"
+        aria-label="Cerrar sesión"
+      >
+        <app-icon name="logout" [size]="16" />
       </button>
     </div>
   </aside>
 
-  <div class="scrim" (click)="ui.mobileMenuOpen.set(false)"></div>
-
-  <!-- ===== Workspace ===== -->
-  <div class="workspace">
-    <header class="topbar">
-      <div class="topbar-left">
-        <button type="button" class="menu-btn" (click)="ui.mobileMenuOpen.set(true)" aria-label="Abrir menú">
+  <!-- Main View Area -->
+  <div class="main-container">
+    <!-- Top Utility Bar (Controls, Mode & Role Switcher) -->
+    <header class="top-utility-bar">
+      <div class="utility-left">
+        <button type="button" class="mobile-toggle-btn" (click)="ui.mobileMenuOpen.set(true)" aria-label="Abrir menú">
           <app-icon name="menu" [size]="20" />
         </button>
-        <div class="crumbs">
-          <span class="crumb-root">ServiceHub</span>
-          <app-icon name="chevron-right" [size]="14" />
-          <span class="crumb-current">{{ current().label }}</span>
+        <div class="view-breadcrumb">
+          <span class="brand-tag">ServiceHub</span>
+          <span class="breadcrumb-sep">/</span>
+          <span class="current-section">{{ current().title }}</span>
         </div>
       </div>
 
-      <div class="topbar-right">
-        <div class="search">
-          <app-icon name="search" [size]="16" />
-          <input type="search" placeholder="Buscar en la vista actual" [value]="ui.search()" (input)="ui.search.set($any($event.target).value)" aria-label="Buscar" />
-        </div>
-
+      <div class="utility-right">
+        <!-- Data Source Switcher -->
         <div class="segmented" role="group" aria-label="Origen de datos">
           <button type="button" class="seg-btn" [class.active]="auth.apiMode() === 'mock'" (click)="auth.setApiMode('mock')">
-            <app-icon name="zap" [size]="14" /> Simulado
+            <app-icon name="zap" [size]="13" /> Simulado
           </button>
           <button type="button" class="seg-btn" [class.active]="auth.apiMode() === 'live'" (click)="auth.setApiMode('live')">
-            <app-icon name="server" [size]="14" /> Backend :8080
+            <app-icon name="server" [size]="13" /> Backend :8080
           </button>
+        </div>
+
+        <!-- Role Switcher -->
+        <div class="role-pills" role="group" aria-label="Cambiar rol">
+          @for (r of roles; track r.value) {
+            <button
+              type="button"
+              class="role-pill-btn"
+              [class.active]="auth.currentRole() === r.value"
+              (click)="changeRole(r.value)"
+              [title]="'Cambiar rol a ' + r.label"
+            >
+              {{ r.label }}
+            </button>
+          }
+        </div>
+
+        <!-- Active User Badge -->
+        <div class="user-pill-tag">
+          <span class="user-role-dot"></span>
+          <span class="user-display-name">{{ userName() }}</span>
         </div>
       </div>
     </header>
 
-    <main class="content">
+    <!-- Workspace Content Canvas -->
+    <main class="workspace-canvas">
       <router-outlet />
     </main>
   </div>
+
+  <!-- Mobile Drawer Overlay -->
+  <div class="mobile-drawer" [class.open]="ui.mobileMenuOpen()">
+    <div class="drawer-head">
+      <div class="brand-badge-coral small">
+        <span class="brand-letter">S</span>
+      </div>
+      <span class="brand-name">ServiceHub</span>
+      <button type="button" class="btn btn-ghost btn-icon" (click)="ui.mobileMenuOpen.set(false)" aria-label="Cerrar">
+        <app-icon name="x" [size]="18" />
+      </button>
+    </div>
+    <div class="drawer-nav">
+      @for (item of navItems(); track item.path) {
+        <a class="drawer-link" [routerLink]="item.path" routerLinkActive="active" (click)="navigate()">
+          <app-icon [name]="item.icon" [size]="18" />
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </div>
+  </div>
+  <div class="scrim" (click)="ui.mobileMenuOpen.set(false)"></div>
 </div>
 
 @if (ui.toast(); as t) {

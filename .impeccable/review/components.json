@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 3,
+  "stage": "components",
+  "id": "components",
+  "title": "Plan and asset review · src/app/features/overview/overview.component.ts",
+  "comp": {
+    "path": ".impeccable/mocks/comp-b-topnav.jpg",
+    "width": 1376,
+    "height": 768
+  },
+  "specSha256": "546951e37f93307cdd9ee6c72c5acd406e555764dacf7ae54199483ab5d6c5a2",
+  "components": [
+    {
+      "id": "district-map",
+      "name": "District map",
+      "kind": "plate",
+      "role": "asset",
+      "box": {
+        "x": 0.439,
+        "y": 0.401,
+        "w": 0.2631,
+        "h": 0.4036
+      },
+      "note": "flat schematic map of Lima districts in pale grey with white borders, San Isidro filled coral; district labels and technician pins are drawn by code over it",
+      "medium": "raster",
+      "preview": {
+        "kind": "image",
+        "path": "assets/plates/district-map.png"
+      },
+      "dependencies": []
+    },
+    {
+      "id": "brand",
+      "name": "Brand",
+      "kind": "chrome",
+      "role": "plan",
+      "box": {
+        "x": 0.0349,
+        "y": 0.0469,
+        "w": 0.1192,
+        "h": 0.0443
+      },
+      "note": "coral square logo mark plus ServiceHub wordmark, charcoal extra-bold",
+      "medium": "code",
+      "preview": {
+        "kind": "comp-crop"
+      },
+      "codeDrawn": false,
+      "dependencies": []
+    }
+  ],
+  "codeRegions": [
+    {
+      "id": "nav",
+      "name": "Nav",
+      "kind": "control",
+      "box": {
+        "x": 0.2093,
+        "y": 0.0417,
+        "w": 0.4956,
+        "h": 0.0547
+      },
+      "note": "top navigation capsules: Despacho active solid charcoal pill with white text, then Solicitudes, Técnicos, Clientes, Especialidades, Consola API as muted grey text"
+    },
+    {
+      "id": "mode-toggle",
+      "name": "Mode toggle",
+      "kind": "control",
+      "box": {
+        "x": 0.7282,
+        "y": 0.0417,
+        "w": 0.1613,
+        "h": 0.0547
+      },
+      "note": "white outlined capsule reading Simulado | Backend :8080"
+    },
+    {
+      "id": "user-actions",
+      "name": "User actions",
+      "kind": "control",
+      "box": {
+        "x": 0.8968,
+        "y": 0.0417,
+        "w": 0.0683,
+        "h": 0.0547
+      },
+      "note": "circular bell icon button and circular avatar AD"
+    },
+    {
+      "id": "kpi-unassigned",
+      "name": "Kpi unassigned",
+      "kind": "control",
+      "box": {
+        "x": 0.0363,
+        "y": 0.1328,
+        "w": 0.2217,
+        "h": 0.1224
+      },
+      "note": "white rounded card: coral glowing icon tile, label Sin asignar, big numeral 2, red soft chip 1 urgente"
+    },
+    {
+      "id": "kpi-inprogress",
+      "name": "Kpi inprogress",
+      "kind": "control",
+      "box": {
+        "x": 0.2718,
+        "y": 0.1328,
+        "w": 0.2217,
+        "h": 0.1224
+      },
+      "note": "white rounded card: purple icon tile with clock, label En curso, big numeral 2"
+    },
+    {
+      "id": "kpi-techs",
+      "name": "Kpi techs",
+      "kind": "control",
+      "box": {
+        "x": 0.5073,
+        "y": 0.1328,
+        "w": 0.2217,
+        "h": 0.1224
+      },
+      "note": "white rounded card: grey icon tile with users, label Técnicos disponibles, big numeral 2/6"
+    },
+    {
+      "id": "kpi-resolution",
+      "name": "Kpi resolution",
+      "kind": "control",
+      "box": {
+        "x": 0.7427,
+        "y": 0.1328,
+        "w": 0.2217,
+        "h": 0.1224
+      },
+      "note": "white rounded card: grey icon tile, label Resolución, big numeral 29%, small coral ring chart at right"
+    },
+    {
+      "id": "queue-panel",
+      "name": "Queue panel",
+      "kind": "chrome",
+      "box": {
+        "x": 0.0363,
+        "y": 0.2786,
+        "w": 0.3765,
+        "h": 0.6159
+      },
+      "note": "white rounded 24px panel holding the queue"
+    },
+    {
+      "id": "queue-tabs",
+      "name": "Queue tabs",
+      "kind": "control",
+      "box": {
+        "x": 0.0465,
+        "y": 0.2969,
+        "w": 0.2587,
+        "h": 0.0521
+      },
+      "note": "tabs Sin asignar 2 (active, charcoal underline), Asignadas 1, En proceso 1"
+    },
+    {
+      "id": "queue-search",
+      "name": "Queue search",
+      "kind": "control",
+      "box": {
+        "x": 0.0494,
+        "y": 0.3594,
+        "w": 0.3503,
+        "h": 0.0547
+      },
+      "note": "grey capsule search input with magnifier, placeholder Filtrar por distrito o especialidad"
+    },
+    {
+      "id": "queue-rows",
+      "name": "Queue rows",
+      "kind": "control",
+      "box": {
+        "x": 0.0363,
+        "y": 0.4245,
+        "w": 0.3765,
+        "h": 0.4688
+      },
+      "note": "queue rows: left priority color bar, monospace id #103, bold title, client · district subline, priority pill, age; selected first row soft coral fill"
+    },
+    {
+      "id": "detail-panel",
+      "name": "Detail panel",
+      "kind": "chrome",
+      "box": {
+        "x": 0.4259,
+        "y": 0.2786,
+        "w": 0.5385,
+        "h": 0.6159
+      },
+      "note": "white rounded 24px panel holding the selected request detail"
+    },
+    {
+      "id": "detail-title",
+      "name": "Detail title",
+      "kind": "text",
+      "box": {
+        "x": 0.439,
+        "y": 0.3073,
+        "w": 0.423,
+        "h": 0.0443
+      },
+      "note": "#103 Instalación de cerradura inteligente biométrica Yale, bold charcoal headline"
+    },
+    {
+      "id": "detail-address",
+      "name": "Detail address",
+      "kind": "text",
+      "box": {
+        "x": 0.484,
+        "y": 0.3516,
+        "w": 0.2035,
+        "h": 0.0286
+      },
+      "note": "Calle Los Libertadores 320, San Isidro in charcoal regular"
+    },
+    {
+      "id": "detail-tag",
+      "name": "Detail tag",
+      "kind": "control",
+      "box": {
+        "x": 0.8808,
+        "y": 0.3047,
+        "w": 0.0698,
+        "h": 0.0443
+      },
+      "note": "grey capsule tag Cerrajería"
+    },
+    {
+      "id": "ranking-head",
+      "name": "Ranking head",
+      "kind": "text",
+      "box": {
+        "x": 0.7137,
+        "y": 0.4036,
+        "w": 0.1424,
+        "h": 0.0339
+      },
+      "note": "Técnicos recomendados section heading, semibold"
+    },
+    {
+      "id": "ranking",
+      "name": "Ranking",
+      "kind": "control",
+      "box": {
+        "x": 0.7137,
+        "y": 0.4479,
+        "w": 0.2369,
+        "h": 0.3542
+      },
+      "note": "ranked technician rows with round avatars, name · rating, district · distance, percent, diagonal-striped match bars coral / purple / grey; top row has coral glow Asignar capsule"
+    },
+    {
+      "id": "auto-assign",
+      "name": "Auto assign",
+      "kind": "control",
+      "box": {
+        "x": 0.8198,
+        "y": 0.8229,
+        "w": 0.1308,
+        "h": 0.0469
+      },
+      "note": "purple capsule button Asignación automática"
+    },
+    {
+      "id": "activity",
+      "name": "Activity",
+      "kind": "text",
+      "box": {
+        "x": 0.0349,
+        "y": 0.9167,
+        "w": 0.9331,
+        "h": 0.0495
+      },
+      "note": "Actividad reciente label in bold followed by three compact timeline entries with colored dots"
+    }
+  ]
+}

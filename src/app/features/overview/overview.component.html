@@ -1,0 +1,452 @@
+<div class="dispatch-view">
+  <!-- Page Header -->
+  <header class="dispatch-head">
+    <div class="head-titles">
+      <div class="title-row">
+        <h1 class="dispatch-title">Despacho operativo</h1>
+        <span class="live-pill">
+          <span class="pulse-dot"></span>
+          En vivo
+        </span>
+      </div>
+      <p class="dispatch-sub">
+        Martes 13 oct · <strong>{{ pendientesCount() }} solicitudes</strong> esperan técnico · 
+        <span class="urgent-text">{{ urgentesCount() }} urgentes</span>
+      </p>
+    </div>
+
+    <div class="head-actions">
+      <div class="search-pill-wrap">
+        <app-icon name="search" [size]="16" />
+        <input 
+          type="search" 
+          placeholder="Buscar solicitud, cliente o distrito..." 
+          [value]="searchFilter()" 
+          (input)="searchFilter.set($any($event.target).value)" 
+          aria-label="Buscar solicitudes"
+        />
+      </div>
+
+      <a class="btn btn-primary btn-coral-glow" routerLink="/solicitudes">
+        <app-icon name="plus" [size]="16" /> Nueva solicitud
+      </a>
+    </div>
+  </header>
+
+  <!-- 4 KPI Bento Cards Strip (desing.md) -->
+  <section class="kpi-strip" aria-label="Indicadores clave de despacho">
+    <!-- 1: Sin asignar -->
+    <div class="kpi-card card-tactile glow-coral-hover">
+      <div class="kpi-icon-tile coral-glow-tile">
+        <app-icon name="clipboard" [size]="20" />
+      </div>
+      <div class="kpi-data">
+        <span class="kpi-label">Sin asignar</span>
+        <div class="kpi-num-row">
+          <span class="kpi-number">{{ api.pipelineStatus().solicitadas }}</span>
+          @if (urgentesCount() > 0) {
+            <span class="kpi-chip urgent-chip">
+              <span class="urgent-dot pulse-soft"></span>
+              {{ urgentesCount() }} urgente
+            </span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- 2: En curso -->
+    <div class="kpi-card card-tactile">
+      <div class="kpi-icon-tile purple-tile">
+        <app-icon name="clock" [size]="20" />
+      </div>
+      <div class="kpi-data">
+        <span class="kpi-label">En curso</span>
+        <div class="kpi-num-row">
+          <span class="kpi-number">{{ api.pipelineStatus().asignadas + api.pipelineStatus().enProceso }}</span>
+          <span class="kpi-subtext">asignadas y activas</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3: Técnicos disponibles -->
+    <div class="kpi-card card-tactile">
+      <div class="kpi-icon-tile neutral-tile">
+        <app-icon name="users" [size]="20" />
+      </div>
+      <div class="kpi-data">
+        <span class="kpi-label">Técnicos libres</span>
+        <div class="kpi-num-row">
+          <span class="kpi-number">{{ api.tecnicosDisponibles() }}/{{ api.tecnicos().length }}</span>
+          <span class="kpi-subtext">{{ api.tecnicosPendientes() }} pendientes</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4: Resolución -->
+    <div class="kpi-card card-tactile">
+      <div class="kpi-icon-tile neutral-tile">
+        <app-icon name="check-circle" [size]="20" />
+      </div>
+      <div class="kpi-data">
+        <span class="kpi-label">Resolución</span>
+        <div class="kpi-num-row">
+          <span class="kpi-number">{{ tasaResolucion() }}%</span>
+          <div class="mini-donut-wrap">
+            <svg viewBox="0 0 36 36" class="donut-svg">
+              <path class="donut-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+              <path class="donut-val" [attr.stroke-dasharray]="tasaResolucion() + ', 100'" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Dispatch Workspace: Equal Height Two Panes -->
+  <div class="dispatch-grid">
+    <!-- LEFT PANE: Queue (Equal Height matching Detail) -->
+    <section class="queue-pane card-tactile" aria-label="Cola de atención">
+      <div class="pane-header">
+        <div class="pane-title-row">
+          <h2 class="pane-title">Cola de solicitudes</h2>
+          <span class="queue-count-badge">{{ filteredSolicitudes().length }}</span>
+        </div>
+
+        <!-- Filter tabs -->
+        <div class="queue-tabs" role="tablist">
+          <button 
+            type="button" 
+            class="tab-pill" 
+            [class.active]="tabFiltro() === 'SOLICITADA'" 
+            (click)="tabFiltro.set('SOLICITADA')"
+          >
+            Sin asignar ({{ countSolicitadas() }})
+          </button>
+          <button 
+            type="button" 
+            class="tab-pill" 
+            [class.active]="tabFiltro() === 'ASIGNADA'" 
+            (click)="tabFiltro.set('ASIGNADA')"
+          >
+            Asignadas ({{ countAsignadas() }})
+          </button>
+          <button 
+            type="button" 
+            class="tab-pill" 
+            [class.active]="tabFiltro() === 'EN_PROCESO'" 
+            (click)="tabFiltro.set('EN_PROCESO')"
+          >
+            En proceso ({{ countEnProceso() }})
+          </button>
+        </div>
+      </div>
+
+      <!-- Queue Cards List with smooth auto-scroll to equal height -->
+      <div class="queue-cards-list">
+        @for (s of filteredSolicitudes(); track s.id) {
+          <article 
+            class="queue-card" 
+            [class.selected]="selectedId() === s.id"
+            (click)="selectSolicitud(s.id)"
+          >
+            <div class="priority-bar" [class]="'prio-bar-' + s.prioridad.toLowerCase()"></div>
+            <div class="queue-card-content">
+              <div class="card-meta-top">
+                <span class="id-tag">#{{ s.id }}</span>
+                <span class="spec-tag">{{ s.especialidadNombre }}</span>
+                <span class="time-ago">{{ formatTiempo(s.fechaCreacion) }}</span>
+              </div>
+              <h3 class="card-desc-title">{{ s.descripcion }}</h3>
+              <div class="card-meta-bottom">
+                <span class="client-district">
+                  <app-icon name="map-pin" [size]="13" />
+                  <strong>{{ s.clienteNombre }}</strong> · {{ s.distrito }}
+                </span>
+                <span class="badge plain" [class]="'prio-pill-' + s.prioridad.toLowerCase()">
+                  {{ s.prioridad }}
+                </span>
+              </div>
+            </div>
+          </article>
+        } @empty {
+          <div class="empty-queue">
+            <app-icon name="check-circle" [size]="32" />
+            <p>No hay solicitudes en este estado</p>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- RIGHT PANE: Selected Request Detail & Match/Dispatch (Equal Height) -->
+    <section class="detail-pane card-tactile" aria-label="Detalle y asignación">
+      @if (selectedSol(); as sol) {
+        <div class="detail-header">
+          <div class="detail-title-group">
+            <div class="detail-meta-tags">
+              <span class="detail-id-pill">#{{ sol.id }}</span>
+              <span class="detail-spec-pill">{{ sol.especialidadNombre }}</span>
+              <span class="badge" [class]="estBadge(sol.estado)">{{ estLabel(sol.estado) }}</span>
+              @if (sol.tecnicoNombre) {
+                <span class="assigned-tech-badge">
+                  <app-icon name="wrench" [size]="12" /> Asignado: <strong>{{ sol.tecnicoNombre }}</strong>
+                </span>
+              }
+            </div>
+            <h2 class="detail-main-title">{{ sol.descripcion }}</h2>
+            <div class="detail-sub-meta">
+              <span><app-icon name="map-pin" [size]="14" /> {{ sol.direccion }}, {{ sol.distrito }}</span>
+              <span><app-icon name="user" [size]="14" /> Cliente: <strong>{{ sol.clienteNombre }}</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stepper Lifecycle Capsules (desing.md) -->
+        <div class="lifecycle-stepper">
+          <div class="step-pill" [class.step-active]="sol.estado === 'SOLICITADA'" [class.step-done]="sol.estado !== 'SOLICITADA'">
+            <span class="step-dot"></span> Solicitada
+          </div>
+          <div class="step-connector" [class.conn-done]="sol.estado !== 'SOLICITADA'"></div>
+          <div class="step-pill" [class.step-active]="sol.estado === 'ASIGNADA'" [class.step-done]="sol.estado === 'EN_PROCESO' || sol.estado === 'COMPLETADA'">
+            <span class="step-dot"></span> Asignada
+          </div>
+          <div class="step-connector" [class.conn-done]="sol.estado === 'EN_PROCESO' || sol.estado === 'COMPLETADA'"></div>
+          <div class="step-pill" [class.step-active]="sol.estado === 'EN_PROCESO'" [class.step-done]="sol.estado === 'COMPLETADA'">
+            <span class="step-dot"></span> En proceso
+          </div>
+          <div class="step-connector" [class.conn-done]="sol.estado === 'COMPLETADA'"></div>
+          <div class="step-pill" [class.step-active]="sol.estado === 'COMPLETADA'">
+            <span class="step-dot"></span> Completada
+          </div>
+        </div>
+
+        <!-- Split View: District Map + Technician Ranking -->
+        <div class="detail-body-split">
+          <!-- District Map Visual (Comp B) -->
+          <div class="map-container">
+            <div class="map-frame">
+              <img src="assets/plates/district-map.png" alt="Mapa de distritos de Lima" class="map-plate-img" />
+              <!-- Map Overlay Pins -->
+              <div class="map-overlay">
+                <!-- Client pin in selected district -->
+                <div class="map-pin pin-client" style="left: 28%; top: 56%;">
+                  <div class="pin-marker pulse-soft">
+                    <app-icon name="home" [size]="14" />
+                  </div>
+                  <span class="pin-tag">{{ sol.distrito }}</span>
+                </div>
+
+                <!-- Technician pins with dotted connection -->
+                <div class="map-pin pin-tech pin-t1" style="left: 45%; top: 24%;">
+                  <div class="pin-avatar">MP</div>
+                  <span class="pin-tag">Jesús María · 2.1km</span>
+                </div>
+                <div class="map-pin pin-tech pin-t2" style="left: 68%; top: 40%;">
+                  <div class="pin-avatar">CM</div>
+                  <span class="pin-tag">Surco · 6.8km</span>
+                </div>
+
+                <!-- SVG Dotted connection curves -->
+                <svg class="map-connectors-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <path d="M 28 56 Q 36 38 45 24" class="connector-line" />
+                  <path d="M 28 56 Q 48 48 68 40" class="connector-line" />
+                </svg>
+              </div>
+            </div>
+            <div class="map-caption">
+              <app-icon name="navigation" [size]="13" /> Cobertura y cercanía en distritos de Lima
+            </div>
+          </div>
+
+          <!-- Technicians Ranking (Comp C Ranking Table / Cards) -->
+          <div class="ranking-container">
+            <div class="ranking-head">
+              <h3 class="ranking-title">Técnicos recomendados</h3>
+              <!-- Sort Pills (Comp C) -->
+              <div class="sort-pills" role="group" aria-label="Ordenar técnicos">
+                <button 
+                  type="button" 
+                  class="sort-pill" 
+                  [class.active]="sortBy() === 'afinidad'" 
+                  (click)="sortBy.set('afinidad')"
+                >
+                  Afinidad
+                </button>
+                <button 
+                  type="button" 
+                  class="sort-pill" 
+                  [class.active]="sortBy() === 'calificacion'" 
+                  (click)="sortBy.set('calificacion')"
+                >
+                  Calificación
+                </button>
+                <button 
+                  type="button" 
+                  class="sort-pill" 
+                  [class.active]="sortBy() === 'distancia'" 
+                  (click)="sortBy.set('distancia')"
+                >
+                  Distancia
+                </button>
+              </div>
+            </div>
+
+            <!-- Technician candidate rows -->
+            <div class="technician-rows">
+              @for (t of rankedTecnicos(); track t.id; let i = $index) {
+                <div class="tech-row" [class.top-match]="i === 0">
+                  <span class="tech-rank-num">{{ i + 1 }}</span>
+                  <div class="tech-avatar-wrap">
+                    @if (t.avatarUrl) {
+                      <img [src]="t.avatarUrl" [alt]="t.nombre" class="tech-avatar-img" />
+                    } @else {
+                      <div class="avatar av-1">{{ ini(t.nombre + ' ' + t.apellido) }}</div>
+                    }
+                  </div>
+                  <div class="tech-info">
+                    <div class="tech-name-row">
+                      <span class="tech-name">{{ t.nombre }} {{ t.apellido }}</span>
+                      <span class="tech-rating">★ {{ t.calificacion }}</span>
+                    </div>
+                    <div class="tech-details-row">
+                      <span class="tech-spec">{{ t.especialidadNombre }}</span> · 
+                      <span class="tech-district">{{ t.distrito }}</span>
+                    </div>
+                    <!-- Diagonal Striped Progress Bar (desing.md) -->
+                    <div class="match-bar-track">
+                      <div 
+                        class="match-bar-fill" 
+                        [class]="i === 0 ? 'bar-striped-coral' : (i === 1 ? 'bar-striped-purple' : 'bar-striped-muted')"
+                        [style.width.%]="t.matchPercent"
+                      ></div>
+                    </div>
+                  </div>
+                  <div class="tech-action">
+                    <span class="match-pct">{{ t.matchPercent }}%</span>
+                    <button 
+                      type="button" 
+                      class="btn btn-sm" 
+                      [class]="i === 0 ? 'btn-coral-glow' : 'btn-outline'"
+                      (click)="asignar(sol.id, t.id, t.nombre + ' ' + t.apellido)"
+                    >
+                      Asignar
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Footer Action Buttons -->
+            <div class="dispatch-actions-foot">
+              <button 
+                type="button" 
+                class="btn btn-purple-glow" 
+                (click)="autoAsignar(sol.id)"
+              >
+                <app-icon name="zap" [size]="15" /> Asignación automática
+              </button>
+              <button 
+                type="button" 
+                class="btn btn-ghost btn-sm" 
+                routerLink="/solicitudes"
+              >
+                Ver todas en lista
+              </button>
+            </div>
+          </div>
+        </div>
+      } @else {
+        <div class="empty-selection">
+          <app-icon name="inbox" [size]="48" />
+          <p>Selecciona una solicitud de la cola para ver su despacho y técnicos recomendados</p>
+        </div>
+      }
+    </section>
+  </div>
+
+  <!-- Bottom Panel: Actividad Reciente en Tabla Táctil (Sustituye la lista horizontal) -->
+  <section class="card-tactile activity-table-panel" aria-label="Actividad reciente">
+    <div class="activity-panel-head">
+      <div class="activity-titles">
+        <div class="activity-badge-title">
+          <span class="act-dot pulse-soft"></span>
+          <span class="act-kicker">TELEMETRÍA EN TIEMPO REAL</span>
+        </div>
+        <h2 class="activity-title">Registro de actividad y operaciones recientes</h2>
+        <p class="activity-sub">Historial cronológico de creación de tickets, asignaciones asistidas y cierre de trabajos.</p>
+      </div>
+      <div class="activity-head-actions">
+        <span class="live-status-pill">
+          <span class="pulse-dot"></span>
+          6 eventos recientes
+        </span>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table-tactile">
+        <thead>
+          <tr>
+            <th style="width: 90px">Ticket</th>
+            <th style="width: 140px">Estado</th>
+            <th>Evento / Operación</th>
+            <th>Servicio y Requerimiento</th>
+            <th>Cliente y Ubicación</th>
+            <th>Técnico Responsable</th>
+            <th class="num" style="width: 120px">Antigüedad</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (act of actividadReciente(); track act.id) {
+            <tr class="tactile-row" (click)="selectSolicitud(act.id)" style="cursor: pointer;">
+              <td>
+                <span class="id-tag">#{{ act.id }}</span>
+              </td>
+              <td>
+                <span class="state-pill" [class]="'state-' + act.estado.toLowerCase()">
+                  <span class="state-dot"></span>
+                  {{ estLabel(act.estado) }}
+                </span>
+              </td>
+              <td>
+                <div class="act-event-cell">
+                  <span class="event-main">{{ act.evento }}</span>
+                </div>
+              </td>
+              <td>
+                <div class="act-service-cell">
+                  <span class="service-name">{{ act.descripcion }}</span>
+                  <span class="badge-specialty">{{ act.especialidad }}</span>
+                </div>
+              </td>
+              <td>
+                <div class="act-client-cell">
+                  <span class="client-name">{{ act.cliente }}</span>
+                  <span class="client-district">
+                    <app-icon name="map-pin" [size]="12" />
+                    <span>{{ act.distrito }}</span>
+                  </span>
+                </div>
+              </td>
+              <td>
+                @if (act.tecnico) {
+                  <div class="tech-assigned-cell">
+                    <span class="avatar-tactile" [class]="tone(act.tecnico)">{{ ini(act.tecnico) }}</span>
+                    <span class="tech-name">{{ act.tecnico }}</span>
+                  </div>
+                } @else {
+                  <span class="unassigned-pill">
+                    <span class="unassigned-dot"></span>
+                    Sin asignar
+                  </span>
+                }
+              </td>
+              <td class="num">
+                <span class="time-elapsed-tag">{{ act.tiempo }}</span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

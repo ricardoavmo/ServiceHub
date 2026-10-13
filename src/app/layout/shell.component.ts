@@ -72,6 +72,8 @@ export class ShellComponent {
     })).filter(g => g.items.length > 0);
   });
 
+  readonly navItems = computed(() => this.groups().flatMap(g => g.items));
+
   private readonly url = toSignal(
     this.router.events.pipe(
       filter(e => e instanceof NavigationEnd),

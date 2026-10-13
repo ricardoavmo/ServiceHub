@@ -1,0 +1,126 @@
+{
+  "tool": "build-phase",
+  "version": 2,
+  "startedAt": "2026-10-13T13:41:53.280Z",
+  "comp": ".impeccable/mocks/comp-b-topnav.jpg",
+  "direction": "ff63a8d7",
+  "breakpoint": "1376x768",
+  "artifact": "src/app/features/overview/overview.component.ts",
+  "phase": "plates",
+  "phases": {
+    "comps": {
+      "status": "closed",
+      "openedAt": "2026-10-13T13:41:53.280Z",
+      "closedAt": "2026-10-13T13:48:55.377Z",
+      "attempts": 2,
+      "notes": [],
+      "gate": {
+        "ok": true,
+        "reasons": [],
+        "summary": "3 comps, 1 approved",
+        "approved": ".impeccable/mocks/comp-b-topnav.jpg",
+        "at": "2026-10-13T13:48:55.377Z"
+      },
+      "forced": null
+    },
+    "spec": {
+      "status": "closed",
+      "openedAt": "2026-10-13T13:48:55.538Z",
+      "closedAt": "2026-10-13T13:54:00.550Z",
+      "attempts": 2,
+      "notes": [],
+      "gate": {
+        "ok": true,
+        "reasons": [],
+        "summary": "21 regions, 1 plates, 4 text regions measured",
+        "at": "2026-10-13T13:54:00.550Z"
+      },
+      "forced": null
+    },
+    "plates": {
+      "status": "open",
+      "openedAt": "2026-10-13T13:54:00.550Z",
+      "closedAt": null,
+      "attempts": 1,
+      "notes": [],
+      "gate": {
+        "ok": true,
+        "reasons": [],
+        "summary": "1/1 plates",
+        "at": "2026-10-13T14:12:09.970Z"
+      },
+      "forced": null
+    },
+    "hero": {
+      "status": "pending",
+      "openedAt": null,
+      "closedAt": null,
+      "attempts": 0,
+      "notes": [],
+      "gate": null,
+      "forced": null
+    },
+    "sections": {
+      "status": "pending",
+      "openedAt": null,
+      "closedAt": null,
+      "attempts": 0,
+      "notes": [],
+      "gate": null,
+      "forced": null
+    },
+    "motion": {
+      "status": "pending",
+      "openedAt": null,
+      "closedAt": null,
+      "attempts": 0,
+      "notes": [],
+      "gate": null,
+      "forced": null
+    },
+    "responsive": {
+      "status": "pending",
+      "openedAt": null,
+      "closedAt": null,
+      "attempts": 0,
+      "notes": [],
+      "gate": null,
+      "forced": null
+    },
+    "review": {
+      "status": "pending",
+      "openedAt": null,
+      "closedAt": null,
+      "attempts": 0,
+      "notes": [],
+      "gate": null,
+      "forced": null
+    }
+  },
+  "finish": null,
+  "plates": {
+    "district-map": {
+      "id": "district-map",
+      "file": "assets/plates/district-map.png",
+      "status": "ok",
+      "assetHash": "db833a199e7442308bb6b8ccffab9e5121a1816b1fe021cc8228540993d1ebe2",
+      "regionHash": "06bbddee712cc545090a452c01672e0907b75790745bf1e5fb0562e82f8d3640",
+      "referenceHash": "dbddd9ebb02d5c211b08b5b392fac93b5d06423497434bcc52b571fe7b1eae02",
+      "reference": {
+        "policy": "plate-reference-v2",
+        "excludedPixels": 0,
+        "totalPixels": 112220,
+        "remainingPixels": 112220,
+        "excludedFraction": 0.0,
+        "fullyExcluded": false,
+        "regions": [],
+        "ignoredContainers": [
+          "detail-panel"
+        ]
+      },
+      "compHash": "b9265a307bc47832e72d6f0ed8f2fd0fee0844b6e8fb300da90bae977a2d862d",
+      "size": "1200x896",
+      "score": 0.555
+    }
+  }
+}

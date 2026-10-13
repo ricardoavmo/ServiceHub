@@ -1,0 +1,25 @@
+{
+  "regions": [
+    { "id": "brand", "kind": "chrome", "pixelBox": { "x": 48, "y": 36, "w": 164, "h": 34 }, "note": "coral square logo mark plus ServiceHub wordmark, charcoal extra-bold" },
+    { "id": "nav", "kind": "control", "pixelBox": { "x": 288, "y": 32, "w": 682, "h": 42 }, "note": "top navigation capsules: Despacho active solid charcoal pill with white text, then Solicitudes, Técnicos, Clientes, Especialidades, Consola API as muted grey text" },
+    { "id": "mode-toggle", "kind": "control", "pixelBox": { "x": 1002, "y": 32, "w": 222, "h": 42 }, "note": "white outlined capsule reading Simulado | Backend :8080" },
+    { "id": "user-actions", "kind": "control", "pixelBox": { "x": 1234, "y": 32, "w": 94, "h": 42 }, "note": "circular bell icon button and circular avatar AD" },
+    { "id": "kpi-unassigned", "kind": "control", "pixelBox": { "x": 50, "y": 102, "w": 305, "h": 94 }, "note": "white rounded card: coral glowing icon tile, label Sin asignar, big numeral 2, red soft chip 1 urgente" },
+    { "id": "kpi-inprogress", "kind": "control", "pixelBox": { "x": 374, "y": 102, "w": 305, "h": 94 }, "note": "white rounded card: purple icon tile with clock, label En curso, big numeral 2" },
+    { "id": "kpi-techs", "kind": "control", "pixelBox": { "x": 698, "y": 102, "w": 305, "h": 94 }, "note": "white rounded card: grey icon tile with users, label Técnicos disponibles, big numeral 2/6" },
+    { "id": "kpi-resolution", "kind": "control", "pixelBox": { "x": 1022, "y": 102, "w": 305, "h": 94 }, "note": "white rounded card: grey icon tile, label Resolución, big numeral 29%, small coral ring chart at right" },
+    { "id": "queue-panel", "kind": "chrome", "container": true, "pixelBox": { "x": 50, "y": 214, "w": 518, "h": 473 }, "note": "white rounded 24px panel holding the queue" },
+    { "id": "queue-tabs", "kind": "control", "parentId": "queue-panel", "pixelBox": { "x": 64, "y": 228, "w": 356, "h": 40 }, "note": "tabs Sin asignar 2 (active, charcoal underline), Asignadas 1, En proceso 1" },
+    { "id": "queue-search", "kind": "control", "parentId": "queue-panel", "pixelBox": { "x": 68, "y": 276, "w": 482, "h": 42 }, "note": "grey capsule search input with magnifier, placeholder Filtrar por distrito o especialidad" },
+    { "id": "queue-rows", "kind": "control", "parentId": "queue-panel", "pixelBox": { "x": 50, "y": 326, "w": 518, "h": 360 }, "note": "queue rows: left priority color bar, monospace id #103, bold title, client · district subline, priority pill, age; selected first row soft coral fill" },
+    { "id": "detail-panel", "kind": "chrome", "container": true, "pixelBox": { "x": 586, "y": 214, "w": 741, "h": 473 }, "note": "white rounded 24px panel holding the selected request detail" },
+    { "id": "detail-title", "kind": "text", "parentId": "detail-panel", "pixelBox": { "x": 604, "y": 236, "w": 582, "h": 34 }, "note": "#103 Instalación de cerradura inteligente biométrica Yale, bold charcoal headline" },
+    { "id": "detail-address", "kind": "text", "parentId": "detail-panel", "pixelBox": { "x": 666, "y": 270, "w": 280, "h": 22 }, "note": "Calle Los Libertadores 320, San Isidro in charcoal regular" },
+    { "id": "detail-tag", "kind": "control", "parentId": "detail-panel", "pixelBox": { "x": 1212, "y": 234, "w": 96, "h": 34 }, "note": "grey capsule tag Cerrajería" },
+    { "id": "district-map", "kind": "plate", "parentId": "detail-panel", "pixelBox": { "x": 604, "y": 308, "w": 362, "h": 310 }, "note": "flat schematic map of Lima districts in pale grey with white borders, San Isidro filled coral; district labels and technician pins are drawn by code over it" },
+    { "id": "ranking-head", "kind": "text", "parentId": "detail-panel", "pixelBox": { "x": 982, "y": 310, "w": 196, "h": 26 }, "note": "Técnicos recomendados section heading, semibold" },
+    { "id": "ranking", "kind": "control", "parentId": "detail-panel", "pixelBox": { "x": 982, "y": 344, "w": 326, "h": 272 }, "note": "ranked technician rows with round avatars, name · rating, district · distance, percent, diagonal-striped match bars coral / purple / grey; top row has coral glow Asignar capsule" },
+    { "id": "auto-assign", "kind": "control", "parentId": "detail-panel", "pixelBox": { "x": 1128, "y": 632, "w": 180, "h": 36 }, "note": "purple capsule button Asignación automática" },
+    { "id": "activity", "kind": "text", "pixelBox": { "x": 48, "y": 704, "w": 1284, "h": 38 }, "note": "Actividad reciente label in bold followed by three compact timeline entries with colored dots" }
+  ]
+}
