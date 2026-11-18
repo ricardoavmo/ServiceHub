@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { HERO_BANNER_IMAGE, WORK_SAMPLE_IMAGE } from '../../core/data/seed-data';
+import { HERO_BANNER_IMAGE, WORK_SAMPLE_IMAGE } from '../../core/models/servicehub.models';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
 import { MapView } from '../../shared/map-view/map-view';

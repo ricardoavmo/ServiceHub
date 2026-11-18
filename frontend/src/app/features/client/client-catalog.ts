@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { HERO_BANNER_IMAGE } from '../../core/data/seed-data';
+import { HERO_BANNER_IMAGE } from '../../core/models/servicehub.models';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
 

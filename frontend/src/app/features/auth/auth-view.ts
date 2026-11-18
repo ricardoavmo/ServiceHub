@@ -139,18 +139,18 @@ import { AppIcon } from '../../shared/icon/icon';
           @if (mode() === 'login') {
             <form [formGroup]="loginForm" (ngSubmit)="submitLogin()" class="space-y-4">
               <div>
-                <label for="login-email" class="block text-xs font-semibold text-zinc-700 mb-1.5">
-                  Correo electrónico
+                <label for="login-username" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+                  Usuario
                 </label>
                 <input
-                  id="login-email"
-                  type="email"
-                  formControlName="email"
-                  placeholder="ejemplo@correo.pe"
+                  id="login-username"
+                  type="text"
+                  formControlName="username"
+                  placeholder="cliente, tecnico o admin"
                   class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
                 />
-                @if (loginForm.controls.email.touched && loginForm.controls.email.errors) {
-                  <p class="text-xs text-rose-600 mt-1">Ingresa un correo electrónico válido.</p>
+                @if (loginForm.controls.username.touched && loginForm.controls.username.errors) {
+                  <p class="text-xs text-rose-600 mt-1">Ingresa tu nombre de usuario.</p>
                 }
               </div>
 
@@ -170,12 +170,24 @@ import { AppIcon } from '../../shared/icon/icon';
                 }
               </div>
 
+              <div class="flex flex-wrap gap-2 text-xs">
+                <button type="button" (click)="fillDemo('cliente', 'cliente123', 'cliente')" class="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700">
+                  Demo Cliente
+                </button>
+                <button type="button" (click)="fillDemo('tecnico', 'tecnico123', 'profesional')" class="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700">
+                  Demo Técnico
+                </button>
+                <button type="button" (click)="fillDemo('admin', 'admin123', 'admin')" class="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700">
+                  Demo Admin
+                </button>
+              </div>
+
               <button
                 type="submit"
                 class="w-full min-h-[46px] sh-btn-primary text-sm inline-flex items-center justify-center gap-2"
               >
                 <app-icon name="log-in" [size]="17" />
-                <span>Ingresar como {{ selectedRole() }}</span>
+                <span>Ingresar</span>
               </button>
             </form>
           }
@@ -488,8 +500,8 @@ export class AuthView {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
 
-  readonly mode = signal<'login' | 'register' | 'recover'>('register');
-  readonly selectedRole = signal<UserRole>('profesional');
+  readonly mode = signal<'login' | 'register' | 'recover'>('login');
+  readonly selectedRole = signal<UserRole>('cliente');
   readonly otpVerified = signal<boolean>(true);
   readonly recoverSent = signal<boolean>(false);
 
@@ -501,8 +513,8 @@ export class AuthView {
   });
 
   readonly loginForm = this.fb.nonNullable.group({
-    email: ['valeria.mendoza@correo.pe', [Validators.required, Validators.email]],
-    password: ['123456', [Validators.required, Validators.minLength(6)]],
+    username: ['cliente', [Validators.required, Validators.minLength(3)]],
+    password: ['cliente123', [Validators.required, Validators.minLength(6)]],
   });
 
   readonly registerForm = this.fb.nonNullable.group({
@@ -532,16 +544,22 @@ export class AuthView {
     this.docFiles.update((prev) => ({ ...prev, [key]: file.name }));
   }
 
+  fillDemo(username: string, password: string, role: UserRole): void {
+    this.selectedRole.set(role);
+    this.loginForm.patchValue({ username, password });
+  }
+
   submitLogin(): void {
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
       return;
     }
     const role = this.selectedRole();
-    const { email, password } = this.loginForm.getRawValue();
-    this.store.loginWithBackend(email, password, role);
-    const route = role === 'cliente' ? '/cliente' : role === 'profesional' ? '/profesional' : '/admin';
-    this.router.navigateByUrl(route);
+    const { username, password } = this.loginForm.getRawValue();
+    this.store.loginWithBackend(username, password, role, (actualRole) => {
+      const route = actualRole === 'cliente' ? '/cliente' : actualRole === 'profesional' ? '/profesional' : '/admin';
+      this.router.navigateByUrl(route);
+    });
   }
 
   submitRegister(): void {

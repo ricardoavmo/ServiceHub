@@ -1,3 +1,6 @@
+export const HERO_BANNER_IMAGE = '/assets/images/hero_home_service_1794952087666.jpg';
+export const WORK_SAMPLE_IMAGE = '/assets/images/work_plumbing_repair_1794952089375.jpg';
+
 export type UserRole = 'cliente' | 'profesional' | 'admin';
 
 export type ContractStatus =

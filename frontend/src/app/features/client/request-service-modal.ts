@@ -3,7 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MapCoordinate, ProfessionalProfile, UrgencyLevel } from '../../core/models/servicehub.models';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
-import { WORK_SAMPLE_IMAGE } from '../../core/data/seed-data';
+import { WORK_SAMPLE_IMAGE } from '../../core/models/servicehub.models';
 import { AppIcon } from '../../shared/icon/icon';
 import { MapView } from '../../shared/map-view/map-view';
 

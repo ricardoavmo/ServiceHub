@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { PaymentMethod, ServiceContract } from '../../core/models/servicehub.models';
 import { calculateTotalContractAmount } from '../../core/logic/contract-rules';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
-import { WORK_SAMPLE_IMAGE } from '../../core/data/seed-data';
+import { WORK_SAMPLE_IMAGE } from '../../core/models/servicehub.models';
 import { AppIcon } from '../../shared/icon/icon';
 import { MapView } from '../../shared/map-view/map-view';
 import { StatusBadge } from '../../shared/status-badge/status-badge';

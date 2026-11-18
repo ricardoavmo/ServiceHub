@@ -38,18 +38,8 @@ import {
 } from '../logic/contract-rules';
 import {
   HERO_BANNER_IMAGE,
-  INITIAL_AUDIT_LOGS,
-  INITIAL_CHATS,
-  INITIAL_CLIENTS,
-  INITIAL_CONFIG,
-  INITIAL_CONTRACTS,
-  INITIAL_DISPUTES,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_PROFESSIONALS,
-  INITIAL_REPORTS,
-  INITIAL_WALLET_TRANSACTIONS,
   WORK_SAMPLE_IMAGE,
-} from '../data/seed-data';
+} from '../models/servicehub.models';
 
 export interface ToastMessage {
   id: string;
@@ -64,10 +54,10 @@ export class ServiceHubStore {
   private readonly platformId = inject(PLATFORM_ID);
 
   readonly activeRole = signal<UserRole>('cliente');
-  readonly activeClientId = signal<string>('cli-1');
-  readonly activeProId = signal<string>('pro-1');
-  readonly isAuthenticated = signal<boolean>(true);
-  readonly currentUserName = signal<string>('Valeria Mendoza Castro');
+  readonly activeClientId = signal<string>('');
+  readonly activeProId = signal<string>('');
+  readonly isAuthenticated = signal<boolean>(false);
+  readonly currentUserName = signal<string>('Invitado');
   readonly isLoadingCatalog = signal<boolean>(false);
 
   constructor() {
@@ -76,16 +66,22 @@ export class ServiceHubStore {
     }
   }
 
-  readonly config = signal<PlatformConfig>(INITIAL_CONFIG);
-  readonly professionals = signal<ProfessionalProfile[]>(INITIAL_PROFESSIONALS);
-  readonly clients = signal<ClientProfile[]>(INITIAL_CLIENTS);
-  readonly contracts = signal<ServiceContract[]>(INITIAL_CONTRACTS);
-  readonly chats = signal<ChatMessage[]>(INITIAL_CHATS);
-  readonly notifications = signal<AppNotification[]>(INITIAL_NOTIFICATIONS);
-  readonly reports = signal<ClientReport[]>(INITIAL_REPORTS);
-  readonly disputes = signal<DisputeCase[]>(INITIAL_DISPUTES);
-  readonly walletTransactions = signal<WalletTransaction[]>(INITIAL_WALLET_TRANSACTIONS);
-  readonly auditLogs = signal<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
+  readonly config = signal<PlatformConfig>({
+    commissionPercent: 12,
+    categories: [],
+    coverageZones: [],
+    cancellationPolicy: '',
+    dataProtectionText: '',
+  });
+  readonly professionals = signal<ProfessionalProfile[]>([]);
+  readonly clients = signal<ClientProfile[]>([]);
+  readonly contracts = signal<ServiceContract[]>([]);
+  readonly chats = signal<ChatMessage[]>([]);
+  readonly notifications = signal<AppNotification[]>([]);
+  readonly reports = signal<ClientReport[]>([]);
+  readonly disputes = signal<DisputeCase[]>([]);
+  readonly walletTransactions = signal<WalletTransaction[]>([]);
+  readonly auditLogs = signal<AuditLogEntry[]>([]);
   readonly toasts = signal<ToastMessage[]>([]);
 
   readonly catalogFilters = signal<CatalogFilterState>({
@@ -220,7 +216,7 @@ export class ServiceHubStore {
     this.pushToast('success', `Sesión iniciada como ${role} (${email}).`);
   }
 
-  loginWithBackend(username: string, password: string, fallbackRole: UserRole): void {
+  loginWithBackend(username: string, password: string, _fallbackRole?: UserRole, onSuccess?: (role: UserRole) => void): void {
     this.api.login(username, password).subscribe({
       next: (resp) => {
         if (isPlatformBrowser(this.platformId) && resp.token) {
@@ -234,10 +230,12 @@ export class ServiceHubStore {
         if (resp.clienteId) this.activeClientId.set(String(resp.clienteId));
         if (resp.tecnicoId) this.activeProId.set(String(resp.tecnicoId));
         this.syncContractsFromBackend();
-        this.pushToast('success', `Sesión iniciada con Spring Boot como ${resp.nombre || resp.username}.`);
+        this.pushToast('success', `Sesión iniciada como ${resp.nombre || resp.username}.`);
+        onSuccess?.(role);
       },
-      error: () => {
-        this.loginDemo(fallbackRole, username);
+      error: (err) => {
+        const msg = err?.error?.message || 'Credenciales inválidas o servidor backend no disponible.';
+        this.pushToast('error', msg);
       },
     });
   }
