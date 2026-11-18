@@ -116,6 +116,14 @@ export class ApiService {
     return this.http.get<BackendTecnicoDTO[]>(`${this.base}/tecnicos/disponibles`);
   }
 
+  getSpecialties(): Observable<{ id: number; nombre: string; descripcion?: string }[]> {
+    return this.http.get<{ id: number; nombre: string; descripcion?: string }[]>(`${this.base}/especialidades`);
+  }
+
+  getDistricts(): Observable<{ id: number; nombre: string; zona?: string }[]> {
+    return this.http.get<{ id: number; nombre: string; zona?: string }[]>(`${this.base}/distritos`);
+  }
+
   getPendingPros(): Observable<BackendTecnicoDTO[]> {
     return this.http.get<BackendTecnicoDTO[]>(`${this.base}/tecnicos/pendientes`);
   }

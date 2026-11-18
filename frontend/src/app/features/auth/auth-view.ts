@@ -87,11 +87,11 @@ import { AppIcon } from '../../shared/icon/icon';
             </button>
           </div>
 
-          <!-- Role selector -->
-          @if (mode() !== 'recover') {
+          <!-- Role selector (only for registration; login role comes from JWT) -->
+          @if (mode() === 'register') {
             <div class="mb-6">
-              <span class="block text-xs font-semibold text-zinc-700 mb-2">Selecciona tu rol</span>
-              <div class="grid grid-cols-3 gap-2">
+              <span class="block text-xs font-semibold text-zinc-700 mb-2">Tipo de cuenta a registrar</span>
+              <div class="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   (click)="selectedRole.set('cliente')"
@@ -117,19 +117,6 @@ import { AppIcon } from '../../shared/icon/icon';
                 >
                   <app-icon name="wrench" [size]="15" />
                   <span>Profesional</span>
-                </button>
-                <button
-                  type="button"
-                  (click)="selectedRole.set('admin')"
-                  class="min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
-                  [class.border-fuchsia-700]="selectedRole() === 'admin'"
-                  [class.bg-fuchsia-50]="selectedRole() === 'admin'"
-                  [class.text-fuchsia-800]="selectedRole() === 'admin'"
-                  [class.border-zinc-200]="selectedRole() !== 'admin'"
-                  [class.text-zinc-700]="selectedRole() !== 'admin'"
-                >
-                  <app-icon name="shield-check" [size]="15" />
-                  <span>Administrador</span>
                 </button>
               </div>
             </div>
@@ -195,6 +182,40 @@ import { AppIcon } from '../../shared/icon/icon';
           <!-- REGISTER FORM -->
           @if (mode() === 'register') {
             <form [formGroup]="registerForm" (ngSubmit)="submitRegister()" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="reg-username" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+                    Nombre de usuario
+                  </label>
+                  <input
+                    id="reg-username"
+                    type="text"
+                    formControlName="username"
+                    placeholder="ej. luis.paredes"
+                    class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
+                  />
+                  @if (registerForm.controls.username.touched && registerForm.controls.username.errors) {
+                    <p class="text-xs text-rose-600 mt-1">Usuario de 3 a 30 caracteres (letras, números, . o _).</p>
+                  }
+                </div>
+
+                <div>
+                  <label for="reg-dni" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+                    DNI
+                  </label>
+                  <input
+                    id="reg-dni"
+                    type="text"
+                    formControlName="dni"
+                    placeholder="8 dígitos"
+                    class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
+                  />
+                  @if (registerForm.controls.dni.touched && registerForm.controls.dni.errors) {
+                    <p class="text-xs text-rose-600 mt-1">DNI obligatorio (mínimo 8 dígitos).</p>
+                  }
+                </div>
+              </div>
+
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label for="reg-name" class="block text-xs font-semibold text-zinc-700 mb-1.5">
@@ -518,6 +539,8 @@ export class AuthView {
   });
 
   readonly registerForm = this.fb.nonNullable.group({
+    username: ['', [Validators.required, Validators.minLength(3)]],
+    dni: ['', [Validators.required, Validators.minLength(8)]],
     name: ['', [Validators.required, Validators.minLength(3)]],
     phone: ['', [Validators.required, Validators.pattern(/^[+0-9\s-]{9,18}$/)]],
     email: ['', [Validators.required, Validators.email]],
@@ -569,37 +592,36 @@ export class AuthView {
     }
     const val = this.registerForm.getRawValue();
     const role = this.selectedRole();
-    if (role === 'cliente') {
-      this.store.registerClient({
-        name: val.name,
-        email: val.email,
-        phone: val.phone,
-        district: val.district,
-        address: val.address,
-      });
-      this.router.navigateByUrl('/cliente');
-    } else if (role === 'profesional') {
-      const docs = this.docFiles();
-      this.store.registerProfessional({
-        name: val.name,
-        email: val.email,
-        phone: val.phone,
-        primarySpecialty: val.specialty,
-        yearsExperience: Number(val.yearsExperience),
-        baseRate: Number(val.baseRate),
-        primaryDistrict: val.district,
-        bio: val.bio,
-        dniFile: docs.dni,
-        policeFile: docs.police,
-        certFile: docs.cert,
-        photoFile: docs.photo,
-      });
-      this.store.switchRole('admin');
-      this.router.navigateByUrl('/admin/validacion');
-    } else {
-      this.store.loginDemo('admin', val.email);
-      this.router.navigateByUrl('/admin');
-    }
+    const parts = val.name.trim().split(/\s+/);
+    const nombre = parts[0] || val.name.trim();
+    const apellido = parts.slice(1).join(' ') || 'Usuario';
+
+    const matchedSpec = this.store
+      .specialtiesList()
+      .find((s) => s.nombre.toLowerCase() === val.specialty.toLowerCase());
+
+    this.store.registerWithBackend(
+      {
+        username: val.username.trim().toLowerCase(),
+        password: val.password,
+        rol: role === 'profesional' ? 'TECNICO' : 'CLIENTE',
+        nombre,
+        apellido,
+        dni: val.dni.trim(),
+        email: val.email.trim(),
+        telefono: val.phone.trim(),
+        direccion: val.address,
+        distrito: val.district,
+        especialidadId: role === 'profesional' ? (matchedSpec?.id ?? 1) : undefined,
+      },
+      (pendingApproval) => {
+        if (pendingApproval) {
+          this.mode.set('login');
+        } else {
+          this.router.navigateByUrl('/cliente');
+        }
+      },
+    );
   }
 
   submitRecover(): void {

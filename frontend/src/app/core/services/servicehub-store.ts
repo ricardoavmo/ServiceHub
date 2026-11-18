@@ -82,6 +82,7 @@ export class ServiceHubStore {
   readonly disputes = signal<DisputeCase[]>([]);
   readonly walletTransactions = signal<WalletTransaction[]>([]);
   readonly auditLogs = signal<AuditLogEntry[]>([]);
+  readonly specialtiesList = signal<{ id: number; nombre: string }[]>([]);
   readonly toasts = signal<ToastMessage[]>([]);
 
   readonly catalogFilters = signal<CatalogFilterState>({
@@ -245,6 +246,59 @@ export class ServiceHubStore {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
     }
     this.isAuthenticated.set(false);
+    this.activeRole.set('cliente');
+    this.currentUserName.set('Invitado');
+    this.activeClientId.set('');
+    this.activeProId.set('');
+    this.contracts.set([]);
+    this.pushToast('info', 'Sesión cerrada.');
+  }
+
+  registerWithBackend(
+    payload: {
+      username: string;
+      password: string;
+      rol: 'CLIENTE' | 'TECNICO';
+      nombre: string;
+      apellido: string;
+      dni: string;
+      email: string;
+      telefono?: string;
+      direccion?: string;
+      distrito?: string;
+      especialidadId?: number;
+    },
+    onDone?: (pendingApproval: boolean) => void,
+  ): void {
+    this.api.register(payload).subscribe({
+      next: (resp) => {
+        if (resp.token) {
+          if (isPlatformBrowser(this.platformId)) {
+            localStorage.setItem(TOKEN_STORAGE_KEY, resp.token);
+          }
+          const role: UserRole =
+            resp.rol === 'ADMIN' ? 'admin' : resp.rol === 'TECNICO' ? 'profesional' : 'cliente';
+          this.isAuthenticated.set(true);
+          this.activeRole.set(role);
+          this.currentUserName.set(resp.nombre || resp.username);
+          if (resp.clienteId) this.activeClientId.set(String(resp.clienteId));
+          if (resp.tecnicoId) this.activeProId.set(String(resp.tecnicoId));
+          this.syncContractsFromBackend();
+          this.pushToast('success', 'Cuenta registrada e iniciada con JWT correctamente.');
+          onDone?.(false);
+        } else {
+          this.pushToast(
+            'info',
+            resp.mensaje || 'Registro recibido: tu cuenta de técnico está pendiente de aprobación.',
+          );
+          onDone?.(true);
+        }
+      },
+      error: (err) => {
+        const msg = err?.error?.message || 'Error al registrar usuario. Verifica los datos.';
+        this.pushToast('error', msg);
+      },
+    });
   }
 
   private bootstrapFromBackend(): void {
@@ -266,6 +320,21 @@ export class ServiceHubStore {
         },
       });
     }
+
+    this.api.getSpecialties().subscribe({
+      next: (list) => {
+        this.specialtiesList.set(list);
+        this.config.update((c) => ({ ...c, categories: list.map((s) => s.nombre) }));
+      },
+      error: () => {},
+    });
+
+    this.api.getDistricts().subscribe({
+      next: (list) => {
+        this.config.update((c) => ({ ...c, coverageZones: list.map((d) => d.nombre) }));
+      },
+      error: () => {},
+    });
 
     this.api.getAvailablePros().subscribe({
       next: (pros) => {

@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { UserRole } from './core/models/servicehub.models';
 import { ServiceHubStore } from './core/services/servicehub-store';
 import { AppIcon } from './shared/icon/icon';
 
@@ -24,21 +23,40 @@ export class App {
 
   readonly showNotifications = signal(false);
 
+  readonly userInitials = computed(() => {
+    const parts = this.store.currentUserName().trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'SH';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  });
+
+  readonly userAvatarUrl = computed(() => {
+    if (this.store.activeRole() === 'profesional') {
+      return this.store.activePro()?.avatarUrl ?? null;
+    }
+    return null;
+  });
+
   readonly navLinks = computed<NavLinkItem[]>(() => {
+    if (!this.store.isAuthenticated()) {
+      return [
+        { label: 'Catálogo', route: '/cliente', icon: 'search', exact: true },
+        { label: 'Acceso', route: '/acceso', icon: 'user' },
+      ];
+    }
     switch (this.store.activeRole()) {
       case 'cliente':
         return [
           { label: 'Catálogo', route: '/cliente', icon: 'search', exact: true },
           { label: 'Solicitudes', route: '/cliente/solicitudes', icon: 'navigation' },
           { label: 'Favoritos', route: '/cliente/favoritos', icon: 'heart' },
-          { label: 'Acceso', route: '/acceso', icon: 'user' },
         ];
       case 'profesional':
         return [
           { label: 'Panel', route: '/profesional', icon: 'briefcase', exact: true },
           {
             label: 'Ejecución',
-            route: `/profesional/ejecucion/${this.store.proContracts()[0]?.id ?? 'con-1'}`,
+            route: `/profesional/ejecucion/${this.store.proContracts()[0]?.id ?? '1'}`,
             icon: 'navigation',
           },
           { label: 'Perfil', route: '/profesional/perfil', icon: 'user' },
@@ -56,12 +74,10 @@ export class App {
     }
   });
 
-  switchRoleAndNavigate(role: UserRole): void {
-    this.store.switchRole(role);
+  logout(): void {
     this.showNotifications.set(false);
-    const target =
-      role === 'cliente' ? '/cliente' : role === 'profesional' ? '/profesional' : '/admin';
-    this.router.navigateByUrl(target);
+    this.store.logout();
+    this.router.navigateByUrl('/acceso');
   }
 
   toggleNotifications(): void {
