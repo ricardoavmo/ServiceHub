@@ -1,0 +1,203 @@
+<div class="app-shell">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-zinc-200">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-6">
+      <!-- Brand Zone -->
+      <a
+        routerLink="/cliente"
+        class="inline-flex items-center gap-2 whitespace-nowrap shrink-0 text-zinc-900"
+      >
+        <span class="w-8 h-8 rounded-lg bg-orange-600 text-white flex items-center justify-center shrink-0">
+          <app-icon name="wrench" [size]="17" />
+        </span>
+        <span class="text-base sm:text-lg font-extrabold font-display tracking-tight">ServiceHub</span>
+      </a>
+
+      <!-- Desktop Navigation -->
+      <nav aria-label="Navegación principal" class="hidden md:flex items-center gap-5 text-sm font-medium text-zinc-600 overflow-x-auto">
+        @for (item of navLinks(); track item.route) {
+          <a
+            [routerLink]="item.route"
+            routerLinkActive="nav-link-active"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+            class="hover:text-orange-600 transition-colors whitespace-nowrap shrink-0 py-1"
+          >
+            {{ item.label }}
+          </a>
+        }
+      </nav>
+
+      <!-- Right Zone: Role Switcher + Notifications -->
+      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <div
+          role="group"
+          aria-label="Selector de rol demo"
+          class="flex items-center p-0.5 sm:p-1 rounded-xl bg-zinc-100 border border-zinc-200 text-[11px] sm:text-xs font-semibold"
+        >
+          <button
+            type="button"
+            (click)="switchRoleAndNavigate('cliente')"
+            [class]="
+              store.activeRole() === 'cliente'
+                ? 'px-2 sm:px-2.5 py-1.5 rounded-lg bg-orange-600 text-white whitespace-nowrap'
+                : 'px-2 sm:px-2.5 py-1.5 rounded-lg text-zinc-600 hover:text-zinc-900 whitespace-nowrap'
+            "
+          >
+            Cliente
+          </button>
+          <button
+            type="button"
+            (click)="switchRoleAndNavigate('profesional')"
+            [class]="
+              store.activeRole() === 'profesional'
+                ? 'px-2 sm:px-2.5 py-1.5 rounded-lg bg-orange-600 text-white whitespace-nowrap'
+                : 'px-2 sm:px-2.5 py-1.5 rounded-lg text-zinc-600 hover:text-zinc-900 whitespace-nowrap'
+            "
+          >
+            <span class="sm:hidden">Técnico</span>
+            <span class="hidden sm:inline">Profesional</span>
+          </button>
+          <button
+            type="button"
+            (click)="switchRoleAndNavigate('admin')"
+            [class]="
+              store.activeRole() === 'admin'
+                ? 'px-2 sm:px-2.5 py-1.5 rounded-lg bg-fuchsia-700 text-white whitespace-nowrap'
+                : 'px-2 sm:px-2.5 py-1.5 rounded-lg text-zinc-600 hover:text-zinc-900 whitespace-nowrap'
+            "
+          >
+            Admin
+          </button>
+        </div>
+
+        <!-- Notifications button -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="toggleNotifications()"
+            aria-label="Abrir notificaciones"
+            class="min-h-[40px] min-w-[40px] rounded-xl border border-zinc-200 bg-white flex items-center justify-center text-zinc-700 hover:bg-zinc-50 relative"
+          >
+            <app-icon name="bell" [size]="18" />
+            @if (store.unreadNotificationsCount() > 0) {
+              <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-fuchsia-700 text-white text-[10px] font-bold font-mono-tabular flex items-center justify-center">
+                {{ store.unreadNotificationsCount() }}
+              </span>
+            }
+          </button>
+
+          @if (showNotifications()) {
+            <div class="absolute right-0 mt-2 w-80 max-w-[90vw] bg-white rounded-2xl border border-zinc-200 shadow-xl z-50 overflow-hidden">
+              <div class="px-4 py-3 border-b border-zinc-200 flex items-center justify-between">
+                <span class="text-xs font-bold text-zinc-900">
+                  Notificaciones ({{ store.activeRole() }})
+                </span>
+                <button
+                  type="button"
+                  (click)="showNotifications.set(false)"
+                  aria-label="Cerrar notificaciones"
+                  class="text-zinc-400 hover:text-zinc-700"
+                >
+                  <app-icon name="x" [size]="15" />
+                </button>
+              </div>
+              <div class="max-h-72 overflow-y-auto divide-y divide-zinc-100">
+                @if (store.roleNotifications().length === 0) {
+                  <p class="p-4 text-xs text-zinc-500 text-center">Sin notificaciones nuevas.</p>
+                } @else {
+                  @for (n of store.roleNotifications(); track n.id) {
+                    <div class="p-3.5 text-xs space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-zinc-900">{{ n.title }}</span>
+                        <span class="text-[11px] text-zinc-400">{{ n.createdAt }}</span>
+                      </div>
+                      <p class="text-zinc-600 leading-relaxed">{{ n.message }}</p>
+                    </div>
+                  }
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 main-content">
+    <router-outlet />
+  </main>
+
+  <!-- Desktop Footer -->
+  <footer class="hidden md:block border-t border-zinc-200 bg-zinc-50/70 py-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between text-xs text-zinc-500">
+      <div class="flex items-center gap-2">
+        <span class="font-semibold text-zinc-700">ServiceHub</span>
+        <span aria-hidden="true">·</span>
+        <span>Plataforma de servicios verificados a domicilio</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <a routerLink="/acceso" class="hover:text-orange-600">Registro y verificación</a>
+        <span>Ley N° 29733 de Protección de Datos</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav
+    aria-label="Navegación móvil"
+    class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-zinc-200"
+  >
+    <div class="grid grid-cols-4 h-16 items-center">
+      @for (item of navLinks().slice(0, 4); track item.route) {
+        <a
+          [routerLink]="item.route"
+          routerLinkActive="text-orange-600"
+          [routerLinkActiveOptions]="{ exact: !!item.exact }"
+          class="flex flex-col items-center justify-center gap-1 min-h-[44px] text-[11px] font-semibold text-zinc-600"
+        >
+          <app-icon [name]="item.icon" [size]="19" />
+          <span class="truncate max-w-[74px]">{{ item.label }}</span>
+        </a>
+      }
+    </div>
+  </nav>
+
+  <!-- Toast Stack -->
+  @if (store.toasts().length > 0) {
+    <div class="fixed bottom-20 md:bottom-6 right-4 z-50 space-y-2 max-w-sm w-[calc(100%-2rem)]">
+      @for (toast of store.toasts(); track toast.id) {
+        <div
+          role="status"
+          class="p-3.5 rounded-xl border shadow-lg bg-white flex items-start justify-between gap-3 text-xs"
+          [class.border-emerald-200]="toast.tone === 'success'"
+          [class.border-rose-200]="toast.tone === 'error'"
+          [class.border-orange-200]="toast.tone === 'info'"
+        >
+          <div class="flex items-start gap-2">
+            <app-icon
+              [name]="toast.tone === 'success' ? 'check-circle' : toast.tone === 'error' ? 'alert-triangle' : 'bell'"
+              [size]="16"
+              [customClass]="
+                toast.tone === 'success'
+                  ? 'text-emerald-600 shrink-0 mt-0.5'
+                  : toast.tone === 'error'
+                    ? 'text-rose-600 shrink-0 mt-0.5'
+                    : 'text-orange-600 shrink-0 mt-0.5'
+              "
+            />
+            <span class="text-zinc-800 font-medium leading-relaxed">{{ toast.text }}</span>
+          </div>
+          <button
+            type="button"
+            (click)="store.dismissToast(toast.id)"
+            aria-label="Cerrar aviso"
+            class="text-zinc-400 hover:text-zinc-700 shrink-0"
+          >
+            <app-icon name="x" [size]="14" />
+          </button>
+        </div>
+      }
+    </div>
+  }
+</div>

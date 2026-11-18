@@ -1,0 +1,6 @@
+.pro-toggle-btn {
+  transition: background-color 180ms ease, border-color 180ms ease, transform 120ms ease;
+  &:active {
+    transform: scale(0.98);
+  }
+}

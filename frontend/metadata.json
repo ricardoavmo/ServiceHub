@@ -1,0 +1,6 @@
+{
+  "name": "ServiceHub",
+  "description": "Plataforma en línea para contratar profesionales verificados de servicios a domicilio con seguimiento en tiempo real, negociación y pagos seguros.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

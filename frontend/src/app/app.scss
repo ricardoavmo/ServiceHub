@@ -1,0 +1,17 @@
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+}
+
+.nav-link-active {
+  color: #ea580c;
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .main-content {
+    padding-bottom: 5rem;
+  }
+}

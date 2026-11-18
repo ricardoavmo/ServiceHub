@@ -1,0 +1,1308 @@
+import { computed, Injectable, signal } from '@angular/core';
+import {
+  AppNotification,
+  AuditLogEntry,
+  CatalogFilterState,
+  ChatMessage,
+  ClientProfile,
+  ClientReport,
+  ContractStatus,
+  DisputeCase,
+  MapCoordinate,
+  PaymentMethod,
+  PlatformConfig,
+  ProApprovalStatus,
+  ProfessionalProfile,
+  ReviewItem,
+  ServiceContract,
+  UrgencyLevel,
+  UserRole,
+  WalletTransaction,
+} from '../models/servicehub.models';
+import {
+  calculateCommission,
+  calculateDistanceKm,
+  calculateEtaMinutes,
+  calculateNetPayout,
+  calculateTotalContractAmount,
+  canTransitionStatus,
+  filterAndSortProfessionals,
+  getStatusLabel,
+  interpolateCoordinate,
+  recalculateAverageRating,
+  recalculateRecommendRate,
+} from '../logic/contract-rules';
+import {
+  HERO_BANNER_IMAGE,
+  INITIAL_AUDIT_LOGS,
+  INITIAL_CHATS,
+  INITIAL_CLIENTS,
+  INITIAL_CONFIG,
+  INITIAL_CONTRACTS,
+  INITIAL_DISPUTES,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_PROFESSIONALS,
+  INITIAL_REPORTS,
+  INITIAL_WALLET_TRANSACTIONS,
+  WORK_SAMPLE_IMAGE,
+} from '../data/seed-data';
+
+export interface ToastMessage {
+  id: string;
+  tone: 'success' | 'error' | 'info';
+  text: string;
+}
+
+@Injectable({ providedIn: 'root' })
+export class ServiceHubStore {
+  readonly activeRole = signal<UserRole>('cliente');
+  readonly activeClientId = signal<string>('cli-1');
+  readonly activeProId = signal<string>('pro-1');
+  readonly isAuthenticated = signal<boolean>(true);
+  readonly currentUserName = signal<string>('Valeria Mendoza Castro');
+  readonly isLoadingCatalog = signal<boolean>(false);
+
+  readonly config = signal<PlatformConfig>(INITIAL_CONFIG);
+  readonly professionals = signal<ProfessionalProfile[]>(INITIAL_PROFESSIONALS);
+  readonly clients = signal<ClientProfile[]>(INITIAL_CLIENTS);
+  readonly contracts = signal<ServiceContract[]>(INITIAL_CONTRACTS);
+  readonly chats = signal<ChatMessage[]>(INITIAL_CHATS);
+  readonly notifications = signal<AppNotification[]>(INITIAL_NOTIFICATIONS);
+  readonly reports = signal<ClientReport[]>(INITIAL_REPORTS);
+  readonly disputes = signal<DisputeCase[]>(INITIAL_DISPUTES);
+  readonly walletTransactions = signal<WalletTransaction[]>(INITIAL_WALLET_TRANSACTIONS);
+  readonly auditLogs = signal<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
+  readonly toasts = signal<ToastMessage[]>([]);
+
+  readonly catalogFilters = signal<CatalogFilterState>({
+    searchQuery: '',
+    specialty: 'Todas',
+    district: 'Todos',
+    minRating: 0,
+    maxPrice: 250,
+    onlyAvailable: false,
+    onlyVerified: false,
+    sortBy: 'rating',
+  });
+
+  readonly activeClient = computed(
+    () => this.clients().find((c) => c.id === this.activeClientId()) ?? this.clients()[0],
+  );
+
+  readonly activePro = computed(
+    () => this.professionals().find((p) => p.id === this.activeProId()) ?? this.professionals()[0],
+  );
+
+  readonly approvedProfessionals = computed(() =>
+    this.professionals().filter(
+      (p) => p.approvalStatus === 'aprobado' && p.accountStatus === 'activo',
+    ),
+  );
+
+  readonly filteredProfessionals = computed(() => {
+    const clientLoc = this.activeClient()?.location ?? { x: 45, y: 63 };
+    return filterAndSortProfessionals(this.professionals(), this.catalogFilters(), clientLoc);
+  });
+
+  readonly pendingApprovalPros = computed(() =>
+    this.professionals().filter(
+      (p) => p.approvalStatus === 'pendiente' || p.approvalStatus === 'mas_info',
+    ),
+  );
+
+  readonly clientContracts = computed(() =>
+    this.contracts().filter((c) => c.clientId === this.activeClientId()),
+  );
+
+  readonly proContracts = computed(() =>
+    this.contracts().filter((c) => c.proId === this.activeProId()),
+  );
+
+  readonly proWalletBalance = computed(() => {
+    const proId = this.activeProId();
+    const total = this.walletTransactions()
+      .filter((w) => w.proId === proId)
+      .reduce((sum, w) => sum + w.netAmount, 0);
+    return Math.round(total * 100) / 100;
+  });
+
+  readonly roleNotifications = computed(() => {
+    const role = this.activeRole();
+    return this.notifications().filter((n) => n.targetRole === role);
+  });
+
+  readonly unreadNotificationsCount = computed(
+    () => this.roleNotifications().filter((n) => !n.read).length,
+  );
+
+  readonly adminStats = computed(() => {
+    const allPros = this.professionals();
+    const approvedPros = allPros.filter((p) => p.approvalStatus === 'aprobado');
+    const activeTodayPros = approvedPros.filter((p) => p.availableNow && p.accountStatus === 'activo');
+    const allContracts = this.contracts();
+    const completed = allContracts.filter((c) =>
+      ['completada', 'pagada', 'calificada'].includes(c.status),
+    );
+    const paid = allContracts.filter((c) => ['pagada', 'calificada'].includes(c.status));
+    const grossRevenue = paid.reduce(
+      (acc, c) =>
+        acc +
+        calculateTotalContractAmount(
+          c.agreedAmount,
+          c.extraAdjustmentAmount,
+          c.extraAdjustmentApproved,
+        ),
+      0,
+    );
+    const totalCommissions = paid.reduce(
+      (acc, c) =>
+        acc +
+        calculateCommission(
+          calculateTotalContractAmount(
+            c.agreedAmount,
+            c.extraAdjustmentAmount,
+            c.extraAdjustmentApproved,
+          ),
+          c.commissionRate,
+        ),
+      0,
+    );
+    const avgPlatformRating =
+      approvedPros.length > 0
+        ? Math.round(
+            (approvedPros.reduce((acc, p) => acc + p.rating, 0) / approvedPros.length) * 10,
+          ) / 10
+        : 4.8;
+
+    return {
+      totalClients: this.clients().length,
+      totalPros: approvedPros.length,
+      pendingPros: this.pendingApprovalPros().length,
+      activeTodayPros: activeTodayPros.length,
+      completedContracts: completed.length,
+      totalContracts: allContracts.length,
+      grossRevenue: Math.round(grossRevenue * 100) / 100,
+      totalCommissions: Math.round(totalCommissions * 100) / 100,
+      avgPlatformRating,
+      pendingReports: this.reports().filter((r) => r.status === 'pendiente').length,
+      openDisputes: this.disputes().filter((d) => d.status === 'abierta').length,
+    };
+  });
+
+  switchRole(role: UserRole): void {
+    this.activeRole.set(role);
+    if (role === 'cliente') {
+      this.currentUserName.set(this.activeClient()?.name ?? 'Valeria Mendoza Castro');
+    } else if (role === 'profesional') {
+      this.currentUserName.set(this.activePro()?.name ?? 'Carlos Quispe Huamán');
+    } else {
+      this.currentUserName.set('Coordinación Admin ServiceHub');
+    }
+  }
+
+  loginDemo(role: UserRole, email: string): void {
+    this.isAuthenticated.set(true);
+    this.switchRole(role);
+    this.pushToast('success', `Sesión iniciada como ${role} (${email}).`);
+  }
+
+  registerClient(payload: {
+    name: string;
+    email: string;
+    phone: string;
+    district: string;
+    address: string;
+  }): ClientProfile {
+    const newClient: ClientProfile = {
+      id: `cli-${Date.now()}`,
+      name: payload.name,
+      email: payload.email,
+      phone: payload.phone,
+      district: payload.district,
+      address: payload.address,
+      location: { x: 46, y: 58 },
+      rating: 5.0,
+      reviewCount: 0,
+      contractsCount: 0,
+      accountStatus: 'activo',
+      favoriteProIds: [],
+      emailVerified: true,
+      phoneVerified: true,
+      joinedAt: '2026-11-17',
+    };
+    this.clients.update((list) => [newClient, ...list]);
+    this.activeClientId.set(newClient.id);
+    this.isAuthenticated.set(true);
+    this.switchRole('cliente');
+    this.addAudit('Registro de cliente', newClient.name);
+    this.pushToast('success', 'Cuenta de cliente creada y verificada correctamente.');
+    return newClient;
+  }
+
+  registerProfessional(payload: {
+    name: string;
+    email: string;
+    phone: string;
+    primarySpecialty: string;
+    yearsExperience: number;
+    baseRate: number;
+    primaryDistrict: string;
+    bio: string;
+    dniFile: string;
+    policeFile: string;
+    certFile: string;
+    photoFile: string;
+  }): ProfessionalProfile {
+    const newPro: ProfessionalProfile = {
+      id: `pro-${Date.now()}`,
+      name: payload.name,
+      email: payload.email,
+      phone: payload.phone,
+      avatarUrl: '/assets/images/pro_gasfitero_1794952087926.jpg',
+      specialties: [payload.primarySpecialty],
+      primarySpecialty: payload.primarySpecialty,
+      yearsExperience: payload.yearsExperience,
+      verifiedByHub: false,
+      approvalStatus: 'pendiente',
+      accountStatus: 'activo',
+      availableNow: true,
+      rating: 5.0,
+      reviewCount: 0,
+      recommendPercent: 100,
+      completedJobs: 0,
+      baseRate: payload.baseRate,
+      coverageDistricts: [payload.primaryDistrict, 'Miraflores'],
+      primaryDistrict: payload.primaryDistrict,
+      location: { x: 41, y: 55 },
+      bio: payload.bio,
+      schedule: 'Lun a Sáb · 08:00 - 19:00',
+      documents: {
+        dniUrl: payload.dniFile || 'DNI_Adjunto.pdf',
+        dniVerified: false,
+        policeRecordUrl: payload.policeFile || 'Antecedentes_Adjunto.pdf',
+        policeRecordVerified: false,
+        specialtyCertUrl: payload.certFile || 'Certificado_Adjunto.pdf',
+        specialtyCertVerified: false,
+        selfieUrl: payload.photoFile || '/assets/images/pro_gasfitero_1794952087926.jpg',
+      },
+      portfolio: [],
+      reviews: [],
+      joinedAt: '2026-11-17',
+    };
+
+    this.professionals.update((list) => [newPro, ...list]);
+    this.activeProId.set(newPro.id);
+    this.pushNotification(
+      'admin',
+      'Nuevo profesional por aprobar',
+      `${newPro.name} (${newPro.primarySpecialty}) subió sus documentos.`,
+      'sistema',
+    );
+    this.addAudit('Solicitud de registro profesional', `${newPro.name} · ${newPro.primarySpecialty}`);
+    this.pushToast(
+      'info',
+      'Registro enviado. Tu perfil quedó en estado "Pendiente de aprobación" hasta validación del administrador.',
+    );
+    return newPro;
+  }
+
+  updateCatalogFilters(partial: Partial<CatalogFilterState>): void {
+    this.isLoadingCatalog.set(true);
+    this.catalogFilters.update((prev) => ({ ...prev, ...partial }));
+    setTimeout(() => this.isLoadingCatalog.set(false), 140);
+  }
+
+  resetCatalogFilters(): void {
+    this.catalogFilters.set({
+      searchQuery: '',
+      specialty: 'Todas',
+      district: 'Todos',
+      minRating: 0,
+      maxPrice: 250,
+      onlyAvailable: false,
+      onlyVerified: false,
+      sortBy: 'rating',
+    });
+  }
+
+  toggleFavoritePro(proId: string): void {
+    const clientId = this.activeClientId();
+    this.clients.update((list) =>
+      list.map((c) => {
+        if (c.id !== clientId) return c;
+        const exists = c.favoriteProIds.includes(proId);
+        return {
+          ...c,
+          favoriteProIds: exists
+            ? c.favoriteProIds.filter((id) => id !== proId)
+            : [...c.favoriteProIds, proId],
+        };
+      }),
+    );
+  }
+
+  createServiceRequest(payload: {
+    proId: string;
+    title: string;
+    description: string;
+    district: string;
+    address: string;
+    clientLocation: MapCoordinate;
+    scheduledDate: string;
+    scheduledTime: string;
+    urgency: UrgencyLevel;
+    proposedBudget: number;
+    photos: string[];
+  }): ServiceContract | null {
+    const client = this.activeClient();
+    const pro = this.professionals().find((p) => p.id === payload.proId);
+    if (!client || !pro) return null;
+
+    if (client.accountStatus === 'bloqueado') {
+      this.pushToast('error', 'Tu cuenta está bloqueada y no puede generar nuevas solicitudes.');
+      return null;
+    }
+
+    const distance = calculateDistanceKm(pro.location, payload.clientLocation);
+    const eta = calculateEtaMinutes(distance, 0);
+    const codeNum = Math.floor(1000 + Math.random() * 9000);
+    const newContract: ServiceContract = {
+      id: `con-${Date.now()}`,
+      code: `SH-2611-${Math.floor(11 + Math.random() * 88)}`,
+      clientId: client.id,
+      clientName: client.name,
+      proId: pro.id,
+      proName: pro.name,
+      proSpecialty: pro.primarySpecialty,
+      proAvatarUrl: pro.avatarUrl,
+      title: payload.title,
+      description: payload.description,
+      district: payload.district,
+      address: payload.address,
+      clientLocation: payload.clientLocation,
+      proCurrentLocation: { ...pro.location },
+      routeProgress: 0,
+      etaMinutes: eta,
+      scheduledDate: payload.scheduledDate,
+      scheduledTime: payload.scheduledTime,
+      urgency: payload.urgency,
+      proposedBudget: payload.proposedBudget,
+      agreedAmount: payload.proposedBudget,
+      extraAdjustmentAmount: 0,
+      extraAdjustmentApproved: false,
+      commissionRate: this.config().commissionPercent,
+      status: 'enviada',
+      verificationCode: `${codeNum}`,
+      problemPhotos: payload.photos.length ? payload.photos : [WORK_SAMPLE_IMAGE],
+      beforePhotos: [],
+      afterPhotos: [],
+      checklist: [
+        { id: 'ck-a', label: 'Inspección inicial y medidas de seguridad', done: false },
+        { id: 'ck-b', label: 'Ejecución técnica del servicio', done: false },
+        { id: 'ck-c', label: 'Limpieza final y prueba de funcionamiento', done: false },
+      ],
+      materials: [],
+      executionNotes: '',
+      negotiationHistory: [
+        {
+          id: `neg-${Date.now()}`,
+          byRole: 'cliente',
+          byName: client.name,
+          amount: payload.proposedBudget,
+          comment: 'Presupuesto propuesto en la solicitud.',
+          createdAt: 'Ahora',
+        },
+      ],
+      timeline: [
+        {
+          id: `tl-${Date.now()}`,
+          status: 'enviada',
+          label: 'Solicitud enviada',
+          actor: client.name,
+          timestamp: 'Ahora',
+        },
+      ],
+      createdAt: '2026-11-17',
+    };
+
+    this.contracts.update((list) => [newContract, ...list]);
+    this.activeProId.set(pro.id);
+    this.pushNotification(
+      'profesional',
+      'Nueva solicitud recibida',
+      `${client.name} solicita "${payload.title}" en ${payload.district} por S/ ${payload.proposedBudget}.`,
+      'oferta',
+      newContract.id,
+    );
+    this.pushToast('success', `Solicitud ${newContract.code} enviada a ${pro.name}.`);
+    return newContract;
+  }
+
+  sendCounterOffer(
+    contractId: string,
+    byRole: 'cliente' | 'profesional',
+    amount: number,
+    comment: string,
+  ): void {
+    const contract = this.contracts().find((c) => c.id === contractId);
+    if (!contract || !canTransitionStatus(contract.status, 'negociacion')) return;
+
+    const actorName = byRole === 'cliente' ? contract.clientName : contract.proName;
+
+    this.contracts.update((list) =>
+      list.map((c) => {
+        if (c.id !== contractId) return c;
+        return {
+          ...c,
+          status: 'negociacion',
+          agreedAmount: amount,
+          negotiationHistory: [
+            ...c.negotiationHistory,
+            {
+              id: `neg-${Date.now()}`,
+              byRole,
+              byName: actorName,
+              amount,
+              comment,
+              createdAt: 'Ahora',
+            },
+          ],
+          timeline: [
+            ...c.timeline,
+            {
+              id: `tl-${Date.now()}`,
+              status: 'negociacion',
+              label: `Contraoferta S/ ${amount}`,
+              actor: actorName,
+              timestamp: 'Ahora',
+              note: comment,
+            },
+          ],
+        };
+      }),
+    );
+
+    const targetRole: UserRole = byRole === 'profesional' ? 'cliente' : 'profesional';
+    this.pushNotification(
+      targetRole,
+      'Contraoferta recibida',
+      `${actorName} propuso S/ ${amount} para ${contract.code}.`,
+      'contraoferta',
+      contractId,
+    );
+    this.pushToast('info', `Contraoferta de S/ ${amount} enviada.`);
+  }
+
+  acceptOffer(contractId: string, actorRole: 'cliente' | 'profesional'): void {
+    const contract = this.contracts().find((c) => c.id === contractId);
+    if (!contract || !canTransitionStatus(contract.status, 'aceptada')) return;
+
+    const actorName = actorRole === 'cliente' ? contract.clientName : contract.proName;
+    this.contracts.update((list) =>
+      list.map((c) => {
+        if (c.id !== contractId) return c;
+        return {
+          ...c,
+          status: 'aceptada',
+          timeline: [
+            ...c.timeline,
+            {
+              id: `tl-${Date.now()}`,
+              status: 'aceptada',
+              label: `Aceptada por S/ ${c.agreedAmount}`,
+              actor: actorName,
+              timestamp: 'Ahora',
+            },
+          ],
+        };
+      }),
+    );
+
+    this.pushNotification(
+      actorRole === 'cliente' ? 'profesional' : 'cliente',
+      'Contrato aceptado',
+      `${actorName} confirmó el servicio ${contract.code} por S/ ${contract.agreedAmount}.`,
+      'oferta',
+      contractId,
+    );
+    this.pushToast('success', `Contrato ${contract.code} aceptado.`);
+  }
+
+  rejectOrCancelContract(contractId: string, actorName: string, reason: string): void {
+    const contract = this.contracts().find((c) => c.id === contractId);
+    if (!contract || !canTransitionStatus(contract.status, 'cancelada')) return;
+
+    this.contracts.update((list) =>
+      list.map((c) => {
+        if (c.id !== contractId) return c;
+        return {
+          ...c,
+          status: 'cancelada',
+          executionNotes: reason || c.executionNotes,
+          timeline: [
+            ...c.timeline,
+            {
+              id: `tl-${Date.now()}`,
+              status: 'cancelada',
+              label: 'Cancelada',
+              actor: actorName,
+              timestamp: 'Ahora',
+              note: reason,
+            },
+          ],
+        };
+      }),
+    );
+    this.pushToast('info', `Solicitud ${contract.code} cancelada.`);
+  }
+
+  startTechnicianRoute(contractId: string): void {
+    const contract = this.contracts().find((c) => c.id === contractId);
+    if (!contract || !canTransitionStatus(contract.status, 'en_camino')) return;
+    const pro = this.professionals().find((p) => p.id === contract.proId);
+    const origin = pro?.location ?? contract.proCurrentLocation;
+    const distance = calculateDistanceKm(origin, contract.clientLocation);
+    const nextProgress = 30;
+    const nextCoord = interpolateCoordinate(origin, contract.clientLocation, nextProgress);
+
+    this.contracts.update((list) =>
+      list.map((c) => {
+        if (c.id !== contractId) return c;
+        return {
+          ...c,
+          status: 'en_camino',
+          routeProgress: nextProgress,
+          proCurrentLocation: nextCoord,
+          etaMinutes: calculateEtaMinutes(distance, nextProgress),
+          timeline: [
+            ...c.timeline,
+            {
+              id: `tl-${Date.now()}`,
+              status: 'en_camino',
+              label: 'Técnico en camino',
+              actor: c.proName,
+              timestamp: 'Ahora',
+            },
+          ],
+        };
+      }),
+    );
+
+    this.pushNotification(
+      'cliente',
+      'Técnico en camino',
+      `${contract.proName} inició el traslado hacia ${contract.address}.`,
+      'camino',
+      contractId,
+    );
+    this.pushToast('success', 'Ruta iniciada. El cliente ya ve tu avance en el mapa.');
+  }
+
+  advanceTechnicianRoute(contractId: string, progressTarget?: number): void {
+    const contract = this.contracts().find((c) => c.id === contractId);
+    if (!contract || contract.status !== 'en_camino') return;
+    const pro = this.professionals().find((p) => p.id === contract.proId);
+    const origin = pro?.location ?? { x: 40, y: 50 };
+    const nextProgress = Math.min(100, progressTarget ?? contract.routeProgress + 35);
+    const distance = calculateDistanceKm(origin, contract.clientLocation);
+    const nextCoord = interpolateCoordinate(origin, contract.clientLocation, nextProgress);
+    const eta = calculateEtaMinutes(distance, nextProgress);
+
+    this.contracts.update((list) =>
+      list.map((c) =>
+        c.id === contractId
+          ? {
+              ...c,
+              routeProgress: nextProgress,
+              proCurrentLocation: nextCoord,
+              etaMinutes: eta,
+            }
+          : c,
+      ),
+    );
+
+    if (nextProgress >= 100) {
+      this.pushNotification(
+        'cliente',
+        'El técnico llegó a tu domicilio',
+        `${contract.proName} está en la puerta. Comparte el código ${contract.verificationCode} para iniciar.`,
+        'camino',
+        contractId,
+      );
+      this.pushToast('info', 'Llegada registrada. Cliente notificado con código de verificación.');
+    }
+  }
+
+  startExecution(contractId: string, enteredCode?: string): boolean {
+    const contract = this.contracts().find((c) => c.id === contractId);
+    if (!contract || !canTransitionStatus(contract.status, 'en_ejecucion')) return false;
+
+    if (enteredCode && enteredCode.trim() !== contract.verificationCode) {
+      this.pushToast('error', `Código incorrecto. Verifica con el cliente (${contract.verificationCode}).`);
+      return false;
+    }
+
+    this.contracts.update((list) =>
+      list.map((c) => {
+        if (c.id !== contractId) return c;
+        return {
+          ...c,
+          status: 'en_ejecucion',
+          routeProgress: 100,
+          proCurrentLocation: { ...c.clientLocation },
+          etaMinutes: 0,
+          timeline: [
+            ...c.timeline,
+            {
+              id: `tl-${Date.now()}`,
+              status: 'en_ejecucion',
+              label: `Trabajo iniciado (código ${c.verificationCode} verificado)`,
+              actor: c.proName,
+              timestamp: 'Ahora',
+            },
+          ],
+        };
+      }),
+    );
+    this.pushToast('success', 'Trabajo en ejecución.');
+    return true;
+  }
+
+  toggleChecklistItem(contractId: string, itemId: string): void {
+    this.contracts.update((list) =>
+      list.map((c) => {
+        if (c.id !== contractId) return c;
+        return {
+          ...c,
+          checklist: c.checklist.map((item) =>
+            item.id === itemId ? { ...item, done: !item.done } : item,
+          ),
+        };
+      }),
+    );
+  }
+
+  addExecutionEvidence(
+    contractId: string,
+    payload: {
+      beforePhoto?: string;
+      afterPhoto?: string;
+      materialName?: string;
+      materialCost?: number;
+      notes?: string;
+      adjustmentAmount?: number;
+      adjustmentReason?: string;
+    },
+  ): void {
+    this.contracts.update((list) =>
+      list.map((c) => {
+        if (c.id !== contractId) return c;
+        const materials =
+          payload.materialName && payload.materialCost
+            ? [
+                ...c.materials,
+                { id: `mat-${Date.now()}`, name: payload.materialName, cost: payload.materialCost },
+              ]
+            : c.materials;
+        return {
+          ...c,
+          beforePhotos: payload.beforePhoto
+            ? [...c.beforePhotos, payload.beforePhoto]
+            : c.beforePhotos,
+          afterPhotos: payload.afterPhoto ? [...c.afterPhotos, payload.afterPhoto] : c.afterPhotos,
+          materials,
+          executionNotes: payload.notes ?? c.executionNotes,
+          extraAdjustmentAmount:
+            payload.adjustmentAmount !== undefined
+              ? payload.adjustmentAmount
+              : c.extraAdjustmentAmount,
+          extraAdjustmentReason: payload.adjustmentReason ?? c.extraAdjustmentReason,
+        };
+      }),
+    );
+    this.pushToast('success', 'Registro técnico de ejecución actualizado.');
+  }
+
+  approveExtraAdjustment(contractId: string): void {
+    this.contracts.update((list) =>
+      list.map((c) => (c.id === contractId ? { ...c, extraAdjustmentApproved: true } : c)),
+    );
+    this.pushToast('success', 'Ajuste de monto aprobado por el cliente.');
+  }
+
+  completeWork(contractId: string): void {
+    const contract = this.contracts().find((c) => c.id === contractId);
+    if (!contract || !canTransitionStatus(contract.status, 'completada')) return;
+
+    this.contracts.update((list) =>
+      list.map((c) => {
+        if (c.id !== contractId) return c;
+        return {
+          ...c,
+          status: 'completada',
+          beforePhotos: c.beforePhotos.length ? c.beforePhotos : [HERO_BANNER_IMAGE],
+          afterPhotos: c.afterPhotos.length ? c.afterPhotos : [WORK_SAMPLE_IMAGE],
+          timeline: [
+            ...c.timeline,
+            {
+              id: `tl-${Date.now()}`,
+              status: 'completada',
+              label: 'Trabajo completado por técnico',
+              actor: c.proName,
+              timestamp: 'Ahora',
+            },
+          ],
+        };
+      }),
+    );
+
+    this.pushNotification(
+      'cliente',
+      'Trabajo terminado',
+      `${contract.proName} marcó ${contract.code} como completado. Confirma y procede al pago.`,
+      'completado',
+      contractId,
+    );
+    this.pushToast('success', 'Servicio marcado como completado.');
+  }
+
+  payAndRateContract(
+    contractId: string,
+    payload: {
+      paymentMethod: PaymentMethod;
+      rating: number;
+      comment: string;
+      tags: string[];
+      recommended: boolean;
+      reviewPhoto?: string;
+    },
+  ): void {
+    const contract = this.contracts().find((c) => c.id === contractId);
+    if (!contract) return;
+    if (!['completada', 'pagada'].includes(contract.status)) return;
+
+    const total = calculateTotalContractAmount(
+      contract.agreedAmount,
+      contract.extraAdjustmentAmount,
+      contract.extraAdjustmentApproved,
+    );
+    const commission = calculateCommission(total, contract.commissionRate);
+    const net = calculateNetPayout(total, contract.commissionRate);
+    const receipt = contract.receiptNumber ?? `BOL-SH-${Math.floor(10000 + Math.random() * 89999)}`;
+
+    const review: ReviewItem = {
+      id: `rev-${Date.now()}`,
+      contractId,
+      authorId: contract.clientId,
+      authorName: contract.clientName,
+      authorRole: 'cliente',
+      rating: payload.rating,
+      comment: payload.comment,
+      tags: payload.tags,
+      recommended: payload.recommended,
+      photoUrl: payload.reviewPhoto,
+      createdAt: '2026-11-17',
+    };
+
+    this.contracts.update((list) =>
+      list.map((c) => {
+        if (c.id !== contractId) return c;
+        return {
+          ...c,
+          status: 'calificada',
+          paymentMethod: payload.paymentMethod,
+          paidAt: '2026-11-17 Ahora',
+          receiptNumber: receipt,
+          clientRating: payload.rating,
+          clientReview: review,
+          timeline: [
+            ...c.timeline,
+            {
+              id: `tl-pay-${Date.now()}`,
+              status: 'pagada',
+              label: `Pagado S/ ${total.toFixed(2)} (${payload.paymentMethod})`,
+              actor: c.clientName,
+              timestamp: 'Ahora',
+            },
+            {
+              id: `tl-rate-${Date.now() + 1}`,
+              status: 'calificada',
+              label: `Calificado ${payload.rating}.0 estrellas`,
+              actor: c.clientName,
+              timestamp: 'Ahora',
+            },
+          ],
+        };
+      }),
+    );
+
+    // Update Professional stats & review list
+    this.professionals.update((list) =>
+      list.map((p) => {
+        if (p.id !== contract.proId) return p;
+        const nextAvg = recalculateAverageRating(p.rating, p.reviewCount, payload.rating);
+        const nextReviews = [review, ...p.reviews];
+        return {
+          ...p,
+          rating: nextAvg.rating,
+          reviewCount: nextAvg.reviewCount,
+          completedJobs: p.completedJobs + 1,
+          reviews: nextReviews,
+          recommendPercent: recalculateRecommendRate(nextReviews),
+        };
+      }),
+    );
+
+    // Record Wallet Transaction
+    this.walletTransactions.update((list) => [
+      {
+        id: `wt-${Date.now()}`,
+        proId: contract.proId,
+        type: 'ingreso',
+        description: `${contract.code} · ${contract.title} (${contract.clientName})`,
+        grossAmount: total,
+        commissionAmount: commission,
+        netAmount: net,
+        date: '2026-11-17',
+        status: 'completado',
+      },
+      ...list,
+    ]);
+
+    this.pushNotification(
+      'profesional',
+      'Pago y reseña recibidos',
+      `${contract.clientName} pagó S/ ${total.toFixed(2)} y calificó con ${payload.rating} estrellas.`,
+      'resena',
+      contractId,
+    );
+    this.pushToast('success', `Pago confirmado (${receipt}) y reseña publicada.`);
+  }
+
+  rateClientFromPro(contractId: string, rating: number, comment: string): void {
+    const contract = this.contracts().find((c) => c.id === contractId);
+    if (!contract) return;
+
+    this.contracts.update((list) =>
+      list.map((c) =>
+        c.id === contractId
+          ? { ...c, proRatingToClient: rating, proCommentToClient: comment }
+          : c,
+      ),
+    );
+
+    this.clients.update((list) =>
+      list.map((cli) => {
+        if (cli.id !== contract.clientId) return cli;
+        const nextAvg = recalculateAverageRating(cli.rating, cli.reviewCount, rating);
+        return {
+          ...cli,
+          rating: nextAvg.rating,
+          reviewCount: nextAvg.reviewCount,
+        };
+      }),
+    );
+    this.pushToast('success', `Calificación de ${rating} estrellas guardada para ${contract.clientName}.`);
+  }
+
+  toggleProAvailability(): void {
+    const proId = this.activeProId();
+    this.professionals.update((list) =>
+      list.map((p) => (p.id === proId ? { ...p, availableNow: !p.availableNow } : p)),
+    );
+  }
+
+  updateProProfile(
+    proId: string,
+    payload: {
+      bio: string;
+      baseRate: number;
+      schedule: string;
+      specialties: string[];
+      coverageDistricts: string[];
+    },
+  ): void {
+    this.professionals.update((list) =>
+      list.map((p) =>
+        p.id === proId
+          ? {
+              ...p,
+              bio: payload.bio,
+              baseRate: payload.baseRate,
+              schedule: payload.schedule,
+              specialties: payload.specialties.length ? payload.specialties : p.specialties,
+              primarySpecialty: payload.specialties[0] ?? p.primarySpecialty,
+              coverageDistricts: payload.coverageDistricts.length
+                ? payload.coverageDistricts
+                : p.coverageDistricts,
+            }
+          : p,
+      ),
+    );
+    this.pushToast('success', 'Perfil profesional y zonas de cobertura actualizados.');
+  }
+
+  addPortfolioWork(proId: string, title: string, description: string, district: string): void {
+    this.professionals.update((list) =>
+      list.map((p) =>
+        p.id === proId
+          ? {
+              ...p,
+              portfolio: [
+                {
+                  id: `pf-${Date.now()}`,
+                  title,
+                  description,
+                  imageUrl: WORK_SAMPLE_IMAGE,
+                  completedDate: '2026-11-17',
+                  district,
+                },
+                ...p.portfolio,
+              ],
+            }
+          : p,
+      ),
+    );
+    this.pushToast('success', 'Trabajo agregado a tu galería de portafolio.');
+  }
+
+  withdrawFromWallet(amount: number, accountAlias: string): boolean {
+    if (amount <= 0 || amount > this.proWalletBalance()) {
+      this.pushToast('error', 'Monto inválido o saldo insuficiente para retiro.');
+      return false;
+    }
+    this.walletTransactions.update((list) => [
+      {
+        id: `wt-${Date.now()}`,
+        proId: this.activeProId(),
+        type: 'retiro',
+        description: `Retiro a ${accountAlias}`,
+        grossAmount: amount,
+        commissionAmount: 0,
+        netAmount: -amount,
+        date: '2026-11-17',
+        status: 'completado',
+      },
+      ...list,
+    ]);
+    this.pushToast('success', `Retiro de S/ ${amount.toFixed(2)} procesado.`);
+    return true;
+  }
+
+  sendChatMessage(contractId: string, text: string): void {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const role = this.activeRole();
+    const senderName =
+      role === 'cliente'
+        ? (this.activeClient()?.name ?? 'Cliente')
+        : role === 'profesional'
+          ? (this.activePro()?.name ?? 'Profesional')
+          : 'Mediación ServiceHub';
+
+    this.chats.update((list) => [
+      ...list,
+      {
+        id: `msg-${Date.now()}`,
+        contractId,
+        senderRole: role,
+        senderName,
+        text: trimmed,
+        timestamp: 'Ahora',
+      },
+    ]);
+  }
+
+  submitReport(payload: {
+    contractId: string;
+    reporterRole: 'cliente' | 'profesional';
+    reason: string;
+    description: string;
+    evidenceFiles: string[];
+  }): void {
+    const contract = this.contracts().find((c) => c.id === payload.contractId);
+    if (!contract) return;
+
+    const reporterId = payload.reporterRole === 'cliente' ? contract.clientId : contract.proId;
+    const reporterName = payload.reporterRole === 'cliente' ? contract.clientName : contract.proName;
+    const reportedId = payload.reporterRole === 'cliente' ? contract.proId : contract.clientId;
+    const reportedName = payload.reporterRole === 'cliente' ? contract.proName : contract.clientName;
+    const reportedRole = payload.reporterRole === 'cliente' ? 'profesional' : 'cliente';
+
+    const newReport: ClientReport = {
+      id: `rep-${Date.now()}`,
+      contractId: contract.id,
+      reporterRole: payload.reporterRole,
+      reporterId,
+      reporterName,
+      reportedId,
+      reportedName,
+      reportedRole,
+      reason: payload.reason,
+      description: payload.description,
+      evidenceFiles: payload.evidenceFiles.length ? payload.evidenceFiles : ['evidencia_adjunta.jpg'],
+      status: 'pendiente',
+      createdAt: '2026-11-17',
+    };
+
+    this.reports.update((list) => [newReport, ...list]);
+    this.pushNotification(
+      'admin',
+      'Nuevo reporte para revisión',
+      `${reporterName} reportó a ${reportedName}: ${payload.reason}.`,
+      'sistema',
+      contract.id,
+    );
+    this.pushToast('info', 'Reporte enviado al equipo de confianza y seguridad.');
+  }
+
+  openDispute(contractId: string, reason: string, statement: string): void {
+    const contract = this.contracts().find((c) => c.id === contractId);
+    if (!contract) return;
+    this.contracts.update((list) =>
+      list.map((c) =>
+        c.id === contractId
+          ? {
+              ...c,
+              status: 'en_disputa',
+              timeline: [
+                ...c.timeline,
+                {
+                  id: `tl-${Date.now()}`,
+                  status: 'en_disputa',
+                  label: 'Disputa abierta',
+                  actor: this.currentUserName(),
+                  timestamp: 'Ahora',
+                  note: reason,
+                },
+              ],
+            }
+          : c,
+      ),
+    );
+    this.disputes.update((list) => [
+      {
+        id: `disp-${Date.now()}`,
+        contractId,
+        contractCode: contract.code,
+        clientName: contract.clientName,
+        proName: contract.proName,
+        amountInDispute: contract.agreedAmount,
+        reason,
+        clientStatement: statement,
+        proStatement: 'Pendiente de descargo técnico.',
+        status: 'abierta',
+        createdAt: '2026-11-17',
+      },
+      ...list,
+    ]);
+    this.pushToast('info', `Caso de disputa abierto para ${contract.code}.`);
+  }
+
+  // Admin actions
+  reviewProfessional(proId: string, decision: ProApprovalStatus, note: string): void {
+    this.professionals.update((list) =>
+      list.map((p) => {
+        if (p.id !== proId) return p;
+        const approved = decision === 'aprobado';
+        return {
+          ...p,
+          approvalStatus: decision,
+          verifiedByHub: approved,
+          approvalNote: note,
+          documents: {
+            ...p.documents,
+            dniVerified: approved || p.documents.dniVerified,
+            policeRecordVerified: approved || p.documents.policeRecordVerified,
+            specialtyCertVerified: approved || p.documents.specialtyCertVerified,
+          },
+        };
+      }),
+    );
+
+    const pro = this.professionals().find((p) => p.id === proId);
+    const labelMap: Record<ProApprovalStatus, string> = {
+      aprobado: 'Aprobación de profesional',
+      rechazado: 'Rechazo de solicitud',
+      mas_info: 'Solicitud de información adicional',
+      pendiente: 'Pendiente',
+    };
+    this.addAudit(labelMap[decision], `${pro?.name ?? proId}${note ? ` (${note})` : ''}`);
+    this.pushNotification(
+      'profesional',
+      `Validación: ${labelMap[decision]}`,
+      note || `Estado de verificación actualizado a ${decision}.`,
+      'sistema',
+    );
+    this.pushToast('success', `${pro?.name ?? 'Profesional'} actualizado a: ${decision}.`);
+  }
+
+  setUserAccountStatus(
+    role: 'cliente' | 'profesional',
+    userId: string,
+    status: 'activo' | 'suspendido' | 'bloqueado',
+  ): void {
+    if (role === 'cliente') {
+      this.clients.update((list) =>
+        list.map((c) => (c.id === userId ? { ...c, accountStatus: status } : c)),
+      );
+    } else {
+      this.professionals.update((list) =>
+        list.map((p) => (p.id === userId ? { ...p, accountStatus: status } : p)),
+      );
+    }
+    this.addAudit(`Cuenta ${status}`, `${role} ${userId}`);
+    this.pushToast('info', `Estado de cuenta actualizado a "${status}".`);
+  }
+
+  resolveReport(
+    reportId: string,
+    resolution: 'sancionado' | 'advertido' | 'descartado',
+    note: string,
+  ): void {
+    const report = this.reports().find((r) => r.id === reportId);
+    if (!report) return;
+
+    this.reports.update((list) =>
+      list.map((r) =>
+        r.id === reportId ? { ...r, status: resolution, adminResolutionNote: note } : r,
+      ),
+    );
+
+    if (resolution === 'sancionado') {
+      this.setUserAccountStatus(report.reportedRole, report.reportedId, 'bloqueado');
+    }
+    this.addAudit(`Reporte ${resolution}`, `${report.reportedName} · ${note}`);
+    this.pushToast('success', `Reporte resuelto: ${resolution}.`);
+  }
+
+  resolveDispute(
+    disputeId: string,
+    status: DisputeCase['status'],
+    refundPercent: number,
+    note: string,
+  ): void {
+    const disp = this.disputes().find((d) => d.id === disputeId);
+    if (!disp) return;
+
+    this.disputes.update((list) =>
+      list.map((d) =>
+        d.id === disputeId ? { ...d, status, refundPercent, resolutionNote: note } : d,
+      ),
+    );
+    const nextContractStatus: ContractStatus =
+      status === 'resuelta_reembolso' ? 'cancelada' : 'completada';
+    this.contracts.update((list) =>
+      list.map((c) =>
+        c.id === disp.contractId
+          ? {
+              ...c,
+              status: nextContractStatus,
+              timeline: [
+                ...c.timeline,
+                {
+                  id: `tl-${Date.now()}`,
+                  status: nextContractStatus,
+                  label: `Disputa mediada (${refundPercent}% reembolso)`,
+                  actor: 'Administrador ServiceHub',
+                  timestamp: 'Ahora',
+                  note,
+                },
+              ],
+            }
+          : c,
+      ),
+    );
+    this.addAudit('Mediación de disputa', `${disp.contractCode} · ${status}`);
+    this.pushToast('success', `Disputa ${disp.contractCode} resuelta.`);
+  }
+
+  updatePlatformConfig(updated: PlatformConfig): void {
+    this.config.set(updated);
+    this.addAudit(
+      'Configuración actualizada',
+      `Comisión ${updated.commissionPercent}% · ${updated.categories.length} categorías`,
+    );
+    this.pushToast('success', 'Configuración de plataforma guardada.');
+  }
+
+  markNotificationsRead(): void {
+    const role = this.activeRole();
+    this.notifications.update((list) =>
+      list.map((n) => (n.targetRole === role ? { ...n, read: true } : n)),
+    );
+  }
+
+  triggerSosAlert(contractId: string): void {
+    const contract = this.contracts().find((c) => c.id === contractId);
+    this.addAudit(
+      'Alerta SOS activada',
+      `Contrato ${contract?.code ?? contractId} · Ubicación compartida con central y contacto de emergencia`,
+    );
+    this.pushNotification(
+      'admin',
+      'Alerta SOS de seguridad',
+      `Se activó protocolo SOS en ${contract?.code ?? 'servicio activo'}. Ubicación en seguimiento.`,
+      'sistema',
+      contractId,
+    );
+    this.pushToast(
+      'info',
+      'Ubicación en vivo compartida con la central de seguridad ServiceHub y contacto de confianza.',
+    );
+  }
+
+  getStatusText(status: ContractStatus): string {
+    return getStatusLabel(status);
+  }
+
+  getDistanceForPro(pro: ProfessionalProfile): number {
+    const origin = this.activeClient()?.location ?? { x: 45, y: 63 };
+    return calculateDistanceKm(origin, pro.location);
+  }
+
+  dismissToast(id: string): void {
+    this.toasts.update((list) => list.filter((t) => t.id !== id));
+  }
+
+  private pushToast(tone: ToastMessage['tone'], text: string): void {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    this.toasts.update((list) => [...list.slice(-2), { id, tone, text }]);
+    setTimeout(() => this.dismissToast(id), 4200);
+  }
+
+  private pushNotification(
+    targetRole: UserRole,
+    title: string,
+    message: string,
+    type: AppNotification['type'],
+    contractId?: string,
+  ): void {
+    this.notifications.update((list) => [
+      {
+        id: `not-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        targetRole,
+        title,
+        message,
+        type,
+        contractId,
+        read: false,
+        createdAt: 'Ahora',
+      },
+      ...list,
+    ]);
+  }
+
+  private addAudit(action: string, target: string): void {
+    this.auditLogs.update((list) => [
+      {
+        id: `aud-${Date.now()}`,
+        actor: this.currentUserName(),
+        action,
+        target,
+        timestamp: '2026-11-17 Ahora',
+      },
+      ...list,
+    ]);
+  }
+}
