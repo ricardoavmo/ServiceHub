@@ -23,6 +23,7 @@ public class TecnicoService {
     private final EspecialidadRepository especialidadRepository;
     private final SolicitudRepository solicitudRepository;
     private final com.servicehub.repository.UsuarioRepository usuarioRepository;
+    private final com.servicehub.repository.DistritoRepository distritoRepository;
 
     /** Lista todos los técnicos activos por defecto. */
     @Transactional(readOnly = true)
@@ -71,14 +72,16 @@ public class TecnicoService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Especialidad no encontrada id: " + dto.getEspecialidadId()));
 
+        com.servicehub.model.Distrito dist = resolverDistrito(dto.getDistrito());
         Tecnico tecnico = Tecnico.builder()
                 .nombre(dto.getNombre()).apellido(dto.getApellido()).dni(dto.getDni())
                 .telefono(dto.getTelefono()).email(dto.getEmail())
                 .especialidad(esp).estado(EstadoTecnico.DISPONIBLE)
-                .distrito(dto.getDistrito())
+                .distrito(dist)
                 .calificacion(dto.getCalificacion() != null ? dto.getCalificacion() : 5.0)
                 .serviciosCompletados(0)
                 .build();
+        if (dist != null) tecnico.getDistritosCobertura().add(dist);
         return toDTO(tecnicoRepository.save(tecnico));
     }
 
@@ -113,7 +116,7 @@ public class TecnicoService {
         if (dto.getApellido() != null) tecnico.setApellido(dto.getApellido());
         if (dto.getTelefono() != null) tecnico.setTelefono(dto.getTelefono());
         if (dto.getEmail() != null) tecnico.setEmail(dto.getEmail());
-        if (dto.getDistrito() != null) tecnico.setDistrito(dto.getDistrito());
+        if (dto.getDistrito() != null) tecnico.setDistrito(resolverDistrito(dto.getDistrito()));
         if (dto.getBio() != null) tecnico.setBio(dto.getBio());
         if (dto.getHorario() != null) tecnico.setHorario(dto.getHorario());
         if (dto.getTarifaBase() != null) tecnico.setTarifaBase(dto.getTarifaBase());
@@ -122,10 +125,16 @@ public class TecnicoService {
         if (dto.getCoordX() != null) tecnico.setCoordX(dto.getCoordX());
         if (dto.getCoordY() != null) tecnico.setCoordY(dto.getCoordY());
         if (dto.getCoverageDistricts() != null) {
-            tecnico.setCoverageDistricts(String.join(",", dto.getCoverageDistricts()));
+            tecnico.getDistritosCobertura().clear();
+            dto.getCoverageDistricts().forEach(dName -> {
+                com.servicehub.model.Distrito d = resolverDistrito(dName);
+                if (d != null) tecnico.getDistritosCobertura().add(d);
+            });
         }
         if (dto.getEspecialidadesAdicionales() != null) {
-            tecnico.setEspecialidadesAdicionales(String.join(",", dto.getEspecialidadesAdicionales()));
+            tecnico.getEspecialidadesAdicionales().clear();
+            dto.getEspecialidadesAdicionales().forEach(eName ->
+                    especialidadRepository.findByNombre(eName).ifPresent(tecnico.getEspecialidadesAdicionales()::add));
         }
 
         // Solo administradores pueden calibrar la calificación directamente
@@ -150,7 +159,10 @@ public class TecnicoService {
             throw new IllegalStateException("El técnico id: " + id + " no está pendiente de aprobación");
         }
         t.setEstado(EstadoTecnico.DISPONIBLE);
-        t.setApprovalStatus("aprobado");
+        if (t.getVerificacion() == null) {
+            t.setVerificacion(com.servicehub.model.TecnicoVerificacion.builder().tecnico(t).build());
+        }
+        t.getVerificacion().setApprovalStatus("aprobado");
         t.setVerificadoPorHub(true);
         t.setAvailableNow(true);
         usuarioRepository.findByTecnicoId(id).ifPresent(u -> {
@@ -168,7 +180,10 @@ public class TecnicoService {
             throw new IllegalStateException("El técnico id: " + id + " no está pendiente de aprobación");
         }
         t.setEstado(EstadoTecnico.INACTIVO);
-        t.setApprovalStatus("rechazado");
+        if (t.getVerificacion() == null) {
+            t.setVerificacion(com.servicehub.model.TecnicoVerificacion.builder().tecnico(t).build());
+        }
+        t.getVerificacion().setApprovalStatus("rechazado");
         return toDTO(tecnicoRepository.save(t));
     }
 
@@ -228,17 +243,19 @@ public class TecnicoService {
 
     /** Convierte entidad Tecnico a DTO de transferencia. */
     public TecnicoDTO toDTO(Tecnico t) {
-        List<String> distritos = t.getCoverageDistricts() != null && !t.getCoverageDistricts().isBlank()
-                ? java.util.Arrays.stream(t.getCoverageDistricts().split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList()
-                : (t.getDistrito() != null ? List.of(t.getDistrito()) : List.of());
-        List<String> extraEsp = t.getEspecialidadesAdicionales() != null && !t.getEspecialidadesAdicionales().isBlank()
-                ? java.util.Arrays.stream(t.getEspecialidadesAdicionales().split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList()
+        String distNombre = t.getDistrito() != null ? t.getDistrito().getNombre() : null;
+        List<String> distritos = t.getDistritosCobertura() != null && !t.getDistritosCobertura().isEmpty()
+                ? t.getDistritosCobertura().stream().map(com.servicehub.model.Distrito::getNombre).toList()
+                : (distNombre != null ? List.of(distNombre) : List.of());
+        List<String> extraEsp = t.getEspecialidadesAdicionales() != null && !t.getEspecialidadesAdicionales().isEmpty()
+                ? t.getEspecialidadesAdicionales().stream().map(Especialidad::getNombre).toList()
                 : List.of();
+        com.servicehub.model.TecnicoVerificacion v = t.getVerificacion();
         return TecnicoDTO.builder()
                 .id(t.getId()).nombre(t.getNombre()).apellido(t.getApellido()).dni(t.getDni())
                 .telefono(t.getTelefono()).email(t.getEmail())
                 .especialidadId(t.getEspecialidad().getId()).especialidadNombre(t.getEspecialidad().getNombre())
-                .estado(t.getEstado().name()).distrito(t.getDistrito()).calificacion(t.getCalificacion())
+                .estado(t.getEstado().name()).distrito(distNombre).calificacion(t.getCalificacion())
                 .serviciosCompletados(t.getServiciosCompletados())
                 .avatarUrl(t.getAvatarUrl()).bio(t.getBio())
                 .aniosExperiencia(t.getAniosExperiencia()).tarifaBase(t.getTarifaBase())
@@ -248,12 +265,20 @@ public class TecnicoService {
                 .verificadoPorHub(t.isVerificadoPorHub())
                 .porcentajeRecomendacion(t.getPorcentajeRecomendacion())
                 .availableNow(t.isAvailableNow())
-                .approvalStatus(t.getApprovalStatus()).approvalNote(t.getApprovalNote())
+                .approvalStatus(v != null ? v.getApprovalStatus() : (t.getEstado() == EstadoTecnico.PENDIENTE ? "pendiente" : "aprobado"))
+                .approvalNote(v != null ? v.getApprovalNote() : null)
                 .accountStatus(t.getAccountStatus())
-                .dniUrl(t.getDniUrl()).dniVerified(t.isDniVerified())
-                .policeRecordUrl(t.getPoliceRecordUrl()).policeRecordVerified(t.isPoliceRecordVerified())
-                .specialtyCertUrl(t.getSpecialtyCertUrl()).specialtyCertVerified(t.isSpecialtyCertVerified())
-                .selfieUrl(t.getSelfieUrl()).joinedAt(t.getJoinedAt())
+                .dniUrl(v != null ? v.getDniUrl() : null).dniVerified(v != null && v.isDniVerified())
+                .policeRecordUrl(v != null ? v.getPoliceRecordUrl() : null).policeRecordVerified(v != null && v.isPoliceRecordVerified())
+                .specialtyCertUrl(v != null ? v.getSpecialtyCertUrl() : null).specialtyCertVerified(v != null && v.isSpecialtyCertVerified())
+                .selfieUrl(v != null ? v.getSelfieUrl() : null).joinedAt(t.getJoinedAt())
                 .build();
+    }
+
+    private com.servicehub.model.Distrito resolverDistrito(String nombre) {
+        if (nombre == null || nombre.isBlank()) return null;
+        String clean = nombre.trim();
+        return distritoRepository.findByNombreIgnoreCase(clean)
+                .orElseGet(() -> distritoRepository.save(com.servicehub.model.Distrito.builder().nombre(clean).build()));
     }
 }

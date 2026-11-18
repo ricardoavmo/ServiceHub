@@ -1,5 +1,6 @@
 package com.servicehub.model;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -8,10 +9,14 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -19,10 +24,15 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Entidad SolicitudServicio: ciclo SOLICITADA → ASIGNADA → EN_PROCESO → COMPLETADA/CANCELADA. */
+/** Entidad SolicitudServicio normalizada (3FN): núcleo del contrato con sub-entidades 1:1 y 1:N. */
 @Entity
-@Table(name = "solicitudes")
+@Table(name = "solicitudes", indexes = {
+        @Index(name = "idx_solicitud_codigo", columnList = "codigo"),
+        @Index(name = "idx_solicitud_estado", columnList = "estado")
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -33,8 +43,14 @@ public class SolicitudServicio {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private Long version;
+
+    @Column(length = 30)
+    private String codigo;
+
     @Column(nullable = false, length = 255)
-    private String titulo; // Ej: "Reparación laptop no enciende"
+    private String titulo;
 
     @Column(nullable = false, length = 1000)
     private String descripcion;
@@ -42,8 +58,9 @@ public class SolicitudServicio {
     @Column(nullable = false, length = 255)
     private String direccionServicio;
 
-    @Column(length = 50)
-    private String distrito;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "distrito_id")
+    private Distrito distrito;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -60,15 +77,15 @@ public class SolicitudServicio {
     private LocalDateTime fechaAsignacion;
     private LocalDateTime fechaCompletada;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "cliente_id", nullable = false)
     private Cliente cliente;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "especialidad_requerida_id", nullable = false)
     private Especialidad especialidadRequerida;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tecnico_asignado_id")
     private Tecnico tecnicoAsignado;
 
@@ -78,10 +95,6 @@ public class SolicitudServicio {
     @Column(length = 500)
     private String fotoUrl;
 
-    // --- Campos extendidos de Contrato (Frontend ServiceContract) ---
-    @Column(length = 30)
-    private String codigo; // ej. SH-2026-001
-
     @Column(length = 20)
     private String fechaProgramada;
 
@@ -90,48 +103,22 @@ public class SolicitudServicio {
 
     private Double presupuestoPropuesto;
     private Double montoAcordado;
-    @Builder.Default
-    private Double ajusteExtraMonto = 0.0;
-    @Builder.Default
-    private boolean ajusteExtraAprobado = false;
-    @Column(length = 500)
-    private String ajusteExtraMotivo;
-
-    @Builder.Default
-    private Double tasaComision = 12.0;
 
     @Column(length = 10)
-    private String codigoVerificacion; // PIN 4 dígitos
+    private String codigoVerificacion;
 
     @Column(length = 2000)
     private String notasEjecucion;
 
-    // Tracking en ruta
-    @Builder.Default
-    private Double coordClienteX = 45.0;
-    @Builder.Default
-    private Double coordClienteY = 63.0;
-    @Builder.Default
-    private Double coordProX = 42.0;
-    @Builder.Default
-    private Double coordProY = 58.0;
-    @Builder.Default
-    private Integer progresoRuta = 0;
-    @Builder.Default
-    private Integer etaMinutos = 0;
+    @OneToOne(mappedBy = "solicitud", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private TrackingServicio tracking;
 
-    // Pago
-    @Column(length = 50)
-    private String metodoPago;
-    private LocalDateTime fechaPago;
-    @Column(length = 50)
-    private String numeroRecibo;
+    @OneToOne(mappedBy = "solicitud", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private PagoServicio pago;
 
-    // Fotos múltiples separadas por coma o JSON simple
-    @Column(length = 2000)
-    private String fotosAntes;
-    @Column(length = 2000)
-    private String fotosDespues;
+    @OneToMany(mappedBy = "solicitud", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<EvidenciaFoto> evidencias = new ArrayList<>();
 
     @PrePersist
     public void prePersist() {

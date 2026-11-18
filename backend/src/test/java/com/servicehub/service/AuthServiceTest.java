@@ -45,6 +45,9 @@ class AuthServiceTest {
     private EspecialidadRepository especialidadRepository;
 
     @Mock
+    private com.servicehub.repository.DistritoRepository distritoRepository;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     @Mock

@@ -33,6 +33,7 @@ public class AuthService {
         private final ClienteRepository clienteRepository;
         private final TecnicoRepository tecnicoRepository;
         private final EspecialidadRepository especialidadRepository;
+        private final com.servicehub.repository.DistritoRepository distritoRepository;
         private final PasswordEncoder passwordEncoder;
         private final JwtService jwtService;
         private final AuthenticationManager authenticationManager;
@@ -42,6 +43,13 @@ public class AuthService {
 
     private boolean isBlank(String s) {
         return s == null || s.isBlank();
+    }
+
+    private com.servicehub.model.Distrito resolverDistrito(String nombre) {
+        if (isBlank(nombre)) return null;
+        String clean = nombre.trim();
+        return distritoRepository.findByNombreIgnoreCase(clean)
+                .orElseGet(() -> distritoRepository.save(com.servicehub.model.Distrito.builder().nombre(clean).build()));
     }
 
     /**
@@ -89,18 +97,22 @@ public class AuthService {
                                 throw new IllegalStateException("El DNI '" + request.getDni() + "' ya se encuentra registrado");
                         }
 
+                        com.servicehub.model.Distrito distTec = resolverDistrito(request.getDistrito());
                         Tecnico tecnico = Tecnico.builder()
                                         .nombre(request.getNombre().trim())
                                         .apellido(request.getApellido().trim())
                                         .dni(request.getDni().trim())
                                         .email(request.getEmail().trim())
                                         .telefono(request.getTelefono())
-                                        .distrito(request.getDistrito() != null ? request.getDistrito().trim() : null)
+                                        .distrito(distTec)
                                         .especialidad(esp)
                                         .estado(EstadoTecnico.PENDIENTE) // Estado inicial PENDIENTE
                                         .calificacion(5.0)
                                         .serviciosCompletados(0)
                                         .build();
+                        tecnico.setVerificacion(com.servicehub.model.TecnicoVerificacion.builder()
+                                        .tecnico(tecnico).approvalStatus("pendiente").build());
+                        if (distTec != null) tecnico.getDistritosCobertura().add(distTec);
                         tecnico = tecnicoRepository.save(tecnico);
                         tecnicoId = tecnico.getId();
                         usuario.setTecnico(tecnico);
@@ -127,7 +139,7 @@ public class AuthService {
                                         .email(email)
                                         .telefono(request.getTelefono())
                                         .direccion(request.getDireccion() != null ? request.getDireccion() : "")
-                                        .distrito(request.getDistrito() != null ? request.getDistrito() : "")
+                                        .distrito(resolverDistrito(request.getDistrito()))
                                         .activo(true)
                                         .build();
                         cliente = clienteRepository.save(cliente);

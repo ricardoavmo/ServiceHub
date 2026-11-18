@@ -15,7 +15,11 @@ public interface TecnicoRepository extends JpaRepository<Tecnico, Long> {
 
     List<Tecnico> findByEspecialidadIdAndEstado(Long especialidadId, EstadoTecnico estado);
 
-    List<Tecnico> findByEspecialidadIdAndDistritoAndEstado(Long especialidadId, String distrito, EstadoTecnico estado);
+    @Query("SELECT t FROM Tecnico t WHERE t.especialidad.id = :especialidadId AND LOWER(t.distrito.nombre) = LOWER(:distrito) AND t.estado = :estado")
+    List<Tecnico> findByEspecialidadIdAndDistritoAndEstado(
+            @Param("especialidadId") Long especialidadId,
+            @Param("distrito") String distrito,
+            @Param("estado") EstadoTecnico estado);
 
     boolean existsByDni(String dni);
 

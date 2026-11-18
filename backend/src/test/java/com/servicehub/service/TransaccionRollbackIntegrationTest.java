@@ -47,6 +47,9 @@ class TransaccionRollbackIntegrationTest {
         @Autowired
         private EspecialidadRepository especialidadRepository;
 
+        @Autowired
+        private com.servicehub.repository.DistritoRepository distritoRepository;
+
         @Test
         @DisplayName("Debe hacer rollback de la liberación del técnico anterior si el nuevo técnico falla la validación")
         void testReasignarTecnicoRollbackDemostrable() {
@@ -57,10 +60,13 @@ class TransaccionRollbackIntegrationTest {
                                                 .descripcion("Prueba")
                                                 .build()));
 
+                com.servicehub.model.Distrito distLima = distritoRepository.findByNombreIgnoreCase("Lima")
+                                .orElseGet(() -> distritoRepository.save(com.servicehub.model.Distrito.builder().nombre("Lima").build()));
+
                 Cliente cliente = clienteRepository.save(Cliente.builder()
                                 .nombre("Cliente").apellido("Test")
                                 .dni("11223344").email("clientetest@test.com")
-                                .direccion("Calle 1").distrito("Lima")
+                                .direccion("Calle 1").distrito(distLima)
                                 .activo(true)
                                 .build());
 
@@ -69,7 +75,7 @@ class TransaccionRollbackIntegrationTest {
                                 .nombre("Tecnico1").apellido("Original")
                                 .dni("99887766").email("tec1@test.com")
                                 .especialidad(esp).estado(EstadoTecnico.OCUPADO)
-                                .distrito("Lima")
+                                .distrito(distLima)
                                 .build());
 
                 // 3. Crear técnico 2 también en estado OCUPADO (para provocar fallo al
@@ -78,13 +84,13 @@ class TransaccionRollbackIntegrationTest {
                                 .nombre("Tecnico2").apellido("Invalido")
                                 .dni("55443322").email("tec2@test.com")
                                 .especialidad(esp).estado(EstadoTecnico.OCUPADO) // NO está DISPONIBLE
-                                .distrito("Lima")
+                                .distrito(distLima)
                                 .build());
 
                 // 4. Crear solicitud asignada al técnico 1
                 SolicitudServicio solicitud = solicitudRepository.save(SolicitudServicio.builder()
                                 .titulo("Soporte urgente").descripcion("Falla en PC")
-                                .direccionServicio("Calle 1").distrito("Lima")
+                                .direccionServicio("Calle 1").distrito(distLima)
                                 .prioridad(Prioridad.ALTA).estado(EstadoSolicitud.ASIGNADA)
                                 .fechaSolicitud(LocalDateTime.now())
                                 .fechaAsignacion(LocalDateTime.now())

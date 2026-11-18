@@ -45,6 +45,9 @@ class TecnicoServiceTest {
     private UsuarioRepository usuarioRepository;
 
     @Mock
+    private com.servicehub.repository.DistritoRepository distritoRepository;
+
+    @Mock
     private SecurityContext securityContext;
 
     @Mock

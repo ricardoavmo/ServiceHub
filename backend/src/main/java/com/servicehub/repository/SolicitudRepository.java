@@ -28,7 +28,7 @@ public interface SolicitudRepository extends JpaRepository<SolicitudServicio, Lo
         boolean existsByClienteId(Long clienteId);
 
         /** Consulta JPQL: Filtrar solicitudes por estado y distrito. */
-        @Query("SELECT s FROM SolicitudServicio s WHERE s.estado = :estado AND s.distrito = :distrito ORDER BY s.fechaSolicitud DESC")
+        @Query("SELECT s FROM SolicitudServicio s WHERE s.estado = :estado AND LOWER(s.distrito.nombre) = LOWER(:distrito) ORDER BY s.fechaSolicitud DESC")
         List<SolicitudServicio> buscarPorEstadoYDistrito(
                         @Param("estado") EstadoSolicitud estado,
                         @Param("distrito") String distrito);

@@ -38,8 +38,17 @@ class ClienteServiceTest {
     @Mock
     private UsuarioRepository usuarioRepository;
 
+    @Mock
+    private com.servicehub.repository.DistritoRepository distritoRepository;
+
     @InjectMocks
     private ClienteService clienteService;
+
+    @org.junit.jupiter.api.BeforeEach
+    void initDistritoMock() {
+        org.mockito.Mockito.lenient().when(distritoRepository.findByNombreIgnoreCase(any()))
+                .thenAnswer(inv -> Optional.of(com.servicehub.model.Distrito.builder().id(1L).nombre(inv.getArgument(0)).build()));
+    }
 
     @Test
     @DisplayName("Crear cliente con datos válidos debe guardar correctamente")
@@ -93,7 +102,8 @@ class ClienteServiceTest {
     @DisplayName("Actualizar cliente existente debe modificar datos")
     void actualizarCliente_existente_debeModificar() {
         Cliente cliente = Cliente.builder().id(1L).nombre("Carlos").apellido("Ruiz").dni("11112222")
-                .email("carlos@test.com").direccion("Av. Brasil 456").distrito("Breña").build();
+                .email("carlos@test.com").direccion("Av. Brasil 456")
+                .distrito(com.servicehub.model.Distrito.builder().id(1L).nombre("Breña").build()).build();
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
         when(clienteRepository.save(any(Cliente.class))).thenReturn(cliente);
 

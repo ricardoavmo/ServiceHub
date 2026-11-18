@@ -1,10 +1,14 @@
 package com.servicehub.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -26,20 +30,26 @@ public class ReporteUsuario {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private Long contractId;
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "solicitud_id", nullable = false)
+    private SolicitudServicio solicitud;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reportante_usuario_id")
+    private Usuario reportante;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reportado_usuario_id")
+    private Usuario reportado;
 
     @Column(nullable = false, length = 20)
     private String reporterRole;
 
-    @Column(nullable = false)
-    private Long reporterId;
-
     @Column(nullable = false, length = 120)
     private String reporterName;
-
-    @Column(nullable = false)
-    private Long reportedId;
 
     @Column(nullable = false, length = 120)
     private String reportedName;
@@ -52,9 +62,6 @@ public class ReporteUsuario {
 
     @Column(nullable = false, length = 1500)
     private String description;
-
-    @Column(length = 1000)
-    private String evidenceFiles; // separados por coma
 
     @Column(nullable = false, length = 20)
     @Builder.Default

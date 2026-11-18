@@ -16,7 +16,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** Trabajo realizado en el portafolio de un técnico. */
+/** Trabajo realizado en el portafolio de un técnico (con FK a Distrito). */
 @Entity
 @Table(name = "portafolio_trabajos")
 @Getter
@@ -46,6 +46,7 @@ public class PortfolioWork {
     @Column(length = 20)
     private String completedDate;
 
-    @Column(length = 80)
-    private String district;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "distrito_id")
+    private Distrito distrito;
 }

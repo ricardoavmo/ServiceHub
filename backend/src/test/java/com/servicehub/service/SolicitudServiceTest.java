@@ -45,25 +45,33 @@ class SolicitudServiceTest {
         private TecnicoRepository tecnicoRepository;
         @Mock
         private UsuarioRepository usuarioRepository;
+        @Mock
+        private com.servicehub.repository.DistritoRepository distritoRepository;
 
         @InjectMocks
         private SolicitudService solicitudService;
 
         private Cliente cliente;
         private Especialidad informatica;
+        private com.servicehub.model.Distrito distritoLima;
+        private com.servicehub.model.Distrito distritoArequipa;
         private Tecnico tecnicoLima;
         private Tecnico tecnicoArequipa;
 
         @BeforeEach
         void setUp() {
+                distritoLima = com.servicehub.model.Distrito.builder().id(1L).nombre("Lima").build();
+                distritoArequipa = com.servicehub.model.Distrito.builder().id(2L).nombre("Arequipa").build();
+                org.mockito.Mockito.lenient().when(distritoRepository.findByNombreIgnoreCase("Lima"))
+                                .thenReturn(Optional.of(distritoLima));
                 cliente = Cliente.builder().id(1L).nombre("Juan").apellido("Perez").dni("12345678")
-                                .email("juan@test.com").direccion("Av. Lima 123").distrito("Lima").activo(true).build();
+                                .email("juan@test.com").direccion("Av. Lima 123").distrito(distritoLima).activo(true).build();
                 informatica = Especialidad.builder().id(10L).nombre("INFORMATICA").descripcion("Soporte PCs").build();
                 tecnicoLima = Tecnico.builder().id(100L).nombre("Carlos").apellido("Tech").dni("87654321")
-                                .especialidad(informatica).estado(EstadoTecnico.DISPONIBLE).distrito("Lima")
+                                .especialidad(informatica).estado(EstadoTecnico.DISPONIBLE).distrito(distritoLima)
                                 .calificacion(4.8).serviciosCompletados(5).build();
                 tecnicoArequipa = Tecnico.builder().id(101L).nombre("Ana").apellido("Redes").dni("87654322")
-                                .especialidad(informatica).estado(EstadoTecnico.DISPONIBLE).distrito("Arequipa")
+                                .especialidad(informatica).estado(EstadoTecnico.DISPONIBLE).distrito(distritoArequipa)
                                 .calificacion(4.9).serviciosCompletados(20).build();
         }
 
@@ -127,7 +135,7 @@ class SolicitudServiceTest {
         void asignarAutomaticamente_debePriorizarDistritoYCalificacion() {
                 SolicitudServicio solicitud = SolicitudServicio.builder().id(1L).titulo("Formateo PC")
                                 .descripcion("Formateo e instalación de Windows")
-                                .direccionServicio("Av. Lima 456").distrito("Lima").prioridad(Prioridad.MEDIA)
+                                .direccionServicio("Av. Lima 456").distrito(distritoLima).prioridad(Prioridad.MEDIA)
                                 .estado(EstadoSolicitud.SOLICITADA).cliente(cliente).especialidadRequerida(informatica)
                                 .build();
 
@@ -153,7 +161,7 @@ class SolicitudServiceTest {
         void asignarAutomaticamente_sinTecnicosDebeFallar() {
                 SolicitudServicio solicitud = SolicitudServicio.builder().id(1L).titulo("Test")
                                 .descripcion("descripcion larga para validacion")
-                                .distrito("Lima").prioridad(Prioridad.BAJA).estado(EstadoSolicitud.SOLICITADA)
+                                .distrito(distritoLima).prioridad(Prioridad.BAJA).estado(EstadoSolicitud.SOLICITADA)
                                 .cliente(cliente).especialidadRequerida(informatica).build();
                 when(solicitudRepository.findById(1L)).thenReturn(Optional.of(solicitud));
                 when(tecnicoRepository.findByEspecialidadIdAndDistritoAndEstado(any(), any(), any()))
@@ -170,9 +178,9 @@ class SolicitudServiceTest {
         void asignarManualmente_especialidadNoCoincideDebeFallar() {
                 Especialidad redes = Especialidad.builder().id(11L).nombre("REDES").build();
                 Tecnico tecnicoRedes = Tecnico.builder().id(102L).nombre("Luis").dni("11111111").especialidad(redes)
-                                .estado(EstadoTecnico.DISPONIBLE).distrito("Lima").calificacion(5.0)
+                                .estado(EstadoTecnico.DISPONIBLE).distrito(distritoLima).calificacion(5.0)
                                 .serviciosCompletados(0).build();
-                SolicitudServicio solicitud = SolicitudServicio.builder().id(1L).distrito("Lima")
+                SolicitudServicio solicitud = SolicitudServicio.builder().id(1L).distrito(distritoLima)
                                 .estado(EstadoSolicitud.SOLICITADA).cliente(cliente).especialidadRequerida(informatica)
                                 .build();
 
@@ -192,7 +200,7 @@ class SolicitudServiceTest {
                 // Red: este test falló primero porque diagnosticar() no existía
                 // Green: se implementó diagnosticar() con validación de estado + setDiagnostico
                 SolicitudServicio solicitud = SolicitudServicio.builder().id(1L).titulo("Reparación")
-                                .descripcion("Laptop no enciende").direccionServicio("Av. Lima 123").distrito("Lima")
+                                .descripcion("Laptop no enciende").direccionServicio("Av. Lima 123").distrito(distritoLima)
                                 .prioridad(Prioridad.ALTA).estado(EstadoSolicitud.ASIGNADA)
                                 .cliente(cliente).especialidadRequerida(informatica).tecnicoAsignado(tecnicoLima)
                                 .build();
@@ -211,7 +219,7 @@ class SolicitudServiceTest {
         void diagnosticar_solicitudNoAsignada_debeFallar() {
                 // Red: este test valida que la transición inválida sea rechazada
                 SolicitudServicio solicitud = SolicitudServicio.builder().id(1L).titulo("Test")
-                                .descripcion("Descripcion de prueba").direccionServicio("Dir").distrito("Lima")
+                                .descripcion("Descripcion de prueba").direccionServicio("Dir").distrito(distritoLima)
                                 .prioridad(Prioridad.MEDIA).estado(EstadoSolicitud.SOLICITADA)
                                 .cliente(cliente).especialidadRequerida(informatica).build();
 
@@ -229,10 +237,10 @@ class SolicitudServiceTest {
                 // Green: se implementó completar() con liberación del técnico y
                 // ++serviciosCompletados
                 Tecnico tecnico = Tecnico.builder().id(100L).nombre("Carlos").apellido("Tech").dni("87654321")
-                                .especialidad(informatica).estado(EstadoTecnico.OCUPADO).distrito("Lima")
+                                .especialidad(informatica).estado(EstadoTecnico.OCUPADO).distrito(distritoLima)
                                 .calificacion(4.8).serviciosCompletados(5).build();
                 SolicitudServicio solicitud = SolicitudServicio.builder().id(1L).titulo("Reparación")
-                                .descripcion("Laptop no enciende").direccionServicio("Av. Lima 123").distrito("Lima")
+                                .descripcion("Laptop no enciende").direccionServicio("Av. Lima 123").distrito(distritoLima)
                                 .prioridad(Prioridad.ALTA).estado(EstadoSolicitud.EN_PROCESO)
                                 .cliente(cliente).especialidadRequerida(informatica).tecnicoAsignado(tecnico).build();
 
@@ -253,7 +261,7 @@ class SolicitudServiceTest {
         @DisplayName("Completar solicitud que NO está EN_PROCESO debe lanzar IllegalStateException")
         void completar_solicitudNoEnProceso_debeFallar() {
                 SolicitudServicio solicitud = SolicitudServicio.builder().id(1L).titulo("Test")
-                                .descripcion("Descripcion de prueba").direccionServicio("Dir").distrito("Lima")
+                                .descripcion("Descripcion de prueba").direccionServicio("Dir").distrito(distritoLima)
                                 .prioridad(Prioridad.MEDIA).estado(EstadoSolicitud.ASIGNADA)
                                 .cliente(cliente).especialidadRequerida(informatica).tecnicoAsignado(tecnicoLima)
                                 .build();
@@ -270,7 +278,7 @@ class SolicitudServiceTest {
         void cancelar_solicitudCompletada_debeFallar() {
                 // Red: este test valida que no se pueda cancelar algo ya terminado
                 SolicitudServicio solicitud = SolicitudServicio.builder().id(1L).titulo("Terminada")
-                                .descripcion("Servicio ya finalizado").direccionServicio("Dir").distrito("Lima")
+                                .descripcion("Servicio ya finalizado").direccionServicio("Dir").distrito(distritoLima)
                                 .prioridad(Prioridad.BAJA).estado(EstadoSolicitud.COMPLETADA)
                                 .cliente(cliente).especialidadRequerida(informatica).tecnicoAsignado(tecnicoLima)
                                 .build();

@@ -18,6 +18,7 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+/** Reseña bidireccional vinculada por FKs reales a Solicitud, Técnico y Cliente. */
 @Entity
 @Table(name = "resenas")
 @Getter
@@ -35,8 +36,15 @@ public class Resena {
     @JoinColumn(name = "solicitud_id", nullable = false)
     private SolicitudServicio solicitud;
 
-    @Column(nullable = false)
-    private Long authorId;
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tecnico_id")
+    private Tecnico tecnico;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cliente_id")
+    private Cliente cliente;
 
     @Column(nullable = false, length = 120)
     private String authorName;
@@ -45,16 +53,13 @@ public class Resena {
     private String authorRole; // cliente | profesional
 
     @Column(nullable = false)
-    private Long targetTecnicoId;
-
-    @Column(nullable = false)
     private Integer rating; // 1..5
 
     @Column(length = 1000)
     private String comment;
 
     @Column(length = 300)
-    private String tags; // separados por coma
+    private String tags;
 
     @Builder.Default
     private boolean recommended = true;

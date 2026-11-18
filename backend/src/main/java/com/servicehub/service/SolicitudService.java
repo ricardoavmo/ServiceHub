@@ -33,6 +33,7 @@ public class SolicitudService {
     private final EspecialidadRepository especialidadRepository;
     private final TecnicoRepository tecnicoRepository;
     private final UsuarioRepository usuarioRepository;
+    private final com.servicehub.repository.DistritoRepository distritoRepository;
 
     /** Lista todas las solicitudes registradas. */
     @Transactional(readOnly = true)
@@ -134,7 +135,7 @@ public class SolicitudService {
 
         SolicitudServicio solicitud = SolicitudServicio.builder()
                 .titulo(dto.getTitulo()).descripcion(dto.getDescripcion())
-                .direccionServicio(dto.getDireccionServicio()).distrito(dto.getDistrito())
+                .direccionServicio(dto.getDireccionServicio()).distrito(resolverDistrito(dto.getDistrito()))
                 .prioridad(dto.getPrioridad()).estado(EstadoSolicitud.SOLICITADA)
                 .fechaSolicitud(LocalDateTime.now())
                 .cliente(cliente).especialidadRequerida(esp)
@@ -143,12 +144,16 @@ public class SolicitudService {
                 .horaProgramada(dto.getHoraProgramada())
                 .presupuestoPropuesto(dto.getPresupuestoPropuesto())
                 .montoAcordado(dto.getPresupuestoPropuesto())
-                .coordClienteX(cliente.getCoordX())
-                .coordClienteY(cliente.getCoordY())
-                .coordProX(tecnicoPreferido != null ? tecnicoPreferido.getCoordX() : 42.0)
-                .coordProY(tecnicoPreferido != null ? tecnicoPreferido.getCoordY() : 58.0)
                 .codigo("SH-2026-" + String.format("%04d", (int) (System.currentTimeMillis() % 10000)))
                 .build();
+        solicitud.setTracking(com.servicehub.model.TrackingServicio.builder()
+                .solicitud(solicitud)
+                .coordClienteX(cliente.getCoordX() != null ? cliente.getCoordX() : 45.0)
+                .coordClienteY(cliente.getCoordY() != null ? cliente.getCoordY() : 63.0)
+                .coordProX(tecnicoPreferido != null && tecnicoPreferido.getCoordX() != null ? tecnicoPreferido.getCoordX() : 42.0)
+                .coordProY(tecnicoPreferido != null && tecnicoPreferido.getCoordY() != null ? tecnicoPreferido.getCoordY() : 58.0)
+                .build());
+        solicitud.setPago(com.servicehub.model.PagoServicio.builder().solicitud(solicitud).build());
         return toResponse(solicitudRepository.save(solicitud));
     }
 
@@ -162,7 +167,7 @@ public class SolicitudService {
         }
 
         Long espId = sol.getEspecialidadRequerida().getId();
-        String distrito = sol.getDistrito();
+        String distrito = sol.getDistrito() != null ? sol.getDistrito().getNombre() : "";
 
         List<Tecnico> candidatos = tecnicoRepository.findByEspecialidadIdAndDistritoAndEstado(
                 espId, distrito, EstadoTecnico.DISPONIBLE);
@@ -463,9 +468,12 @@ public class SolicitudService {
     }
 
     public SolicitudDTO.Response toResponse(SolicitudServicio s) {
+        com.servicehub.model.TrackingServicio tr = s.getTracking();
+        com.servicehub.model.PagoServicio pg = s.getPago();
         return SolicitudDTO.Response.builder()
                 .id(s.getId()).titulo(s.getTitulo()).descripcion(s.getDescripcion())
-                .direccionServicio(s.getDireccionServicio()).distrito(s.getDistrito())
+                .direccionServicio(s.getDireccionServicio())
+                .distrito(s.getDistrito() != null ? s.getDistrito().getNombre() : null)
                 .prioridad(s.getPrioridad()).estado(s.getEstado())
                 .fechaSolicitud(s.getFechaSolicitud()).fechaAsignacion(s.getFechaAsignacion())
                 .fechaCompletada(s.getFechaCompletada())
@@ -486,21 +494,28 @@ public class SolicitudService {
                 .horaProgramada(s.getHoraProgramada())
                 .presupuestoPropuesto(s.getPresupuestoPropuesto())
                 .montoAcordado(s.getMontoAcordado())
-                .ajusteExtraMonto(s.getAjusteExtraMonto())
-                .ajusteExtraAprobado(s.isAjusteExtraAprobado())
-                .ajusteExtraMotivo(s.getAjusteExtraMotivo())
-                .tasaComision(s.getTasaComision())
+                .ajusteExtraMonto(pg != null ? pg.getAjusteExtraMonto() : 0.0)
+                .ajusteExtraAprobado(pg != null && pg.isAjusteExtraAprobado())
+                .ajusteExtraMotivo(pg != null ? pg.getAjusteExtraMotivo() : null)
+                .tasaComision(pg != null ? pg.getTasaComision() : 12.0)
                 .codigoVerificacion(s.getCodigoVerificacion())
                 .notasEjecucion(s.getNotasEjecucion())
-                .coordClienteX(s.getCoordClienteX())
-                .coordClienteY(s.getCoordClienteY())
-                .coordProX(s.getCoordProX())
-                .coordProY(s.getCoordProY())
-                .progresoRuta(s.getProgresoRuta())
-                .etaMinutos(s.getEtaMinutos())
-                .metodoPago(s.getMetodoPago())
-                .fechaPago(s.getFechaPago())
-                .numeroRecibo(s.getNumeroRecibo())
+                .coordClienteX(tr != null ? tr.getCoordClienteX() : 45.0)
+                .coordClienteY(tr != null ? tr.getCoordClienteY() : 63.0)
+                .coordProX(tr != null ? tr.getCoordProX() : 42.0)
+                .coordProY(tr != null ? tr.getCoordProY() : 58.0)
+                .progresoRuta(tr != null ? tr.getProgresoRuta() : 0)
+                .etaMinutos(tr != null ? tr.getEtaMinutos() : 0)
+                .metodoPago(pg != null ? pg.getMetodoPago() : null)
+                .fechaPago(pg != null ? pg.getFechaPago() : null)
+                .numeroRecibo(pg != null ? pg.getNumeroRecibo() : null)
                 .build();
+    }
+
+    private com.servicehub.model.Distrito resolverDistrito(String nombre) {
+        if (nombre == null || nombre.isBlank()) return null;
+        String clean = nombre.trim();
+        return distritoRepository.findByNombreIgnoreCase(clean)
+                .orElseGet(() -> distritoRepository.save(com.servicehub.model.Distrito.builder().nombre(clean).build()));
     }
 }

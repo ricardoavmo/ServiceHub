@@ -21,6 +21,7 @@ public class ClienteService {
     private final ClienteRepository clienteRepository;
     private final SolicitudRepository solicitudRepository;
     private final UsuarioRepository usuarioRepository;
+    private final com.servicehub.repository.DistritoRepository distritoRepository;
 
     /** Lista todos los clientes activos por defecto. */
     @Transactional(readOnly = true)
@@ -93,7 +94,7 @@ public class ClienteService {
         cliente.setEmail(dto.getEmail());
         cliente.setTelefono(dto.getTelefono());
         cliente.setDireccion(dto.getDireccion());
-        cliente.setDistrito(dto.getDistrito());
+        cliente.setDistrito(resolverDistrito(dto.getDistrito()));
         return toDTO(clienteRepository.save(cliente));
     }
 
@@ -153,7 +154,7 @@ public class ClienteService {
         return ClienteDTO.builder()
                 .id(c.getId()).nombre(c.getNombre()).apellido(c.getApellido())
                 .dni(c.getDni()).email(c.getEmail()).telefono(c.getTelefono())
-                .direccion(c.getDireccion()).distrito(c.getDistrito())
+                .direccion(c.getDireccion()).distrito(c.getDistrito() != null ? c.getDistrito().getNombre() : null)
                 .activo(c.isActivo())
                 .accountStatus(c.getAccountStatus())
                 .calificacion(c.getCalificacion())
@@ -172,8 +173,15 @@ public class ClienteService {
         return Cliente.builder()
                 .nombre(dto.getNombre()).apellido(dto.getApellido())
                 .dni(dto.getDni()).email(dto.getEmail()).telefono(dto.getTelefono())
-                .direccion(dto.getDireccion()).distrito(dto.getDistrito())
+                .direccion(dto.getDireccion()).distrito(resolverDistrito(dto.getDistrito()))
                 .activo(true)
                 .build();
+    }
+
+    private com.servicehub.model.Distrito resolverDistrito(String nombre) {
+        if (nombre == null || nombre.isBlank()) return null;
+        String clean = nombre.trim();
+        return distritoRepository.findByNombreIgnoreCase(clean)
+                .orElseGet(() -> distritoRepository.save(com.servicehub.model.Distrito.builder().nombre(clean).build()));
     }
 }

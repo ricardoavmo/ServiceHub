@@ -7,6 +7,7 @@ import com.servicehub.service.SolicitudService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,12 +23,14 @@ public class NotificacionController {
 
     @GetMapping("/api/notificaciones")
     @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @Transactional(readOnly = true)
     public ResponseEntity<List<Notificacion>> listar(@RequestParam(defaultValue = "cliente") String role) {
         return ResponseEntity.ok(notificacionRepo.findByTargetRoleOrderByCreatedAtDesc(role.toLowerCase()));
     }
 
     @PatchMapping("/api/notificaciones/leer-todas")
     @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @Transactional
     public ResponseEntity<Void> leerTodas(@RequestParam(defaultValue = "cliente") String role) {
         List<Notificacion> list = notificacionRepo.findByTargetRoleOrderByCreatedAtDesc(role.toLowerCase());
         list.forEach(n -> n.setRead(true));
@@ -37,15 +40,17 @@ public class NotificacionController {
 
     @PostMapping("/api/contratos/{id}/sos")
     @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @Transactional
     public ResponseEntity<Map<String, String>> triggerSos(@PathVariable Long id) {
         SolicitudServicio sol = solicitudService.findEntity(id);
+        String dist = sol.getDistrito() != null ? sol.getDistrito().getNombre() : "Lima";
         notificacionRepo.save(Notificacion.builder()
                 .targetRole("admin")
-                .contractId(id)
+                .solicitud(sol)
                 .type("sistema")
                 .title("ALERTA SOS ACTIVADA")
                 .message("Emergencia reportada en contrato " + (sol.getCodigo() != null ? sol.getCodigo() : "#" + id)
-                        + " (" + sol.getDistrito() + ")")
+                        + " (" + dist + ")")
                 .build());
         return ResponseEntity.ok(Map.of("status", "SOS_SENT"));
     }
