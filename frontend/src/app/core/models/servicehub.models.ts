@@ -73,6 +73,7 @@ export interface ProfessionalProfile {
   avatarUrl: string;
   specialties: string[];
   primarySpecialty: string;
+  primarySpecialtyId?: number;
   yearsExperience: number;
   verifiedByHub: boolean;
   approvalStatus: ProApprovalStatus;

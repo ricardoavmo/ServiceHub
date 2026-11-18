@@ -125,9 +125,17 @@ export class ServiceHubStore {
     this.contracts().filter((c) => c.clientId === this.activeClientId()),
   );
 
-  readonly proContracts = computed(() =>
-    this.contracts().filter((c) => c.proId === this.activeProId()),
-  );
+  readonly proContracts = computed(() => {
+    const pro = this.activePro();
+    const proId = pro?.id ?? this.activeProId();
+    return this.contracts().filter(
+      (c) =>
+        (proId && c.proId === proId) ||
+        (!c.proId &&
+          c.status === 'enviada' &&
+          (!pro || c.proSpecialty.toLowerCase() === pro.primarySpecialty.toLowerCase())),
+    );
+  });
 
   readonly proWalletBalance = computed(() => {
     const proId = this.activeProId();
@@ -302,6 +310,16 @@ export class ServiceHubStore {
   }
 
   private bootstrapFromBackend(): void {
+    this.subscribeToRealtimeSolicitudes();
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && this.isAuthenticated()) {
+          this.syncContractsFromBackend();
+        }
+      });
+    }
+
     const token = localStorage.getItem(TOKEN_STORAGE_KEY);
     if (token) {
       this.api.me().subscribe({
@@ -352,32 +370,100 @@ export class ServiceHubStore {
     });
   }
 
+  private subscribeToRealtimeSolicitudes(): void {
+    this.ws.subscribe('/topic/solicitudes', (payload: unknown) => {
+      if (!this.isAuthenticated()) return;
+      const s = payload as BackendSolicitudResponse;
+      if (!s || !s.id) return;
+      this.applyRealtimeSolicitudUpdate(s);
+    });
+  }
+
+  private applyRealtimeSolicitudUpdate(s: BackendSolicitudResponse): void {
+    const role = this.activeRole();
+    const mapped = this.mapBackendContract(s);
+
+    const isRelevant =
+      role === 'admin' ||
+      (role === 'cliente' && mapped.clientId === this.activeClientId()) ||
+      (role === 'profesional' &&
+        (mapped.proId === (this.activePro()?.id ?? this.activeProId()) ||
+          (!mapped.proId &&
+            mapped.status === 'enviada' &&
+            (!this.activePro() ||
+              mapped.proSpecialty.toLowerCase() ===
+                this.activePro()!.primarySpecialty.toLowerCase()))));
+
+    if (!isRelevant) return;
+
+    const existing = this.contracts().find((c) => c.id === mapped.id);
+    const isNew = !existing;
+    const statusChanged = !!existing && existing.status !== mapped.status;
+
+    const merged: ServiceContract = existing
+      ? {
+          ...existing,
+          ...mapped,
+          checklist: existing.checklist.length ? existing.checklist : mapped.checklist,
+          negotiationHistory: existing.negotiationHistory.length
+            ? existing.negotiationHistory
+            : mapped.negotiationHistory,
+          timeline: existing.timeline.length ? existing.timeline : mapped.timeline,
+        }
+      : mapped;
+
+    this.contracts.update((list) =>
+      existing
+        ? list.map((c) => (c.id === mapped.id ? merged : c))
+        : [merged, ...list],
+    );
+
+    if (isNew && role === 'profesional') {
+      this.pushNotification(
+        'profesional',
+        'Nueva solicitud recibida',
+        `${merged.clientName} solicita "${merged.title}" en ${merged.district} por S/ ${merged.proposedBudget}.`,
+        'oferta',
+        merged.id,
+      );
+      this.pushToast('info', `Nueva solicitud ${merged.code} de ${merged.clientName}.`);
+    } else if (statusChanged) {
+      const label = getStatusLabel(merged.status);
+      this.pushNotification(
+        role,
+        `Estado actualizado: ${label}`,
+        `La solicitud ${merged.code} (${merged.title}) ahora está en estado "${label}".`,
+        merged.status === 'cancelada' ? 'sistema' : 'oferta',
+        merged.id,
+      );
+      this.pushToast(
+        merged.status === 'cancelada' ? 'error' : 'info',
+        `${merged.code}: ${label}`,
+      );
+    }
+  }
+
   syncContractsFromBackend(): void {
     this.api.getMyContracts().subscribe({
       next: (list) => {
-        if (list.length > 0) {
-          const mapped = list.map((s) => this.mapBackendContract(s));
-          mapped.forEach((c) => {
-            this.ws.subscribe(`/topic/contratos/${c.id}/chat`, (msg: unknown) => {
-              const m = msg as { id?: number; senderRole: UserRole; senderName: string; text: string; timestamp?: string };
-              this.chats.update((prev) => [
-                ...prev,
-                {
-                  id: String(m.id ?? Date.now()),
-                  contractId: c.id,
-                  senderRole: m.senderRole,
-                  senderName: m.senderName,
-                  text: m.text,
-                  timestamp: m.timestamp ?? new Date().toISOString(),
-                },
-              ]);
-            });
+        const mapped = list.map((s) => this.mapBackendContract(s));
+        mapped.forEach((c) => {
+          this.ws.subscribe(`/topic/contratos/${c.id}/chat`, (msg: unknown) => {
+            const m = msg as { id?: number; senderRole: UserRole; senderName: string; text: string; timestamp?: string };
+            this.chats.update((prev) => [
+              ...prev,
+              {
+                id: String(m.id ?? Date.now()),
+                contractId: c.id,
+                senderRole: m.senderRole,
+                senderName: m.senderName,
+                text: m.text,
+                timestamp: m.timestamp ?? new Date().toISOString(),
+              },
+            ]);
           });
-          this.contracts.update((existing) => {
-            const ids = new Set(mapped.map((m) => m.id));
-            return [...mapped, ...existing.filter((e) => !ids.has(e.id))];
-          });
-        }
+        });
+        this.contracts.set(mapped);
       },
       error: () => {
         // Ignorar si no hay sesión backend
@@ -394,6 +480,7 @@ export class ServiceHubStore {
       avatarUrl: t.avatarUrl ?? '/assets/images/pro_gasfitero_1794952087926.jpg',
       specialties: [t.especialidadNombre ?? 'General', ...(t.especialidadesAdicionales ?? [])],
       primarySpecialty: t.especialidadNombre ?? 'General',
+      primarySpecialtyId: t.especialidadId,
       yearsExperience: t.aniosExperiencia ?? 3,
       verifiedByHub: t.verificadoPorHub ?? false,
       approvalStatus: (t.approvalStatus as ProApprovalStatus) ?? 'aprobado',
@@ -616,44 +703,139 @@ export class ServiceHubStore {
     );
   }
 
-  createServiceRequest(payload: {
-    proId: string;
-    title: string;
-    description: string;
-    district: string;
-    address: string;
-    clientLocation: MapCoordinate;
-    scheduledDate: string;
-    scheduledTime: string;
-    urgency: UrgencyLevel;
-    proposedBudget: number;
-    photos: string[];
-  }): ServiceContract | null {
-    const client = this.activeClient();
-    const pro = this.professionals().find((p) => p.id === payload.proId);
-    if (!client || !pro) return null;
+  createServiceRequest(
+    payload: {
+      proId: string;
+      title: string;
+      description: string;
+      district: string;
+      address: string;
+      clientLocation: MapCoordinate;
+      scheduledDate: string;
+      scheduledTime: string;
+      urgency: UrgencyLevel;
+      proposedBudget: number;
+      photos: string[];
+    },
+    callbacks?: {
+      onSuccess?: (contract: ServiceContract) => void;
+      onError?: (message: string) => void;
+    },
+  ): ServiceContract | null {
+    if (!this.isAuthenticated()) {
+      const msg = 'Debes iniciar sesión como cliente para enviar una solicitud.';
+      this.pushToast('error', msg);
+      callbacks?.onError?.(msg);
+      return null;
+    }
 
-    if (client.accountStatus === 'bloqueado') {
-      this.pushToast('error', 'Tu cuenta está bloqueada y no puede generar nuevas solicitudes.');
+    if (this.activeRole() !== 'cliente') {
+      const msg = 'Solo una cuenta con rol Cliente puede crear solicitudes de servicio.';
+      this.pushToast('error', msg);
+      callbacks?.onError?.(msg);
+      return null;
+    }
+
+    if (!Number.isFinite(payload.proposedBudget) || payload.proposedBudget <= 0) {
+      const msg = 'El presupuesto propuesto debe ser un monto positivo mayor a 0.';
+      this.pushToast('error', msg);
+      callbacks?.onError?.(msg);
+      return null;
+    }
+
+    const pro = this.professionals().find((p) => p.id === payload.proId);
+    if (!pro) {
+      const msg = 'No se encontró el técnico seleccionado.';
+      this.pushToast('error', msg);
+      callbacks?.onError?.(msg);
+      return null;
+    }
+
+    const activeClient = this.activeClient();
+    if (activeClient?.accountStatus === 'bloqueado') {
+      const msg = 'Tu cuenta está bloqueada y no puede generar nuevas solicitudes.';
+      this.pushToast('error', msg);
+      callbacks?.onError?.(msg);
+      return null;
+    }
+
+    const clientId = activeClient?.id || this.activeClientId() || 'cli-local';
+    const clientName = activeClient?.name || this.currentUserName() || 'Cliente';
+
+    const hasToken = isPlatformBrowser(this.platformId) && !!localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (hasToken) {
+      const prioridadMap: Record<UrgencyLevel, string> = {
+        normal: 'MEDIA',
+        prioritario: 'ALTA',
+        emergencia: 'URGENTE',
+      };
+      const especialidadId =
+        pro.primarySpecialtyId ??
+        this.specialtiesList().find(
+          (s) => s.nombre.toLowerCase() === pro.primarySpecialty.toLowerCase(),
+        )?.id ??
+        this.specialtiesList()[0]?.id ??
+        1;
+      const numericProId = Number(pro.id);
+
+      const backendPayload: Record<string, unknown> = {
+        titulo: payload.title.trim(),
+        descripcion: payload.description.trim(),
+        direccionServicio: payload.address.trim(),
+        distrito: payload.district,
+        prioridad: prioridadMap[payload.urgency] ?? 'MEDIA',
+        especialidadRequeridaId: especialidadId,
+        fechaProgramada: payload.scheduledDate,
+        horaProgramada: payload.scheduledTime,
+        presupuestoPropuesto: payload.proposedBudget,
+      };
+      if (Number.isFinite(numericProId) && numericProId > 0) {
+        backendPayload['tecnicoId'] = numericProId;
+      }
+
+      this.api.createContract(backendPayload).subscribe({
+        next: (resp) => {
+          const mapped = this.mapBackendContract(resp);
+          this.contracts.update((list) => [mapped, ...list.filter((c) => c.id !== mapped.id)]);
+          this.pushNotification(
+            'profesional',
+            'Nueva solicitud recibida',
+            `${clientName} solicita "${payload.title}" en ${payload.district} por S/ ${payload.proposedBudget}.`,
+            'oferta',
+            mapped.id,
+          );
+          this.pushToast('success', `Solicitud ${mapped.code} enviada a ${pro.name}.`);
+          callbacks?.onSuccess?.(mapped);
+        },
+        error: (err) => {
+          const msg =
+            err?.error?.message ||
+            err?.error?.error ||
+            'No se pudo enviar la solicitud. Verifica los datos ingresados.';
+          this.pushToast('error', msg);
+          callbacks?.onError?.(msg);
+        },
+      });
       return null;
     }
 
     const distance = calculateDistanceKm(pro.location, payload.clientLocation);
     const eta = calculateEtaMinutes(distance, 0);
     const codeNum = Math.floor(1000 + Math.random() * 9000);
+    const todayIso = new Date().toISOString().slice(0, 10);
     const newContract: ServiceContract = {
       id: `con-${Date.now()}`,
       code: `SH-2611-${Math.floor(11 + Math.random() * 88)}`,
-      clientId: client.id,
-      clientName: client.name,
+      clientId,
+      clientName,
       proId: pro.id,
       proName: pro.name,
       proSpecialty: pro.primarySpecialty,
       proAvatarUrl: pro.avatarUrl,
-      title: payload.title,
-      description: payload.description,
+      title: payload.title.trim(),
+      description: payload.description.trim(),
       district: payload.district,
-      address: payload.address,
+      address: payload.address.trim(),
       clientLocation: payload.clientLocation,
       proCurrentLocation: { ...pro.location },
       routeProgress: 0,
@@ -682,7 +864,7 @@ export class ServiceHubStore {
         {
           id: `neg-${Date.now()}`,
           byRole: 'cliente',
-          byName: client.name,
+          byName: clientName,
           amount: payload.proposedBudget,
           comment: 'Presupuesto propuesto en la solicitud.',
           createdAt: 'Ahora',
@@ -693,23 +875,23 @@ export class ServiceHubStore {
           id: `tl-${Date.now()}`,
           status: 'enviada',
           label: 'Solicitud enviada',
-          actor: client.name,
+          actor: clientName,
           timestamp: 'Ahora',
         },
       ],
-      createdAt: '2026-11-17',
+      createdAt: todayIso,
     };
 
     this.contracts.update((list) => [newContract, ...list]);
-    this.activeProId.set(pro.id);
     this.pushNotification(
       'profesional',
       'Nueva solicitud recibida',
-      `${client.name} solicita "${payload.title}" en ${payload.district} por S/ ${payload.proposedBudget}.`,
+      `${clientName} solicita "${payload.title}" en ${payload.district} por S/ ${payload.proposedBudget}.`,
       'oferta',
       newContract.id,
     );
     this.pushToast('success', `Solicitud ${newContract.code} enviada a ${pro.name}.`);
+    callbacks?.onSuccess?.(newContract);
     return newContract;
   }
 
@@ -719,6 +901,10 @@ export class ServiceHubStore {
     amount: number,
     comment: string,
   ): void {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      this.pushToast('error', 'El monto de la oferta debe ser mayor a 0.');
+      return;
+    }
     const contract = this.contracts().find((c) => c.id === contractId);
     if (!contract || !canTransitionStatus(contract.status, 'negociacion')) return;
 
@@ -757,6 +943,18 @@ export class ServiceHubStore {
       }),
     );
 
+    const numericId = Number(contractId);
+    if (
+      Number.isFinite(numericId) &&
+      numericId > 0 &&
+      isPlatformBrowser(this.platformId) &&
+      !!localStorage.getItem(TOKEN_STORAGE_KEY)
+    ) {
+      this.api
+        .sendCounterOffer(numericId, { byRole, byName: actorName, amount, comment })
+        .subscribe({ error: () => {} });
+    }
+
     const targetRole: UserRole = byRole === 'profesional' ? 'cliente' : 'profesional';
     this.pushNotification(
       targetRole,
@@ -793,6 +991,18 @@ export class ServiceHubStore {
       }),
     );
 
+    const numericId = Number(contractId);
+    if (
+      Number.isFinite(numericId) &&
+      numericId > 0 &&
+      isPlatformBrowser(this.platformId) &&
+      !!localStorage.getItem(TOKEN_STORAGE_KEY)
+    ) {
+      this.api
+        .acceptOffer(numericId, actorName, contract.agreedAmount)
+        .subscribe({ error: () => {} });
+    }
+
     this.pushNotification(
       actorRole === 'cliente' ? 'profesional' : 'cliente',
       'Contrato aceptado',
@@ -801,6 +1011,19 @@ export class ServiceHubStore {
       contractId,
     );
     this.pushToast('success', `Contrato ${contract.code} aceptado.`);
+  }
+
+  private hasBackendAuth(contractId: string): number | null {
+    const numericId = Number(contractId);
+    if (
+      Number.isFinite(numericId) &&
+      numericId > 0 &&
+      isPlatformBrowser(this.platformId) &&
+      !!localStorage.getItem(TOKEN_STORAGE_KEY)
+    ) {
+      return numericId;
+    }
+    return null;
   }
 
   rejectOrCancelContract(contractId: string, actorName: string, reason: string): void {
@@ -828,6 +1051,18 @@ export class ServiceHubStore {
         };
       }),
     );
+
+    const numericId = this.hasBackendAuth(contractId);
+    if (numericId !== null) {
+      this.api.cancelContract(numericId, reason).subscribe({
+        error: (err) => {
+          const msg = err?.error?.message || 'No se pudo cancelar la solicitud en el servidor.';
+          this.pushToast('error', msg);
+          this.syncContractsFromBackend();
+        },
+      });
+    }
+
     this.pushToast('info', `Solicitud ${contract.code} cancelada.`);
   }
 
@@ -863,6 +1098,11 @@ export class ServiceHubStore {
       }),
     );
 
+    const numericId = this.hasBackendAuth(contractId);
+    if (numericId !== null) {
+      this.api.startRoute(numericId).subscribe({ error: () => {} });
+    }
+
     this.pushNotification(
       'cliente',
       'Técnico en camino',
@@ -895,6 +1135,13 @@ export class ServiceHubStore {
           : c,
       ),
     );
+
+    const numericId = this.hasBackendAuth(contractId);
+    if (numericId !== null) {
+      this.api
+        .updateLocation(numericId, nextProgress, eta, nextCoord.x, nextCoord.y)
+        .subscribe({ error: () => {} });
+    }
 
     if (nextProgress >= 100) {
       this.pushNotification(
@@ -939,6 +1186,12 @@ export class ServiceHubStore {
         };
       }),
     );
+
+    const numericId = this.hasBackendAuth(contractId);
+    if (numericId !== null) {
+      this.api.startExecution(numericId, enteredCode).subscribe({ error: () => {} });
+    }
+
     this.pushToast('success', 'Trabajo en ejecución.');
     return true;
   }
@@ -1031,6 +1284,11 @@ export class ServiceHubStore {
       }),
     );
 
+    const numericId = this.hasBackendAuth(contractId);
+    if (numericId !== null) {
+      this.api.completeWork(numericId).subscribe({ error: () => {} });
+    }
+
     this.pushNotification(
       'cliente',
       'Trabajo terminado',
@@ -1078,6 +1336,23 @@ export class ServiceHubStore {
       photoUrl: payload.reviewPhoto,
       createdAt: '2026-11-17',
     };
+
+    const numericId = this.hasBackendAuth(contractId);
+    if (numericId !== null) {
+      this.api.payContract(numericId, payload.paymentMethod).subscribe({
+        next: () => {
+          this.api
+            .reviewFromClient(numericId, {
+              rating: payload.rating,
+              comment: payload.comment,
+              tags: payload.tags,
+              recommended: payload.recommended,
+            })
+            .subscribe({ error: () => {} });
+        },
+        error: () => {},
+      });
+    }
 
     this.contracts.update((list) =>
       list.map((c) => {

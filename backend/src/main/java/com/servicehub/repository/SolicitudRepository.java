@@ -19,7 +19,21 @@ public interface SolicitudRepository extends JpaRepository<SolicitudServicio, Lo
 
         List<SolicitudServicio> findByClienteId(Long clienteId);
 
+        List<SolicitudServicio> findByClienteIdOrderByFechaSolicitudDesc(Long clienteId);
+
         List<SolicitudServicio> findByTecnicoAsignadoId(Long tecnicoId);
+
+        /**
+         * Solicitudes visibles para un técnico: todas las dirigidas/asignadas a él
+         * más las solicitudes abiertas sin técnico asignado de su especialidad.
+         */
+        @Query("SELECT s FROM SolicitudServicio s " +
+                        "WHERE s.tecnicoAsignado.id = :tecnicoId " +
+                        "OR (s.tecnicoAsignado IS NULL AND s.estado = com.servicehub.model.EstadoSolicitud.SOLICITADA AND s.especialidadRequerida.id = :especialidadId) " +
+                        "ORDER BY s.fechaSolicitud DESC")
+        List<SolicitudServicio> buscarVisiblesParaTecnico(
+                        @Param("tecnicoId") Long tecnicoId,
+                        @Param("especialidadId") Long especialidadId);
 
         /**
          * Verifica si existen solicitudes asociadas a un cliente (para validar

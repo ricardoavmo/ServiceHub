@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PaymentMethod, ServiceContract } from '../../core/models/servicehub.models';
@@ -149,6 +149,29 @@ import { ContractChatDrawer } from '../../shared/contract-chat-drawer/contract-c
                     <p class="text-base font-bold text-zinc-900 capitalize mt-0.5">{{ c.urgency }}</p>
                   </div>
                 </div>
+
+                <!-- Cancelled / Rejected banner -->
+                @if (c.status === 'cancelada') {
+                  <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-start gap-2.5 text-xs">
+                      <app-icon name="x-circle" [size]="18" customClass="text-rose-600 shrink-0 mt-0.5" />
+                      <div>
+                        <p class="font-bold text-rose-900">Solicitud cancelada / rechazada</p>
+                        @if (c.executionNotes) {
+                          <p class="text-rose-700 mt-0.5">Motivo: {{ c.executionNotes }}</p>
+                        } @else {
+                          <p class="text-rose-700 mt-0.5">Esta solicitud fue cerrada. Puedes solicitar otro técnico disponible.</p>
+                        }
+                      </div>
+                    </div>
+                    <a
+                      routerLink="/cliente"
+                      class="min-h-[38px] px-3.5 rounded-lg bg-white border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100 inline-flex items-center justify-center shrink-0"
+                    >
+                      Buscar otro técnico
+                    </a>
+                  </div>
+                }
 
                 <!-- Live Map Tracking when accepted / en_camino / en_ejecucion -->
                 @if (['aceptada', 'en_camino', 'en_ejecucion'].includes(c.status)) {
@@ -468,9 +491,13 @@ import { ContractChatDrawer } from '../../shared/contract-chat-drawer/contract-c
     </section>
   `,
 })
-export class ClientContracts {
+export class ClientContracts implements OnInit {
   readonly store = inject(ServiceHubStore);
   private readonly fb = inject(FormBuilder);
+
+  ngOnInit(): void {
+    this.store.syncContractsFromBackend();
+  }
 
   readonly statusFilter = signal<'todas' | 'activas' | 'por_pagar' | 'cerradas'>('todas');
   readonly selectedContractId = signal<string | null>(null);

@@ -9,8 +9,9 @@ export class WsService {
   private socket: WebSocket | null = null;
   private connected = false;
   private subCounter = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly listeners = new Map<string, (body: unknown) => void>();
-  private readonly pendingTopics: string[] = [];
+  private readonly subscribedTopics = new Set<string>();
 
   connect(): void {
     if (!isPlatformBrowser(this.platformId) || this.socket) return;
@@ -23,18 +24,18 @@ export class WsService {
         const data = String(event.data);
         if (data.startsWith('CONNECTED')) {
           this.connected = true;
-          while (this.pendingTopics.length > 0) {
-            const topic = this.pendingTopics.shift();
-            if (topic) this.sendSubscribe(topic);
-          }
+          this.subscribedTopics.clear();
+          this.listeners.forEach((_cb, topic) => this.sendSubscribe(topic));
           return;
         }
         if (data.startsWith('MESSAGE')) {
-          const destMatch = data.match(/destination:([^\n]+)/);
-          const bodyIndex = data.indexOf('\n\n');
+          const destMatch = data.match(/destination:([^\r\n]+)/);
+          const crlfIdx = data.indexOf('\r\n\r\n');
+          const lfIdx = data.indexOf('\n\n');
+          const bodyIndex = crlfIdx !== -1 ? crlfIdx + 4 : lfIdx !== -1 ? lfIdx + 2 : -1;
           if (destMatch && bodyIndex !== -1) {
             const dest = destMatch[1].trim();
-            const rawBody = data.slice(bodyIndex + 2).replace(/\0/g, '').trim();
+            const rawBody = data.slice(bodyIndex).replace(/\0/g, '').trim();
             try {
               const parsed = JSON.parse(rawBody);
               this.listeners.get(dest)?.(parsed);
@@ -47,6 +48,16 @@ export class WsService {
       this.socket.onclose = () => {
         this.connected = false;
         this.socket = null;
+        this.subscribedTopics.clear();
+        if (this.listeners.size > 0 && !this.reconnectTimer) {
+          this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = null;
+            this.connect();
+          }, 3000);
+        }
+      };
+      this.socket.onerror = () => {
+        this.socket?.close();
       };
     } catch {
       this.socket = null;
@@ -56,15 +67,14 @@ export class WsService {
   subscribe(topic: string, callback: (body: unknown) => void): void {
     this.listeners.set(topic, callback);
     this.connect();
-    if (this.connected) {
+    if (this.connected && !this.subscribedTopics.has(topic)) {
       this.sendSubscribe(topic);
-    } else if (!this.pendingTopics.includes(topic)) {
-      this.pendingTopics.push(topic);
     }
   }
 
   private sendSubscribe(topic: string): void {
-    if (!this.socket || !this.connected) return;
+    if (!this.socket || !this.connected || this.subscribedTopics.has(topic)) return;
+    this.subscribedTopics.add(topic);
     const id = `sub-${++this.subCounter}`;
     this.socket.send(`SUBSCRIBE\nid:${id}\ndestination:${topic}\n\n\0`);
   }

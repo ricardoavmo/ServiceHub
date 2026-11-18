@@ -181,8 +181,10 @@ export class ApiService {
     return this.http.post<BackendSolicitudResponse>(`${this.base}/contratos/${id}/resena-cliente`, payload);
   }
 
-  cancelContract(id: number): Observable<BackendSolicitudResponse> {
-    return this.http.put<BackendSolicitudResponse>(`${this.base}/solicitudes/${id}/cancelar`, {});
+  cancelContract(id: number, reason?: string): Observable<BackendSolicitudResponse> {
+    return this.http.put<BackendSolicitudResponse>(`${this.base}/solicitudes/${id}/cancelar`, {
+      reason: reason ?? '',
+    });
   }
 
   sendChatMessage(id: number, payload: { senderRole: string; senderName: string; text: string }): Observable<unknown> {

@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /** Controlador REST para solicitudes: ciclo de vida completo, consultas JPQL y seguridad por roles. */
 @RestController
@@ -30,6 +32,12 @@ import java.util.List;
 public class SolicitudController {
 
     private final SolicitudService solicitudService;
+    private final SimpMessagingTemplate messagingTemplate;
+
+    private SolicitudDTO.Response broadcast(SolicitudDTO.Response resp) {
+        messagingTemplate.convertAndSend("/topic/solicitudes", resp);
+        return resp;
+    }
 
     /** GET /api/solicitudes → lista todas las solicitudes (o filtradas por clienteId). */
     @GetMapping
@@ -59,14 +67,14 @@ public class SolicitudController {
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
     public ResponseEntity<SolicitudDTO.Response> crear(@Valid @RequestBody SolicitudDTO.CreateRequest dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(solicitudService.crear(dto));
+        return ResponseEntity.status(HttpStatus.CREATED).body(broadcast(solicitudService.crear(dto)));
     }
 
     /** POST /api/solicitudes/{id}/asignar-auto → asignación automática del mejor técnico. */
     @PostMapping("/{id}/asignar-auto")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SolicitudDTO.Response> asignarAuto(@PathVariable Long id) {
-        return ResponseEntity.ok(solicitudService.asignarAutomaticamente(id));
+        return ResponseEntity.ok(broadcast(solicitudService.asignarAutomaticamente(id)));
     }
 
     /** POST /api/solicitudes/{id}/asignar → asignación manual de un técnico específico. */
@@ -74,7 +82,7 @@ public class SolicitudController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SolicitudDTO.Response> asignarManual(@PathVariable Long id,
             @Valid @RequestBody SolicitudDTO.AsignacionRequest req) {
-        return ResponseEntity.ok(solicitudService.asignarManualmente(id, req.getTecnicoId()));
+        return ResponseEntity.ok(broadcast(solicitudService.asignarManualmente(id, req.getTecnicoId())));
     }
 
     /** POST /api/solicitudes/{id}/reasignar → Operación transaccional con demostración de rollback atómico. */
@@ -82,7 +90,7 @@ public class SolicitudController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SolicitudDTO.Response> reasignar(@PathVariable Long id,
             @Valid @RequestBody SolicitudDTO.AsignacionRequest req) {
-        return ResponseEntity.ok(solicitudService.reasignarTecnico(id, req.getTecnicoId()));
+        return ResponseEntity.ok(broadcast(solicitudService.reasignarTecnico(id, req.getTecnicoId())));
     }
 
     /** GET /api/solicitudes/filtro/estado-distrito → Consulta JPQL por estado y distrito. */
@@ -116,28 +124,31 @@ public class SolicitudController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
     public ResponseEntity<SolicitudDTO.Response> diagnosticar(@PathVariable Long id,
             @Valid @RequestBody SolicitudDTO.DiagnosticoRequest req) {
-        return ResponseEntity.ok(solicitudService.diagnosticar(id, req.getDiagnostico()));
+        return ResponseEntity.ok(broadcast(solicitudService.diagnosticar(id, req.getDiagnostico())));
     }
 
     /** PUT /api/solicitudes/{id}/completar → completa la solicitud y libera al técnico. */
     @PutMapping("/{id}/completar")
     @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
     public ResponseEntity<SolicitudDTO.Response> completar(@PathVariable Long id) {
-        return ResponseEntity.ok(solicitudService.completar(id));
+        return ResponseEntity.ok(broadcast(solicitudService.completar(id)));
     }
 
     /** DELETE /api/solicitudes/{id} → cancelación lógica (estado CANCELADA). */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE', 'TECNICO')")
     public ResponseEntity<SolicitudDTO.Response> cancelar(@PathVariable Long id) {
-        return ResponseEntity.ok(solicitudService.cancelar(id));
+        return ResponseEntity.ok(broadcast(solicitudService.cancelar(id)));
     }
 
-    /** PUT /api/solicitudes/{id}/cancelar → endpoint amigable para frontend para cancelar solicitud. */
+    /** PUT /api/solicitudes/{id}/cancelar → cancelar o rechazar solicitud (cliente, técnico o admin). */
     @PutMapping("/{id}/cancelar")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
-    public ResponseEntity<SolicitudDTO.Response> cancelarPut(@PathVariable Long id) {
-        return ResponseEntity.ok(solicitudService.cancelar(id));
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE', 'TECNICO')")
+    public ResponseEntity<SolicitudDTO.Response> cancelarPut(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body) {
+        String motivo = body != null ? body.getOrDefault("reason", body.get("motivo")) : null;
+        return ResponseEntity.ok(broadcast(solicitudService.cancelar(id, motivo)));
     }
 
     /** POST /api/solicitudes/{id}/foto → sube archivo de fotografía del problema (multipart/form-data). */

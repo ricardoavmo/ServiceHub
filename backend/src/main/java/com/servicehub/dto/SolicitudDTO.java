@@ -4,6 +4,7 @@ import com.servicehub.model.EstadoSolicitud;
 import com.servicehub.model.Prioridad;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -24,10 +25,10 @@ public class SolicitudDTO {
     @Builder
     public static class CreateRequest {
         @NotBlank
-        @Size(min = 5, max = 255)
+        @Size(min = 5, max = 255, message = "El título debe tener entre 5 y 255 caracteres")
         private String titulo;
         @NotBlank
-        @Size(min = 10, max = 1000)
+        @Size(min = 10, max = 1000, message = "La descripción debe tener entre 10 y 1000 caracteres")
         private String descripcion;
         @NotBlank
         private String direccionServicio;
@@ -44,6 +45,7 @@ public class SolicitudDTO {
         private Long tecnicoId;
         private String fechaProgramada;
         private String horaProgramada;
+        @Positive(message = "El presupuesto propuesto debe ser mayor a 0")
         private Double presupuestoPropuesto;
     }
 

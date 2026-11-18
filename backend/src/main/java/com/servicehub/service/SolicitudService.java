@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.List;
 
@@ -41,13 +43,13 @@ public class SolicitudService {
         return solicitudRepository.findAll().stream().map(this::toResponse).toList();
     }
 
-    /** Lista solicitudes filtradas por cliente específico. */
+    /** Lista solicitudes filtradas por cliente específico (más recientes primero). */
     @Transactional(readOnly = true)
     public List<SolicitudDTO.Response> listarPorCliente(Long clienteId) {
-        return solicitudRepository.findByClienteId(clienteId).stream().map(this::toResponse).toList();
+        return solicitudRepository.findByClienteIdOrderByFechaSolicitudDesc(clienteId).stream().map(this::toResponse).toList();
     }
 
-    /** Lista solicitudes asociadas al usuario autenticado (si es cliente, sus solicitudes; si es técnico, sus asignadas; si es admin, todas). */
+    /** Lista solicitudes asociadas al usuario autenticado (si es cliente, sus solicitudes; si es técnico, sus asignadas/recibidas; si es admin, todas). */
     @Transactional(readOnly = true)
     public List<SolicitudDTO.Response> listarPorUsuario(String username) {
         return usuarioRepository.findByUsername(username)
@@ -55,11 +57,22 @@ public class SolicitudService {
                     if (usuario.getRol() == com.servicehub.model.Rol.CLIENTE && usuario.getCliente() != null) {
                         return listarPorCliente(usuario.getCliente().getId());
                     } else if (usuario.getRol() == com.servicehub.model.Rol.TECNICO) {
-                        return tecnicoRepository.findAll().stream()
-                                .filter(t -> t.getDni().equalsIgnoreCase(username) || (t.getEmail() != null && t.getEmail().equalsIgnoreCase(username)))
-                                .findFirst()
-                                .map(t -> solicitudRepository.findByTecnicoAsignadoId(t.getId()).stream().map(this::toResponse).toList())
-                                .orElse(List.of());
+                        Tecnico tecnico = usuario.getTecnico();
+                        if (tecnico == null) {
+                            tecnico = tecnicoRepository.findAll().stream()
+                                    .filter(t -> t.getDni().equalsIgnoreCase(username)
+                                            || (t.getEmail() != null && t.getEmail().equalsIgnoreCase(username)))
+                                    .findFirst()
+                                    .orElse(null);
+                        }
+                        if (tecnico == null) {
+                            return List.<SolicitudDTO.Response>of();
+                        }
+                        Long especialidadId = tecnico.getEspecialidad() != null ? tecnico.getEspecialidad().getId() : -1L;
+                        return solicitudRepository.buscarVisiblesParaTecnico(tecnico.getId(), especialidadId)
+                                .stream()
+                                .map(this::toResponse)
+                                .toList();
                     }
                     return listar();
                 })
@@ -128,6 +141,27 @@ public class SolicitudService {
         Especialidad esp = especialidadRepository.findById(dto.getEspecialidadRequeridaId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Especialidad no encontrada id: " + dto.getEspecialidadRequeridaId()));
+
+        if (dto.getPresupuestoPropuesto() != null && dto.getPresupuestoPropuesto() <= 0) {
+            throw new IllegalArgumentException("El presupuesto propuesto debe ser un monto positivo mayor a 0");
+        }
+
+        if (dto.getFechaProgramada() != null && !dto.getFechaProgramada().isBlank()) {
+            try {
+                LocalDate fechaProg = LocalDate.parse(dto.getFechaProgramada().trim());
+                if (dto.getHoraProgramada() != null && !dto.getHoraProgramada().isBlank()) {
+                    LocalTime horaProg = LocalTime.parse(dto.getHoraProgramada().trim());
+                    LocalDateTime fechaHoraProg = LocalDateTime.of(fechaProg, horaProg);
+                    if (fechaHoraProg.isBefore(LocalDateTime.now().minusMinutes(1))) {
+                        throw new IllegalArgumentException("La fecha y hora programada no puede ser anterior a la actual");
+                    }
+                } else if (fechaProg.isBefore(LocalDate.now())) {
+                    throw new IllegalArgumentException("La fecha programada no puede ser anterior a la fecha actual");
+                }
+            } catch (DateTimeParseException ex) {
+                throw new IllegalArgumentException("Formato de fecha u hora programada inválido");
+            }
+        }
 
         Tecnico tecnicoPreferido = dto.getTecnicoId() != null
                 ? tecnicoRepository.findById(dto.getTecnicoId()).orElse(null)
@@ -330,11 +364,20 @@ public class SolicitudService {
     /** Cancela una solicitud (borrado lógico → CANCELADA); no permite cancelar COMPLETADA, libera técnico si aplica. */
     @Transactional
     public SolicitudDTO.Response cancelar(Long id) {
+        return cancelar(id, null);
+    }
+
+    /** Cancela o rechaza una solicitud registrando opcionalmente el motivo en notasEjecucion. */
+    @Transactional
+    public SolicitudDTO.Response cancelar(Long id, String motivo) {
         SolicitudServicio sol = findEntity(id);
         if (sol.getEstado() == EstadoSolicitud.COMPLETADA) {
             throw new IllegalStateException("No se puede cancelar una solicitud ya completada");
         }
         sol.setEstado(EstadoSolicitud.CANCELADA);
+        if (motivo != null && !motivo.isBlank()) {
+            sol.setNotasEjecucion(motivo.trim());
+        }
 
         if (sol.getTecnicoAsignado() != null
                 && sol.getTecnicoAsignado().getEstado() == EstadoTecnico.OCUPADO) {

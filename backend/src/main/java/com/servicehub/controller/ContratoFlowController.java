@@ -38,6 +38,11 @@ public class ContratoFlowController {
     private final NotificacionRepository notificacionRepo;
     private final SimpMessagingTemplate messagingTemplate;
 
+    private SolicitudDTO.Response broadcast(SolicitudDTO.Response resp) {
+        messagingTemplate.convertAndSend("/topic/solicitudes", resp);
+        return resp;
+    }
+
     @GetMapping("/{id}/detalle")
     @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
     @Transactional(readOnly = true)
@@ -57,8 +62,12 @@ public class ContratoFlowController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<SolicitudDTO.Response> contraoferta(@PathVariable Long id, @RequestBody OfertaRequest req) {
+        if (req.getAmount() == null || req.getAmount() <= 0) {
+            throw new IllegalArgumentException("El monto de la oferta debe ser mayor a 0");
+        }
         SolicitudServicio sol = solicitudService.findEntity(id);
         sol.setEstado(EstadoSolicitud.NEGOCIACION);
+        sol.setMontoAcordado(req.getAmount());
         if (sol.getPresupuestoPropuesto() == null) sol.setPresupuestoPropuesto(req.getAmount());
         ofertaRepo.save(OfertaNegociacion.builder()
                 .solicitud(sol).byRole(req.getByRole()).byName(req.getByName())
@@ -71,7 +80,7 @@ public class ContratoFlowController {
                 .title("Nueva contraoferta")
                 .message(req.getByName() + " propuso S/ " + req.getAmount() + " para " + sol.getTitulo())
                 .build());
-        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+        return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
     }
 
     @PutMapping("/{id}/aceptar")
@@ -88,7 +97,7 @@ public class ContratoFlowController {
         }
         String actor = body != null && body.get("actor") != null ? body.get("actor").toString() : "Sistema";
         registrarTimeline(sol, "ASIGNADA", "Oferta aceptada (S/ " + sol.getMontoAcordado() + ")", actor, null);
-        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+        return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
     }
 
     @PutMapping("/{id}/iniciar-ruta")
@@ -104,7 +113,7 @@ public class ContratoFlowController {
                 sol.getTecnicoAsignado() != null ? sol.getTecnicoAsignado().getNombre() : "Técnico", null);
         SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
         messagingTemplate.convertAndSend("/topic/contratos/" + id + "/tracking", resp);
-        return ResponseEntity.ok(resp);
+        return ResponseEntity.ok(broadcast(resp));
     }
 
     @PatchMapping("/{id}/ubicacion")
@@ -119,7 +128,7 @@ public class ContratoFlowController {
         if (req.getCoordProY() != null) tr.setCoordProY(req.getCoordProY());
         SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
         messagingTemplate.convertAndSend("/topic/contratos/" + id + "/tracking", resp);
-        return ResponseEntity.ok(resp);
+        return ResponseEntity.ok(broadcast(resp));
     }
 
     @PutMapping("/{id}/iniciar-ejecucion")
@@ -141,7 +150,7 @@ public class ContratoFlowController {
             checklistRepo.save(ChecklistItem.builder().solicitud(sol).label("Pruebas de funcionamiento y limpieza").done(false).build());
         }
         registrarTimeline(sol, "EN_PROCESO", "Ejecución iniciada en domicilio", "Técnico", null);
-        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+        return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
     }
 
     @PatchMapping("/{id}/checklist/{itemId}")
@@ -177,7 +186,7 @@ public class ContratoFlowController {
         PagoServicio pg = obtenerOCrearPago(sol);
         pg.setAjusteExtraAprobado(true);
         registrarTimeline(sol, sol.getEstado().name(), "Ajuste extra aprobado (S/ " + pg.getAjusteExtraMonto() + ")", "Cliente", null);
-        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+        return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
     }
 
     @PutMapping("/{id}/pagar")
@@ -208,7 +217,7 @@ public class ContratoFlowController {
                     .build());
         }
         registrarTimeline(sol, "PAGADA", "Pago confirmado vía " + pg.getMetodoPago(), "Cliente", pg.getNumeroRecibo());
-        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+        return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
     }
 
     @PostMapping("/{id}/resena-cliente")
@@ -237,7 +246,7 @@ public class ContratoFlowController {
 
         sol.setEstado(EstadoSolicitud.CALIFICADA);
         registrarTimeline(sol, "CALIFICADA", "Servicio calificado (" + req.getRating() + "★)", "Cliente", req.getComment());
-        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+        return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
     }
 
     @PostMapping("/{id}/resena-tecnico")

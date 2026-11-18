@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { calculateDistanceKm } from '../../core/logic/contract-rules';
@@ -96,10 +96,18 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <!-- Incoming offers -->
           <div class="lg:col-span-7 space-y-4">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-3">
               <h2 class="text-lg font-bold text-zinc-900">
                 Ofertas entrantes y negociaciones ({{ incomingOffers().length }})
               </h2>
+              <button
+                type="button"
+                (click)="refreshOffers()"
+                class="min-h-[36px] px-3 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50 inline-flex items-center gap-1.5"
+              >
+                <app-icon name="refresh-cw" [size]="14" />
+                <span>Actualizar</span>
+              </button>
             </div>
 
             @if (incomingOffers().length === 0) {
@@ -295,11 +303,19 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
     </section>
   `,
 })
-export class ProDashboard {
+export class ProDashboard implements OnInit {
   readonly store = inject(ServiceHubStore);
   private readonly fb = inject(FormBuilder);
 
   readonly negotiatingId = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.store.syncContractsFromBackend();
+  }
+
+  refreshOffers(): void {
+    this.store.syncContractsFromBackend();
+  }
 
   readonly incomingOffers = computed(() =>
     this.store

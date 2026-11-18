@@ -1,11 +1,53 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
 import { Router } from '@angular/router';
 import { MapCoordinate, ProfessionalProfile, UrgencyLevel } from '../../core/models/servicehub.models';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { WORK_SAMPLE_IMAGE } from '../../core/models/servicehub.models';
 import { AppIcon } from '../../shared/icon/icon';
 import { MapView } from '../../shared/map-view/map-view';
+
+function formatLocalDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatLocalTime(date: Date): string {
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+const futureDateTimeValidator: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
+  const dateStr = group.get('scheduledDate')?.value as string | undefined;
+  const timeStr = group.get('scheduledTime')?.value as string | undefined;
+  if (!dateStr || !timeStr) return null;
+
+  const selected = new Date(`${dateStr}T${timeStr}:00`);
+  if (Number.isNaN(selected.getTime())) return { invalidDateTime: true };
+
+  const now = new Date();
+  now.setSeconds(0, 0);
+  if (selected.getTime() < now.getTime()) {
+    return { pastDateTime: true };
+  }
+  return null;
+};
+
+const MAX_TITLE_LENGTH = 120;
+const MAX_DESCRIPTION_LENGTH = 500;
+const MAX_ADDRESS_LENGTH = 200;
+const MIN_BUDGET = 30;
+const MAX_BUDGET = 50000;
 
 @Component({
   selector: 'app-request-service-modal',
@@ -38,34 +80,58 @@ import { MapView } from '../../shared/map-view/map-view';
 
         <form [formGroup]="form" (ngSubmit)="submit()" class="p-6 overflow-y-auto space-y-5">
           <div>
-            <label for="req-title" class="block text-xs font-semibold text-zinc-700 mb-1.5">
-              Resumen breve del problema
-            </label>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="req-title" class="block text-xs font-semibold text-zinc-700">
+                Resumen breve del problema
+              </label>
+              <span class="text-[11px] text-zinc-400">
+                {{ form.controls.title.value.length }}/{{ maxTitleLength }}
+              </span>
+            </div>
             <input
               id="req-title"
               type="text"
               formControlName="title"
+              [attr.maxlength]="maxTitleLength"
               placeholder="Ej. Fuga en tubería de lavadero y cambio de llave"
               class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
             />
             @if (form.controls.title.touched && form.controls.title.errors) {
-              <p class="text-xs text-rose-600 mt-1">Ingresa un título descriptivo (mínimo 6 caracteres).</p>
+              <p class="text-xs text-rose-600 mt-1">
+                Ingresa un título descriptivo (entre 6 y {{ maxTitleLength }} caracteres).
+              </p>
             }
           </div>
 
           <div>
-            <label for="req-desc" class="block text-xs font-semibold text-zinc-700 mb-1.5">
-              Descripción detallada
-            </label>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="req-desc" class="block text-xs font-semibold text-zinc-700">
+                Descripción detallada
+              </label>
+              <span
+                class="text-[11px]"
+                [class.text-rose-600]="form.controls.description.value.length >= maxDescriptionLength"
+                [class.text-zinc-400]="form.controls.description.value.length < maxDescriptionLength"
+              >
+                {{ form.controls.description.value.length }}/{{ maxDescriptionLength }}
+              </span>
+            </div>
             <textarea
               id="req-desc"
               rows="3"
               formControlName="description"
+              [attr.maxlength]="maxDescriptionLength"
               placeholder="Explica qué ocurre, desde cuándo y si cuentas con repuestos..."
               class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
             ></textarea>
             @if (form.controls.description.touched && form.controls.description.errors) {
-              <p class="text-xs text-rose-600 mt-1">Describe el problema (mínimo 15 caracteres).</p>
+              <p class="text-xs text-rose-600 mt-1">
+                @if (form.controls.description.errors['maxlength']) {
+                  La descripción no puede superar los {{ maxDescriptionLength }} caracteres.
+                } @else {
+                  Describe el problema (mínimo 15 caracteres, máximo {{ maxDescriptionLength }}).
+                }
+              </p>
             }
           </div>
 
@@ -93,10 +159,11 @@ import { MapView } from '../../shared/map-view/map-view';
                 id="req-address"
                 type="text"
                 formControlName="address"
+                [attr.maxlength]="maxAddressLength"
                 class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
               />
               @if (form.controls.address.touched && form.controls.address.errors) {
-                <p class="text-xs text-rose-600 mt-1">La dirección es obligatoria.</p>
+                <p class="text-xs text-rose-600 mt-1">La dirección es obligatoria (mínimo 6 caracteres).</p>
               }
             </div>
           </div>
@@ -112,49 +179,71 @@ import { MapView } from '../../shared/map-view/map-view';
           />
 
           <!-- Date, time, urgency, budget -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-              <label for="req-date" class="block text-xs font-semibold text-zinc-700 mb-1.5">Fecha</label>
-              <input
-                id="req-date"
-                type="date"
-                formControlName="scheduledDate"
-                class="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm"
-              />
+          <div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label for="req-date" class="block text-xs font-semibold text-zinc-700 mb-1.5">Fecha</label>
+                <input
+                  id="req-date"
+                  type="date"
+                  formControlName="scheduledDate"
+                  [min]="minDate"
+                  class="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm"
+                />
+              </div>
+              <div>
+                <label for="req-time" class="block text-xs font-semibold text-zinc-700 mb-1.5">Hora</label>
+                <input
+                  id="req-time"
+                  type="time"
+                  formControlName="scheduledTime"
+                  [min]="form.controls.scheduledDate.value === minDate ? minTime : null"
+                  class="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm"
+                />
+              </div>
+              <div>
+                <label for="req-urgency" class="block text-xs font-semibold text-zinc-700 mb-1.5">Urgencia</label>
+                <select
+                  id="req-urgency"
+                  formControlName="urgency"
+                  class="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm bg-white"
+                >
+                  <option value="normal">Normal</option>
+                  <option value="prioritario">Prioritario (Hoy)</option>
+                  <option value="emergencia">Emergencia</option>
+                </select>
+              </div>
+              <div>
+                <label for="req-budget" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+                  Presupuesto (S/)
+                </label>
+                <input
+                  id="req-budget"
+                  type="number"
+                  formControlName="proposedBudget"
+                  [min]="minBudget"
+                  [max]="maxBudget"
+                  step="1"
+                  (keydown)="blockInvalidNumberKeys($event)"
+                  class="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm font-mono-tabular"
+                />
+              </div>
             </div>
-            <div>
-              <label for="req-time" class="block text-xs font-semibold text-zinc-700 mb-1.5">Hora</label>
-              <input
-                id="req-time"
-                type="time"
-                formControlName="scheduledTime"
-                class="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm"
-              />
-            </div>
-            <div>
-              <label for="req-urgency" class="block text-xs font-semibold text-zinc-700 mb-1.5">Urgencia</label>
-              <select
-                id="req-urgency"
-                formControlName="urgency"
-                class="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm bg-white"
-              >
-                <option value="normal">Normal</option>
-                <option value="prioritario">Prioritario (Hoy)</option>
-                <option value="emergencia">Emergencia</option>
-              </select>
-            </div>
-            <div>
-              <label for="req-budget" class="block text-xs font-semibold text-zinc-700 mb-1.5">
-                Presupuesto (S/)
-              </label>
-              <input
-                id="req-budget"
-                type="number"
-                formControlName="proposedBudget"
-                min="30"
-                class="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm font-mono-tabular"
-              />
-            </div>
+
+            @if ((form.controls.scheduledDate.touched || form.controls.scheduledTime.touched) && form.errors?.['pastDateTime']) {
+              <p class="text-xs text-rose-600 mt-1.5">
+                La fecha y hora programadas no pueden ser anteriores a la fecha y hora actual.
+              </p>
+            }
+            @if (form.controls.proposedBudget.touched && form.controls.proposedBudget.errors) {
+              <p class="text-xs text-rose-600 mt-1.5">
+                @if (form.controls.proposedBudget.errors['max']) {
+                  El presupuesto no puede superar S/ {{ maxBudget }}.
+                } @else {
+                  Ingresa un presupuesto válido y positivo (mínimo S/ {{ minBudget }}).
+                }
+              </p>
+            }
           </div>
 
           <!-- Photos attachment -->
@@ -182,16 +271,18 @@ import { MapView } from '../../shared/map-view/map-view';
             <button
               type="button"
               (click)="closed.emit()"
-              class="min-h-[44px] px-4 rounded-xl border border-zinc-200 text-sm font-semibold text-zinc-700 hover:bg-zinc-50"
+              [disabled]="isSubmitting()"
+              class="min-h-[44px] px-4 rounded-xl border border-zinc-200 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              class="min-h-[44px] px-6 sh-btn-primary text-sm inline-flex items-center gap-2"
+              [disabled]="isSubmitting()"
+              class="min-h-[44px] px-6 sh-btn-primary text-sm inline-flex items-center gap-2 disabled:opacity-60"
             >
               <app-icon name="send" [size]="16" />
-              <span>Enviar solicitud</span>
+              <span>{{ isSubmitting() ? 'Enviando...' : 'Enviar solicitud' }}</span>
             </button>
           </div>
         </form>
@@ -207,24 +298,54 @@ export class RequestServiceModal {
   readonly professional = input.required<ProfessionalProfile>();
   readonly closed = output<void>();
 
+  readonly maxTitleLength = MAX_TITLE_LENGTH;
+  readonly maxDescriptionLength = MAX_DESCRIPTION_LENGTH;
+  readonly maxAddressLength = MAX_ADDRESS_LENGTH;
+  readonly minBudget = MIN_BUDGET;
+  readonly maxBudget = MAX_BUDGET;
+
+  private readonly now = new Date();
+  private readonly defaultSlot = new Date(this.now.getTime() + 60 * 60 * 1000);
+  readonly minDate = formatLocalDate(this.now);
+  readonly minTime = formatLocalTime(this.now);
+
+  readonly isSubmitting = signal(false);
   readonly pickedLocation = signal<MapCoordinate>(
     this.store.activeClient()?.location ?? { x: 45, y: 63 },
   );
   readonly attachedPhotos = signal<string[]>([WORK_SAMPLE_IMAGE]);
 
-  readonly form = this.fb.nonNullable.group({
-    title: ['', [Validators.required, Validators.minLength(6)]],
-    description: ['', [Validators.required, Validators.minLength(15)]],
-    district: [this.store.activeClient()?.district ?? 'Miraflores', [Validators.required]],
-    address: [
-      this.store.activeClient()?.address ?? 'Calle Schell 345, Dpto 502, Miraflores',
-      [Validators.required, Validators.minLength(6)],
-    ],
-    scheduledDate: ['2026-11-17', [Validators.required]],
-    scheduledTime: ['16:00', [Validators.required]],
-    urgency: ['prioritario' as UrgencyLevel, [Validators.required]],
-    proposedBudget: [120, [Validators.required, Validators.min(30)]],
-  });
+  readonly form = this.fb.nonNullable.group(
+    {
+      title: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(MAX_TITLE_LENGTH)]],
+      description: [
+        '',
+        [Validators.required, Validators.minLength(15), Validators.maxLength(MAX_DESCRIPTION_LENGTH)],
+      ],
+      district: [
+        this.store.activeClient()?.district ?? this.store.config().coverageZones[0] ?? 'Miraflores',
+        [Validators.required],
+      ],
+      address: [
+        this.store.activeClient()?.address ?? 'Calle Schell 345, Dpto 502, Miraflores',
+        [Validators.required, Validators.minLength(6), Validators.maxLength(MAX_ADDRESS_LENGTH)],
+      ],
+      scheduledDate: [formatLocalDate(this.defaultSlot), [Validators.required]],
+      scheduledTime: [formatLocalTime(this.defaultSlot), [Validators.required]],
+      urgency: ['prioritario' as UrgencyLevel, [Validators.required]],
+      proposedBudget: [
+        120,
+        [Validators.required, Validators.min(MIN_BUDGET), Validators.max(MAX_BUDGET)],
+      ],
+    },
+    { validators: [futureDateTimeValidator] },
+  );
+
+  blockInvalidNumberKeys(event: KeyboardEvent): void {
+    if (['-', '+', 'e', 'E'].includes(event.key)) {
+      event.preventDefault();
+    }
+  }
 
   onPhotoSelected(event: Event): void {
     const inputEl = event.target as HTMLInputElement;
@@ -234,27 +355,37 @@ export class RequestServiceModal {
   }
 
   submit(): void {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.isSubmitting()) {
       this.form.markAllAsTouched();
       return;
     }
     const v = this.form.getRawValue();
-    const created = this.store.createServiceRequest({
-      proId: this.professional().id,
-      title: v.title,
-      description: v.description,
-      district: v.district,
-      address: v.address,
-      clientLocation: this.pickedLocation(),
-      scheduledDate: v.scheduledDate,
-      scheduledTime: v.scheduledTime,
-      urgency: v.urgency,
-      proposedBudget: Number(v.proposedBudget),
-      photos: this.attachedPhotos(),
-    });
-    if (created) {
-      this.closed.emit();
-      this.router.navigateByUrl('/cliente/solicitudes');
-    }
+    this.isSubmitting.set(true);
+
+    this.store.createServiceRequest(
+      {
+        proId: this.professional().id,
+        title: v.title,
+        description: v.description,
+        district: v.district,
+        address: v.address,
+        clientLocation: this.pickedLocation(),
+        scheduledDate: v.scheduledDate,
+        scheduledTime: v.scheduledTime,
+        urgency: v.urgency,
+        proposedBudget: Number(v.proposedBudget),
+        photos: this.attachedPhotos(),
+      },
+      {
+        onSuccess: () => {
+          this.isSubmitting.set(false);
+          this.closed.emit();
+          this.router.navigateByUrl('/cliente/solicitudes');
+        },
+        onError: () => {
+          this.isSubmitting.set(false);
+        },
+      },
+    );
   }
 }
