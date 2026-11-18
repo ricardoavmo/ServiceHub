@@ -23,7 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Servicio que implementa la lógica de registro dual (Cliente o Técnico) y autenticación con emisión de JWT.
+ * Servicio que implementa la lógica de registro dual (Cliente o Técnico) y
+ * autenticación con emisión de JWT.
  */
 @Service
 @RequiredArgsConstructor
@@ -38,24 +39,27 @@ public class AuthService {
         private final JwtService jwtService;
         private final AuthenticationManager authenticationManager;
 
-    private static final java.util.Set<String> RESERVADOS =
-            java.util.Set.of("admin", "administrator", "root", "soporte", "servicehub", "sistema");
+        private static final java.util.Set<String> RESERVADOS = java.util.Set.of("admin", "administrator", "root",
+                        "soporte", "servicehub", "sistema");
 
-    private boolean isBlank(String s) {
-        return s == null || s.isBlank();
-    }
+        private boolean isBlank(String s) {
+                return s == null || s.isBlank();
+        }
 
-    private com.servicehub.model.Distrito resolverDistrito(String nombre) {
-        if (isBlank(nombre)) return null;
-        String clean = nombre.trim();
-        return distritoRepository.findByNombreIgnoreCase(clean)
-                .orElseGet(() -> distritoRepository.save(com.servicehub.model.Distrito.builder().nombre(clean).build()));
-    }
+        private com.servicehub.model.Distrito resolverDistrito(String nombre) {
+                if (isBlank(nombre))
+                        return null;
+                String clean = nombre.trim();
+                return distritoRepository.findByNombreIgnoreCase(clean)
+                                .orElseGet(() -> distritoRepository
+                                                .save(com.servicehub.model.Distrito.builder().nombre(clean).build()));
+        }
 
-    /**
-     * Registra un nuevo usuario con rol CLIENTE (inmediato) o TECNICO (queda en PENDIENTE hasta aprobación por ADMIN).
-     */
-    @Transactional
+        /**
+         * Registra un nuevo usuario con rol CLIENTE (inmediato) o TECNICO (queda en
+         * PENDIENTE hasta aprobación por ADMIN).
+         */
+        @Transactional
         public AuthResponse register(RegisterRequest request) {
                 String username = request.getUsername().trim().toLowerCase(java.util.Locale.ROOT);
                 if (RESERVADOS.contains(username)) {
@@ -66,7 +70,8 @@ public class AuthService {
                                         + "' ya se encuentra registrado");
                 }
 
-                // Determinar rol: si solicita TECNICO se asigna TECNICO; de lo contrario CLIENTE por defecto
+                // Determinar rol: si solicita TECNICO se asigna TECNICO; de lo contrario
+                // CLIENTE por defecto
                 Rol rolAsignado = Rol.CLIENTE;
                 if (request.getRol() != null && "TECNICO".equalsIgnoreCase(request.getRol().trim())) {
                         rolAsignado = Rol.TECNICO;
@@ -84,17 +89,22 @@ public class AuthService {
                 if (rolAsignado == Rol.TECNICO) {
                         // Flujo de registro de TÉCNICO (queda PENDIENTE)
                         if (request.getEspecialidadId() == null) {
-                                throw new IllegalArgumentException("La especialidad es obligatoria para registrarse como técnico");
+                                throw new IllegalArgumentException(
+                                                "La especialidad es obligatoria para registrarse como técnico");
                         }
                         Especialidad esp = especialidadRepository.findById(request.getEspecialidadId())
-                                        .orElseThrow(() -> new ResourceNotFoundException("Especialidad no encontrada id: " + request.getEspecialidadId()));
+                                        .orElseThrow(() -> new ResourceNotFoundException(
+                                                        "Especialidad no encontrada id: "
+                                                                        + request.getEspecialidadId()));
 
                         if (isBlank(request.getNombre()) || isBlank(request.getApellido())
                                         || isBlank(request.getDni()) || isBlank(request.getEmail())) {
-                                throw new IllegalArgumentException("Nombre, apellido, DNI y correo personal son obligatorios para registrarse como técnico");
+                                throw new IllegalArgumentException(
+                                                "Nombre, apellido, DNI y correo personal son obligatorios para registrarse como técnico");
                         }
                         if (tecnicoRepository.existsByDni(request.getDni().trim())) {
-                                throw new IllegalStateException("El DNI '" + request.getDni() + "' ya se encuentra registrado");
+                                throw new IllegalStateException(
+                                                "El DNI '" + request.getDni() + "' ya se encuentra registrado");
                         }
 
                         com.servicehub.model.Distrito distTec = resolverDistrito(request.getDistrito());
@@ -112,20 +122,24 @@ public class AuthService {
                                         .build();
                         tecnico.setVerificacion(com.servicehub.model.TecnicoVerificacion.builder()
                                         .tecnico(tecnico).approvalStatus("pendiente").build());
-                        if (distTec != null) tecnico.getDistritosCobertura().add(distTec);
+                        if (distTec != null)
+                                tecnico.getDistritosCobertura().add(distTec);
                         tecnico = tecnicoRepository.save(tecnico);
                         tecnicoId = tecnico.getId();
                         usuario.setTecnico(tecnico);
                 } else if (request.getNombre() != null && !request.getNombre().isBlank()) {
                         // Flujo de registro integral de CLIENTE
                         if (request.getDni() == null || request.getDni().isBlank()) {
-                                throw new IllegalArgumentException("El DNI es obligatorio para registrar el perfil de cliente");
+                                throw new IllegalArgumentException(
+                                                "El DNI es obligatorio para registrar el perfil de cliente");
                         }
                         if (clienteRepository.existsByDni(request.getDni().trim())) {
-                                throw new IllegalStateException("El DNI '" + request.getDni() + "' ya se encuentra registrado");
+                                throw new IllegalStateException(
+                                                "El DNI '" + request.getDni() + "' ya se encuentra registrado");
                         }
                         if (request.getEmail() == null || request.getEmail().isBlank()) {
-                                throw new IllegalArgumentException("El correo electrónico personal es obligatorio para registrar el perfil de cliente");
+                                throw new IllegalArgumentException(
+                                                "El correo electrónico personal es obligatorio para registrar el perfil de cliente");
                         }
                         String email = request.getEmail().trim();
                         if (clienteRepository.existsByEmail(email)) {
@@ -173,7 +187,8 @@ public class AuthService {
         }
 
         /**
-         * Valida credenciales con AuthenticationManager y emite un token JWT si son correctas.
+         * Valida credenciales con AuthenticationManager y emite un token JWT si son
+         * correctas.
          */
         @Transactional(readOnly = true)
         public AuthResponse login(LoginRequest request) {
@@ -193,11 +208,13 @@ public class AuthService {
                         authenticationManager.authenticate(
                                         new UsernamePasswordAuthenticationToken(username, request.getPassword()));
                 } catch (org.springframework.security.authentication.DisabledException e) {
-                        throw new org.springframework.security.authentication.BadCredentialsException("Credenciales inválidas");
+                        throw new org.springframework.security.authentication.BadCredentialsException(
+                                        "Credenciales inválidas");
                 }
 
                 Usuario usuario = usuarioRepository.findByUsername(username)
-                                .orElseThrow(() -> new IllegalStateException("Usuario no encontrado tras autenticación"));
+                                .orElseThrow(() -> new IllegalStateException(
+                                                "Usuario no encontrado tras autenticación"));
 
                 String jwtToken = jwtService.generateToken(usuario);
                 Long clienteId = usuario.getCliente() != null ? usuario.getCliente().getId() : null;
@@ -215,7 +232,8 @@ public class AuthService {
         }
 
         /**
-         * Obtiene los datos del usuario autenticado actual (para restaurar sesión o contexto en frontend).
+         * Obtiene los datos del usuario autenticado actual (para restaurar sesión o
+         * contexto en frontend).
          */
         @Transactional(readOnly = true)
         public AuthResponse getCurrentUser(String username) {

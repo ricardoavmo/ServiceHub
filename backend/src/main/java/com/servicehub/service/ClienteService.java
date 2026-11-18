@@ -13,7 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** Servicio de negocio para clientes: CRUD con baja lógica (soft delete) y validaciones de integridad. */
+/**
+ * Servicio de negocio para clientes: CRUD con baja lógica (soft delete) y
+ * validaciones de integridad.
+ */
 @Service
 @RequiredArgsConstructor
 public class ClienteService {
@@ -29,7 +32,9 @@ public class ClienteService {
         return listar(false);
     }
 
-    /** Lista clientes activos por defecto, o todos si se solicita incluir inactivos. */
+    /**
+     * Lista clientes activos por defecto, o todos si se solicita incluir inactivos.
+     */
     @Transactional(readOnly = true)
     public List<ClienteDTO> listar(boolean incluirInactivos) {
         if (incluirInactivos) {
@@ -44,7 +49,10 @@ public class ClienteService {
         return toDTO(findEntity(id));
     }
 
-    /** Registra un nuevo cliente validando unicidad de DNI y email. Si el usuario actual es CLIENTE, enlaza su perfil. */
+    /**
+     * Registra un nuevo cliente validando unicidad de DNI y email. Si el usuario
+     * actual es CLIENTE, enlaza su perfil.
+     */
     @Transactional
     public ClienteDTO crear(ClienteDTO dto) {
         if (clienteRepository.existsByDni(dto.getDni())) {
@@ -57,9 +65,10 @@ public class ClienteService {
         cliente.setActivo(true);
         Cliente guardado = clienteRepository.save(cliente);
 
-        // Si la petición proviene de un usuario autenticado con rol CLIENTE, vincular su perfil de usuario
-        org.springframework.security.core.Authentication auth =
-                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        // Si la petición proviene de un usuario autenticado con rol CLIENTE, vincular
+        // su perfil de usuario
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication();
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
             usuarioRepository.findByUsername(auth.getName()).ifPresent(usuario -> {
                 if (usuario.getRol() == com.servicehub.model.Rol.CLIENTE && usuario.getCliente() == null) {
@@ -72,11 +81,14 @@ public class ClienteService {
         return toDTO(guardado);
     }
 
-    /** Actualiza los datos de un cliente existente. Si quien llama es CLIENTE, valida que sea su propio perfil. */
+    /**
+     * Actualiza los datos de un cliente existente. Si quien llama es CLIENTE,
+     * valida que sea su propio perfil.
+     */
     @Transactional
     public ClienteDTO actualizar(Long id, ClienteDTO dto) {
-        org.springframework.security.core.Authentication auth =
-                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication();
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
             usuarioRepository.findByUsername(auth.getName()).ifPresent(usuario -> {
                 if (usuario.getRol() == com.servicehub.model.Rol.CLIENTE) {
@@ -98,7 +110,10 @@ public class ClienteService {
         return toDTO(clienteRepository.save(cliente));
     }
 
-    /** Baja lógica (Soft Delete): desactiva el cliente y revoca el acceso de su Usuario asociado. */
+    /**
+     * Baja lógica (Soft Delete): desactiva el cliente y revoca el acceso de su
+     * Usuario asociado.
+     */
     @Transactional
     public void eliminar(Long id) {
         Cliente cliente = findEntity(id);
@@ -111,7 +126,8 @@ public class ClienteService {
 
         if (tieneSolicitudesEnProceso) {
             throw new IllegalStateException(
-                    "No se puede desactivar el cliente id: " + id + " porque tiene solicitudes en proceso o pendientes");
+                    "No se puede desactivar el cliente id: " + id
+                            + " porque tiene solicitudes en proceso o pendientes");
         }
 
         cliente.setActivo(false);
@@ -124,7 +140,10 @@ public class ClienteService {
         });
     }
 
-    /** Reactiva un cliente previamente dado de baja y reactiva su Usuario vinculado si existe. */
+    /**
+     * Reactiva un cliente previamente dado de baja y reactiva su Usuario vinculado
+     * si existe.
+     */
     @Transactional
     public ClienteDTO reactivar(Long id) {
         Cliente cliente = findEntity(id);
@@ -179,9 +198,11 @@ public class ClienteService {
     }
 
     private com.servicehub.model.Distrito resolverDistrito(String nombre) {
-        if (nombre == null || nombre.isBlank()) return null;
+        if (nombre == null || nombre.isBlank())
+            return null;
         String clean = nombre.trim();
         return distritoRepository.findByNombreIgnoreCase(clean)
-                .orElseGet(() -> distritoRepository.save(com.servicehub.model.Distrito.builder().nombre(clean).build()));
+                .orElseGet(
+                        () -> distritoRepository.save(com.servicehub.model.Distrito.builder().nombre(clean).build()));
     }
 }
