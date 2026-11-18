@@ -192,15 +192,23 @@ public class ContratoFlowController {
     @PutMapping("/{id}/pagar")
     @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
     @Transactional(rollbackFor = Exception.class)
-    public ResponseEntity<SolicitudDTO.Response> pagar(@PathVariable Long id, @RequestBody Map<String, String> body) {
+    public ResponseEntity<SolicitudDTO.Response> pagar(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
         SolicitudServicio sol = solicitudService.findEntity(id);
+        boolean yaPagada = sol.getEstado() == EstadoSolicitud.PAGADA || sol.getEstado() == EstadoSolicitud.CALIFICADA;
+        if (yaPagada) {
+            return ResponseEntity.ok(solicitudService.toResponse(sol));
+        }
+
         sol.setEstado(EstadoSolicitud.PAGADA);
         PagoServicio pg = obtenerOCrearPago(sol);
-        pg.setMetodoPago(body.getOrDefault("paymentMethod", "Yape / Plin"));
+        String metodo = body != null ? body.getOrDefault("paymentMethod", "Yape / Plin") : "Yape / Plin";
+        pg.setMetodoPago(metodo);
         pg.setFechaPago(LocalDateTime.now());
         pg.setNumeroRecibo("REC-" + System.currentTimeMillis() % 1000000);
 
-        double base = sol.getMontoAcordado() != null ? sol.getMontoAcordado() : 0.0;
+        double base = sol.getMontoAcordado() != null
+                ? sol.getMontoAcordado()
+                : (sol.getPresupuestoPropuesto() != null ? sol.getPresupuestoPropuesto() : 0.0);
         double extra = pg.isAjusteExtraAprobado() && pg.getAjusteExtraMonto() != null ? pg.getAjusteExtraMonto() : 0.0;
         double gross = base + extra;
         double rate = pg.getTasaComision() != null ? pg.getTasaComision() : 12.0;
@@ -211,7 +219,7 @@ public class ContratoFlowController {
             billeteraRepo.save(TransaccionBilletera.builder()
                     .tecnico(sol.getTecnicoAsignado())
                     .type("ingreso")
-                    .description("Pago servicio " + (sol.getCodigo() != null ? sol.getCodigo() : "#" + id))
+                    .description("Pago servicio " + (sol.getCodigo() != null ? sol.getCodigo() : "#" + id) + " · " + sol.getTitulo())
                     .grossAmount(gross).commissionAmount(commission).netAmount(net)
                     .date(LocalDate.now().toString()).status("completado")
                     .build());

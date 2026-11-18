@@ -311,10 +311,12 @@ export class ProDashboard implements OnInit {
 
   ngOnInit(): void {
     this.store.syncContractsFromBackend();
+    this.store.syncWalletFromBackend();
   }
 
   refreshOffers(): void {
     this.store.syncContractsFromBackend();
+    this.store.syncWalletFromBackend();
   }
 
   readonly incomingOffers = computed(() =>

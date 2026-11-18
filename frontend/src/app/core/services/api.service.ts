@@ -95,6 +95,22 @@ export interface BackendSolicitudResponse {
   numeroRecibo?: string;
 }
 
+export interface BackendWalletTx {
+  id: number;
+  type: 'ingreso' | 'comision' | 'retiro';
+  description: string;
+  grossAmount: number;
+  commissionAmount: number;
+  netAmount: number;
+  date: string;
+  status: 'completado' | 'pendiente';
+}
+
+export interface BackendWalletResponse {
+  balance: number;
+  transactions: BackendWalletTx[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
@@ -195,12 +211,12 @@ export class ApiService {
     return this.http.get<unknown[]>(`${this.base}/contratos/${id}/chat`);
   }
 
-  getWallet(): Observable<{ balance: number; transactions: unknown[] }> {
-    return this.http.get<{ balance: number; transactions: unknown[] }>(`${this.base}/billetera/mis-movimientos`);
+  getWallet(): Observable<BackendWalletResponse> {
+    return this.http.get<BackendWalletResponse>(`${this.base}/billetera/mis-movimientos`);
   }
 
-  withdrawWallet(amount: number, accountAlias: string): Observable<unknown> {
-    return this.http.post(`${this.base}/billetera/retirar`, { amount, accountAlias });
+  withdrawWallet(amount: number, accountAlias: string): Observable<BackendWalletTx> {
+    return this.http.post<BackendWalletTx>(`${this.base}/billetera/retirar`, { amount, accountAlias });
   }
 
   getNotifications(role: string): Observable<unknown[]> {

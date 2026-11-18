@@ -138,7 +138,7 @@ export class ServiceHubStore {
   });
 
   readonly proWalletBalance = computed(() => {
-    const proId = this.activeProId();
+    const proId = this.activePro()?.id ?? this.activeProId();
     const total = this.walletTransactions()
       .filter((w) => w.proId === proId)
       .reduce((sum, w) => sum + w.netAmount, 0);
@@ -239,6 +239,7 @@ export class ServiceHubStore {
         if (resp.clienteId) this.activeClientId.set(String(resp.clienteId));
         if (resp.tecnicoId) this.activeProId.set(String(resp.tecnicoId));
         this.syncContractsFromBackend();
+        if (role === 'profesional') this.syncWalletFromBackend();
         this.pushToast('success', `Sesión iniciada como ${resp.nombre || resp.username}.`);
         onSuccess?.(role);
       },
@@ -259,6 +260,7 @@ export class ServiceHubStore {
     this.activeClientId.set('');
     this.activeProId.set('');
     this.contracts.set([]);
+    this.walletTransactions.set([]);
     this.pushToast('info', 'Sesión cerrada.');
   }
 
@@ -316,6 +318,9 @@ export class ServiceHubStore {
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && this.isAuthenticated()) {
           this.syncContractsFromBackend();
+          if (this.activeRole() === 'profesional') {
+            this.syncWalletFromBackend();
+          }
         }
       });
     }
@@ -332,6 +337,7 @@ export class ServiceHubStore {
           if (resp.clienteId) this.activeClientId.set(String(resp.clienteId));
           if (resp.tecnicoId) this.activeProId.set(String(resp.tecnicoId));
           this.syncContractsFromBackend();
+          if (role === 'profesional') this.syncWalletFromBackend();
         },
         error: () => {
           localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -441,6 +447,35 @@ export class ServiceHubStore {
         `${merged.code}: ${label}`,
       );
     }
+
+    if (role === 'profesional' && (merged.status === 'pagada' || merged.status === 'calificada')) {
+      this.syncWalletFromBackend();
+    }
+  }
+
+  syncWalletFromBackend(): void {
+    if (!isPlatformBrowser(this.platformId) || !localStorage.getItem(TOKEN_STORAGE_KEY)) return;
+    if (this.activeRole() !== 'profesional') return;
+    this.api.getWallet().subscribe({
+      next: (resp) => {
+        const proId = this.activeProId() || this.activePro()?.id || '';
+        const mapped: WalletTransaction[] = (resp.transactions ?? []).map((tx) => ({
+          id: String(tx.id),
+          proId,
+          type: tx.type,
+          description: tx.description,
+          grossAmount: Number(tx.grossAmount ?? 0),
+          commissionAmount: Number(tx.commissionAmount ?? 0),
+          netAmount: Number(tx.netAmount ?? 0),
+          date: tx.date,
+          status: tx.status,
+        }));
+        this.walletTransactions.set(mapped);
+      },
+      error: () => {
+        // Ignorar si no hay sesión técnica activa
+      },
+    });
   }
 
   syncContractsFromBackend(): void {
@@ -1340,7 +1375,11 @@ export class ServiceHubStore {
     const numericId = this.hasBackendAuth(contractId);
     if (numericId !== null) {
       this.api.payContract(numericId, payload.paymentMethod).subscribe({
-        next: () => {
+        next: (paidResp) => {
+          const paidMapped = this.mapBackendContract(paidResp);
+          this.contracts.update((list) =>
+            list.map((c) => (c.id === paidMapped.id ? { ...c, ...paidMapped } : c)),
+          );
           this.api
             .reviewFromClient(numericId, {
               rating: payload.rating,
@@ -1348,9 +1387,21 @@ export class ServiceHubStore {
               tags: payload.tags,
               recommended: payload.recommended,
             })
-            .subscribe({ error: () => {} });
+            .subscribe({
+              next: (ratedResp) => {
+                const ratedMapped = this.mapBackendContract(ratedResp);
+                this.contracts.update((list) =>
+                  list.map((c) => (c.id === ratedMapped.id ? { ...c, ...ratedMapped } : c)),
+                );
+              },
+              error: () => {},
+            });
         },
-        error: () => {},
+        error: (err) => {
+          const msg = err?.error?.message || 'No se pudo registrar el pago en el servidor.';
+          this.pushToast('error', msg);
+          this.syncContractsFromBackend();
+        },
       });
     }
 
@@ -1517,20 +1568,37 @@ export class ServiceHubStore {
   }
 
   withdrawFromWallet(amount: number, accountAlias: string): boolean {
-    if (amount <= 0 || amount > this.proWalletBalance()) {
+    if (!Number.isFinite(amount) || amount <= 0 || amount > this.proWalletBalance()) {
       this.pushToast('error', 'Monto inválido o saldo insuficiente para retiro.');
       return false;
     }
+
+    const hasToken = isPlatformBrowser(this.platformId) && !!localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (hasToken) {
+      this.api.withdrawWallet(amount, accountAlias).subscribe({
+        next: () => {
+          this.syncWalletFromBackend();
+          this.pushToast('success', `Retiro de S/ ${amount.toFixed(2)} procesado.`);
+        },
+        error: (err) => {
+          const msg = err?.error?.message || 'No se pudo procesar el retiro.';
+          this.pushToast('error', msg);
+        },
+      });
+      return true;
+    }
+
+    const proId = this.activePro()?.id ?? this.activeProId();
     this.walletTransactions.update((list) => [
       {
         id: `wt-${Date.now()}`,
-        proId: this.activeProId(),
+        proId,
         type: 'retiro',
         description: `Retiro a ${accountAlias}`,
-        grossAmount: amount,
+        grossAmount: -amount,
         commissionAmount: 0,
         netAmount: -amount,
-        date: '2026-11-17',
+        date: new Date().toISOString().slice(0, 10),
         status: 'completado',
       },
       ...list,
