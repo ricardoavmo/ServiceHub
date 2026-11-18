@@ -147,11 +147,23 @@ public class ClienteService {
 
     /** Convierte entidad Cliente a DTO de transferencia. */
     private ClienteDTO toDTO(Cliente c) {
+        java.util.List<Long> favIds = c.getFavoritos() != null
+                ? c.getFavoritos().stream().map(com.servicehub.model.Tecnico::getId).toList()
+                : java.util.List.of();
         return ClienteDTO.builder()
                 .id(c.getId()).nombre(c.getNombre()).apellido(c.getApellido())
                 .dni(c.getDni()).email(c.getEmail()).telefono(c.getTelefono())
                 .direccion(c.getDireccion()).distrito(c.getDistrito())
                 .activo(c.isActivo())
+                .accountStatus(c.getAccountStatus())
+                .calificacion(c.getCalificacion())
+                .reviewCount(c.getReviewCount())
+                .coordX(c.getCoordX())
+                .coordY(c.getCoordY())
+                .emailVerified(c.isEmailVerified())
+                .phoneVerified(c.isPhoneVerified())
+                .joinedAt(c.getJoinedAt())
+                .favoriteProIds(favIds)
                 .build();
     }
 

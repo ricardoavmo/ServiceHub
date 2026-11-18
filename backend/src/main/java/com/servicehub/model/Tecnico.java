@@ -70,6 +70,73 @@ public class Tecnico {
     @Builder.Default
     private Integer serviciosCompletados = 0;
 
+    @Column(length = 500)
+    private String avatarUrl;
+
+    @Column(length = 1000)
+    private String bio;
+
+    @Builder.Default
+    private Integer aniosExperiencia = 1;
+
+    @Builder.Default
+    private Double tarifaBase = 60.0;
+
+    @Column(length = 120)
+    @Builder.Default
+    private String horario = "Lun a Sáb · 08:00 - 19:00";
+
+    @Column(length = 500)
+    private String coverageDistricts; // separados por coma
+
+    @Column(length = 300)
+    private String especialidadesAdicionales; // separados por coma
+
+    @Builder.Default
+    private Double coordX = 45.0;
+
+    @Builder.Default
+    private Double coordY = 55.0;
+
+    @Builder.Default
+    private boolean verificadoPorHub = false;
+
+    @Builder.Default
+    private Integer porcentajeRecomendacion = 100;
+
+    @Builder.Default
+    private boolean availableNow = true;
+
+    @Column(length = 20)
+    @Builder.Default
+    private String approvalStatus = "aprobado"; // pendiente, aprobado, rechazado, mas_info
+
+    @Column(length = 500)
+    private String approvalNote;
+
+    @Column(length = 20)
+    @Builder.Default
+    private String accountStatus = "activo"; // activo, suspendido, bloqueado
+
+    // Documentos de verificación
+    @Column(length = 300)
+    private String dniUrl;
+    @Builder.Default
+    private boolean dniVerified = false;
+    @Column(length = 300)
+    private String policeRecordUrl;
+    @Builder.Default
+    private boolean policeRecordVerified = false;
+    @Column(length = 300)
+    private String specialtyCertUrl;
+    @Builder.Default
+    private boolean specialtyCertVerified = false;
+    @Column(length = 300)
+    private String selfieUrl;
+
+    @Column(length = 20)
+    private String joinedAt;
+
     @JsonIgnore
     @OneToMany(mappedBy = "tecnicoAsignado")
     @Builder.Default

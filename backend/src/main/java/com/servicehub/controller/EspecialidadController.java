@@ -14,7 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** Controlador REST para especialidades: consulta y creación en /api/especialidades. */
+/**
+ * Controlador REST para especialidades: consulta y creación en
+ * /api/especialidades.
+ */
 @RestController
 @RequestMapping("/api/especialidades")
 @RequiredArgsConstructor
@@ -22,9 +25,11 @@ public class EspecialidadController {
 
     private final EspecialidadRepository especialidadRepository;
 
-    /** GET /api/especialidades → lista todas las especialidades. */
+    /**
+     * GET /api/especialidades → lista todas las especialidades (público para
+     * catálogo).
+     */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
     public List<Especialidad> listar() {
         return especialidadRepository.findAll();
     }

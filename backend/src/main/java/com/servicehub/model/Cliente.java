@@ -55,6 +55,41 @@ public class Cliente {
     @Builder.Default
     private boolean activo = true;
 
+    @Column(length = 20)
+    @Builder.Default
+    private String accountStatus = "activo";
+
+    @Builder.Default
+    private Double calificacion = 5.0;
+
+    @Builder.Default
+    private Integer reviewCount = 0;
+
+    @Builder.Default
+    private Double coordX = 46.0;
+
+    @Builder.Default
+    private Double coordY = 58.0;
+
+    @Builder.Default
+    private boolean emailVerified = true;
+
+    @Builder.Default
+    private boolean phoneVerified = true;
+
+    @Column(length = 20)
+    private String joinedAt;
+
+    @JsonIgnore
+    @jakarta.persistence.ManyToMany
+    @jakarta.persistence.JoinTable(
+            name = "cliente_favoritos",
+            joinColumns = @jakarta.persistence.JoinColumn(name = "cliente_id"),
+            inverseJoinColumns = @jakarta.persistence.JoinColumn(name = "tecnico_id")
+    )
+    @Builder.Default
+    private java.util.Set<Tecnico> favoritos = new java.util.HashSet<>();
+
     @JsonIgnore
     @OneToMany(mappedBy = "cliente")
     @Builder.Default

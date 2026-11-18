@@ -10,7 +10,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** DTO de transferencia para Tecnico: creación (POST), actualización (PUT) y respuesta (GET). */
+import java.util.List;
+
+/**
+ * DTO de transferencia para Tecnico: creación (POST), actualización (PUT) y
+ * respuesta (GET).
+ */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -34,9 +39,36 @@ public class TecnicoDTO {
     private Long especialidadId;
     private String especialidadNombre; // solo lectura
 
-    private String estado; // DISPONIBLE, OCUPADO, INACTIVO
+    private String estado; // DISPONIBLE, OCUPADO, INACTIVO, PENDIENTE
 
     @NotBlank
     private String distrito;
     private Double calificacion;
+    private Integer serviciosCompletados;
+
+    // Campos extendidos para frontend
+    private String avatarUrl;
+    private String bio;
+    private Integer aniosExperiencia;
+    private Double tarifaBase;
+    private String horario;
+    private List<String> coverageDistricts;
+    private List<String> especialidadesAdicionales;
+    private Double coordX;
+    private Double coordY;
+    private boolean verificadoPorHub;
+    private Integer porcentajeRecomendacion;
+    private boolean availableNow;
+    private String approvalStatus;
+    private String approvalNote;
+    private String accountStatus;
+
+    private String dniUrl;
+    private boolean dniVerified;
+    private String policeRecordUrl;
+    private boolean policeRecordVerified;
+    private String specialtyCertUrl;
+    private boolean specialtyCertVerified;
+    private String selfieUrl;
+    private String joinedAt;
 }

@@ -1,4 +1,8 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { ApiService, BackendSolicitudResponse, BackendTecnicoDTO } from './api.service';
+import { WsService } from './ws.service';
+import { TOKEN_STORAGE_KEY } from '../interceptors/auth.interceptor';
 import {
   AppNotification,
   AuditLogEntry,
@@ -55,12 +59,22 @@ export interface ToastMessage {
 
 @Injectable({ providedIn: 'root' })
 export class ServiceHubStore {
+  private readonly api = inject(ApiService);
+  private readonly ws = inject(WsService);
+  private readonly platformId = inject(PLATFORM_ID);
+
   readonly activeRole = signal<UserRole>('cliente');
   readonly activeClientId = signal<string>('cli-1');
   readonly activeProId = signal<string>('pro-1');
   readonly isAuthenticated = signal<boolean>(true);
   readonly currentUserName = signal<string>('Valeria Mendoza Castro');
   readonly isLoadingCatalog = signal<boolean>(false);
+
+  constructor() {
+    if (isPlatformBrowser(this.platformId)) {
+      this.bootstrapFromBackend();
+    }
+  }
 
   readonly config = signal<PlatformConfig>(INITIAL_CONFIG);
   readonly professionals = signal<ProfessionalProfile[]>(INITIAL_PROFESSIONALS);
@@ -204,6 +218,200 @@ export class ServiceHubStore {
     this.isAuthenticated.set(true);
     this.switchRole(role);
     this.pushToast('success', `Sesión iniciada como ${role} (${email}).`);
+  }
+
+  loginWithBackend(username: string, password: string, fallbackRole: UserRole): void {
+    this.api.login(username, password).subscribe({
+      next: (resp) => {
+        if (isPlatformBrowser(this.platformId) && resp.token) {
+          localStorage.setItem(TOKEN_STORAGE_KEY, resp.token);
+        }
+        const role: UserRole =
+          resp.rol === 'ADMIN' ? 'admin' : resp.rol === 'TECNICO' ? 'profesional' : 'cliente';
+        this.isAuthenticated.set(true);
+        this.activeRole.set(role);
+        this.currentUserName.set(resp.nombre || resp.username);
+        if (resp.clienteId) this.activeClientId.set(String(resp.clienteId));
+        if (resp.tecnicoId) this.activeProId.set(String(resp.tecnicoId));
+        this.syncContractsFromBackend();
+        this.pushToast('success', `Sesión iniciada con Spring Boot como ${resp.nombre || resp.username}.`);
+      },
+      error: () => {
+        this.loginDemo(fallbackRole, username);
+      },
+    });
+  }
+
+  logout(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+    this.isAuthenticated.set(false);
+  }
+
+  private bootstrapFromBackend(): void {
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (token) {
+      this.api.me().subscribe({
+        next: (resp) => {
+          const role: UserRole =
+            resp.rol === 'ADMIN' ? 'admin' : resp.rol === 'TECNICO' ? 'profesional' : 'cliente';
+          this.isAuthenticated.set(true);
+          this.activeRole.set(role);
+          this.currentUserName.set(resp.nombre || resp.username);
+          if (resp.clienteId) this.activeClientId.set(String(resp.clienteId));
+          if (resp.tecnicoId) this.activeProId.set(String(resp.tecnicoId));
+          this.syncContractsFromBackend();
+        },
+        error: () => {
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
+        },
+      });
+    }
+
+    this.api.getAvailablePros().subscribe({
+      next: (pros) => {
+        if (pros.length > 0) {
+          const mapped = pros.map((p) => this.mapBackendPro(p));
+          this.professionals.update((existing) => {
+            const existingIds = new Set(mapped.map((m) => m.id));
+            return [...mapped, ...existing.filter((e) => !existingIds.has(e.id))];
+          });
+        }
+      },
+      error: () => {
+        // Backend offline: mantener datos semilla locales
+      },
+    });
+  }
+
+  syncContractsFromBackend(): void {
+    this.api.getMyContracts().subscribe({
+      next: (list) => {
+        if (list.length > 0) {
+          const mapped = list.map((s) => this.mapBackendContract(s));
+          mapped.forEach((c) => {
+            this.ws.subscribe(`/topic/contratos/${c.id}/chat`, (msg: unknown) => {
+              const m = msg as { id?: number; senderRole: UserRole; senderName: string; text: string; timestamp?: string };
+              this.chats.update((prev) => [
+                ...prev,
+                {
+                  id: String(m.id ?? Date.now()),
+                  contractId: c.id,
+                  senderRole: m.senderRole,
+                  senderName: m.senderName,
+                  text: m.text,
+                  timestamp: m.timestamp ?? new Date().toISOString(),
+                },
+              ]);
+            });
+          });
+          this.contracts.update((existing) => {
+            const ids = new Set(mapped.map((m) => m.id));
+            return [...mapped, ...existing.filter((e) => !ids.has(e.id))];
+          });
+        }
+      },
+      error: () => {
+        // Ignorar si no hay sesión backend
+      },
+    });
+  }
+
+  private mapBackendPro(t: BackendTecnicoDTO): ProfessionalProfile {
+    return {
+      id: String(t.id),
+      name: `${t.nombre} ${t.apellido}`.trim(),
+      email: t.email ?? '',
+      phone: t.telefono ?? '',
+      avatarUrl: t.avatarUrl ?? '/assets/images/pro_gasfitero_1794952087926.jpg',
+      specialties: [t.especialidadNombre ?? 'General', ...(t.especialidadesAdicionales ?? [])],
+      primarySpecialty: t.especialidadNombre ?? 'General',
+      yearsExperience: t.aniosExperiencia ?? 3,
+      verifiedByHub: t.verificadoPorHub ?? false,
+      approvalStatus: (t.approvalStatus as ProApprovalStatus) ?? 'aprobado',
+      approvalNote: t.approvalNote,
+      accountStatus: (t.accountStatus as 'activo' | 'suspendido' | 'bloqueado') ?? 'activo',
+      availableNow: t.availableNow ?? t.estado === 'DISPONIBLE',
+      rating: t.calificacion ?? 5.0,
+      reviewCount: 0,
+      recommendPercent: t.porcentajeRecomendacion ?? 100,
+      completedJobs: t.serviciosCompletados ?? 0,
+      baseRate: t.tarifaBase ?? 75,
+      coverageDistricts: t.coverageDistricts?.length ? t.coverageDistricts : [t.distrito],
+      primaryDistrict: t.distrito,
+      location: { x: t.coordX ?? 45, y: t.coordY ?? 55 },
+      bio: t.bio ?? 'Profesional verificado en ServiceHub.',
+      schedule: t.horario ?? 'Lun a Sáb · 08:00 - 19:00',
+      documents: {
+        dniUrl: t.dniUrl ?? 'DNI.pdf',
+        dniVerified: t.dniVerified ?? false,
+        policeRecordUrl: t.policeRecordUrl ?? 'Antecedentes.pdf',
+        policeRecordVerified: t.policeRecordVerified ?? false,
+        specialtyCertUrl: t.specialtyCertUrl ?? 'Certificado.pdf',
+        specialtyCertVerified: t.specialtyCertVerified ?? false,
+        selfieUrl: t.selfieUrl ?? '/assets/images/pro_gasfitero_1794952087926.jpg',
+      },
+      portfolio: [],
+      reviews: [],
+      joinedAt: t.joinedAt ?? '2026-11-17',
+    };
+  }
+
+  private mapBackendContract(s: BackendSolicitudResponse): ServiceContract {
+    const statusMap: Record<string, ContractStatus> = {
+      SOLICITADA: 'enviada',
+      NEGOCIACION: 'negociacion',
+      ASIGNADA: 'aceptada',
+      EN_CAMINO: 'en_camino',
+      EN_PROCESO: 'en_ejecucion',
+      COMPLETADA: 'completada',
+      PAGADA: 'pagada',
+      CALIFICADA: 'calificada',
+      CANCELADA: 'cancelada',
+      EN_DISPUTA: 'en_disputa',
+    };
+    return {
+      id: String(s.id),
+      code: s.codigo ?? `SH-${s.id}`,
+      clientId: String(s.clienteId),
+      clientName: s.clienteNombre,
+      proId: s.tecnicoAsignadoId ? String(s.tecnicoAsignadoId) : '',
+      proName: s.tecnicoNombre ?? 'Por asignar',
+      proSpecialty: s.especialidadNombre,
+      proAvatarUrl: '/assets/images/pro_gasfitero_1794952087926.jpg',
+      title: s.titulo,
+      description: s.descripcion,
+      district: s.distrito,
+      address: s.direccionServicio,
+      clientLocation: { x: s.coordClienteX ?? 45, y: s.coordClienteY ?? 63 },
+      proCurrentLocation: { x: s.coordProX ?? 42, y: s.coordProY ?? 58 },
+      routeProgress: s.progresoRuta ?? 0,
+      etaMinutes: s.etaMinutos ?? 0,
+      scheduledDate: s.fechaProgramada ?? '2026-11-18',
+      scheduledTime: s.horaProgramada ?? '10:00',
+      urgency: (s.prioridad?.toLowerCase() as UrgencyLevel) ?? 'normal',
+      proposedBudget: s.presupuestoPropuesto ?? 80,
+      agreedAmount: s.montoAcordado ?? s.presupuestoPropuesto ?? 80,
+      extraAdjustmentAmount: s.ajusteExtraMonto ?? 0,
+      extraAdjustmentApproved: s.ajusteExtraAprobado ?? false,
+      extraAdjustmentReason: s.ajusteExtraMotivo,
+      commissionRate: s.tasaComision ?? 12,
+      status: statusMap[s.estado] ?? 'enviada',
+      verificationCode: s.codigoVerificacion ?? '1234',
+      problemPhotos: s.fotoUrl ? [s.fotoUrl] : [],
+      beforePhotos: [],
+      afterPhotos: [],
+      checklist: [],
+      materials: [],
+      executionNotes: s.notasEjecucion ?? '',
+      negotiationHistory: [],
+      paymentMethod: s.metodoPago as PaymentMethod | undefined,
+      paidAt: s.fechaPago,
+      receiptNumber: s.numeroRecibo,
+      timeline: [],
+      createdAt: s.fechaSolicitud,
+    };
   }
 
   registerClient(payload: {

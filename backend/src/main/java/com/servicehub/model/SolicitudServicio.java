@@ -78,11 +78,68 @@ public class SolicitudServicio {
     @Column(length = 500)
     private String fotoUrl;
 
+    // --- Campos extendidos de Contrato (Frontend ServiceContract) ---
+    @Column(length = 30)
+    private String codigo; // ej. SH-2026-001
+
+    @Column(length = 20)
+    private String fechaProgramada;
+
+    @Column(length = 20)
+    private String horaProgramada;
+
+    private Double presupuestoPropuesto;
+    private Double montoAcordado;
+    @Builder.Default
+    private Double ajusteExtraMonto = 0.0;
+    @Builder.Default
+    private boolean ajusteExtraAprobado = false;
+    @Column(length = 500)
+    private String ajusteExtraMotivo;
+
+    @Builder.Default
+    private Double tasaComision = 12.0;
+
+    @Column(length = 10)
+    private String codigoVerificacion; // PIN 4 dígitos
+
+    @Column(length = 2000)
+    private String notasEjecucion;
+
+    // Tracking en ruta
+    @Builder.Default
+    private Double coordClienteX = 45.0;
+    @Builder.Default
+    private Double coordClienteY = 63.0;
+    @Builder.Default
+    private Double coordProX = 42.0;
+    @Builder.Default
+    private Double coordProY = 58.0;
+    @Builder.Default
+    private Integer progresoRuta = 0;
+    @Builder.Default
+    private Integer etaMinutos = 0;
+
+    // Pago
+    @Column(length = 50)
+    private String metodoPago;
+    private LocalDateTime fechaPago;
+    @Column(length = 50)
+    private String numeroRecibo;
+
+    // Fotos múltiples separadas por coma o JSON simple
+    @Column(length = 2000)
+    private String fotosAntes;
+    @Column(length = 2000)
+    private String fotosDespues;
+
     @PrePersist
     public void prePersist() {
         if (fechaSolicitud == null)
             fechaSolicitud = LocalDateTime.now();
         if (estado == null)
             estado = EstadoSolicitud.SOLICITADA;
+        if (codigoVerificacion == null)
+            codigoVerificacion = String.valueOf(1000 + new java.util.Random().nextInt(9000));
     }
 }

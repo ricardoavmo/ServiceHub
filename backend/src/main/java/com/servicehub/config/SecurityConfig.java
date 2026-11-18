@@ -43,8 +43,15 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Reglas de autorización de endpoints
                 .authorizeHttpRequests(auth -> auth
-                        // Rutas públicas: Raíz (bienvenida), Autenticación y Consola H2
-                        .requestMatchers("/", "/h2-console/**", "/api/auth/**").permitAll()
+                        // Rutas públicas: Raíz, Autenticación, Consola H2, WebSockets, Uploads y Catálogo público
+                        .requestMatchers("/", "/h2-console/**", "/api/auth/**", "/ws/**", "/uploads/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                "/api/tecnicos/disponibles",
+                                "/api/tecnicos/calificacion-minima",
+                                "/api/tecnicos/*",
+                                "/api/tecnicos/*/portafolio",
+                                "/api/especialidades",
+                                "/api/config/public").permitAll()
                         // Cualquier otra ruta requiere autenticación mediante Token JWT válido
                         .anyRequest().authenticated()
                 )

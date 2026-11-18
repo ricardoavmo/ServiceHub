@@ -39,6 +39,12 @@ public class SolicitudDTO {
         private Long clienteId;
         @NotNull
         private Long especialidadRequeridaId;
+
+        // Campos opcionales para flujo extendido desde frontend
+        private Long tecnicoId;
+        private String fechaProgramada;
+        private String horaProgramada;
+        private Double presupuestoPropuesto;
     }
 
     /** Respuesta completa de una solicitud (lectura). */
@@ -68,6 +74,28 @@ public class SolicitudDTO {
         private String tecnicoTelefono;
         private String diagnostico;
         private String fotoUrl;
+
+        // Campos extendidos de Contrato
+        private String codigo;
+        private String fechaProgramada;
+        private String horaProgramada;
+        private Double presupuestoPropuesto;
+        private Double montoAcordado;
+        private Double ajusteExtraMonto;
+        private boolean ajusteExtraAprobado;
+        private String ajusteExtraMotivo;
+        private Double tasaComision;
+        private String codigoVerificacion;
+        private String notasEjecucion;
+        private Double coordClienteX;
+        private Double coordClienteY;
+        private Double coordProX;
+        private Double coordProY;
+        private Integer progresoRuta;
+        private Integer etaMinutos;
+        private String metodoPago;
+        private LocalDateTime fechaPago;
+        private String numeroRecibo;
     }
 
     /** Datos para asignación manual de un técnico a una solicitud. */

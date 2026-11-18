@@ -36,24 +36,21 @@ public class TecnicoController {
         return ResponseEntity.ok(tecnicoService.listar(incluirInactivos));
     }
 
-    /** GET /api/tecnicos/disponibles → lista técnicos disponibles (accesible por cualquier rol autenticado). */
+    /** GET /api/tecnicos/disponibles → lista técnicos disponibles (público para catálogo). */
     @GetMapping("/disponibles")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
     public ResponseEntity<List<TecnicoDTO>> listarDisponibles() {
         return ResponseEntity.ok(tecnicoService.listarDisponibles());
     }
 
     /** GET /api/tecnicos/calificacion-minima?min=4.5 → Consulta JPQL de técnicos disponibles por calificación. */
     @GetMapping("/calificacion-minima")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
     public ResponseEntity<List<TecnicoDTO>> buscarPorCalificacionMinima(
             @RequestParam(defaultValue = "4.0") Double min) {
         return ResponseEntity.ok(tecnicoService.buscarPorCalificacionMinima(min));
     }
 
-    /** GET /api/tecnicos/{id} → obtiene un técnico por ID. */
+    /** GET /api/tecnicos/{id} → obtiene un técnico por ID (público para detalle de catálogo). */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
     public ResponseEntity<TecnicoDTO> obtener(@PathVariable Long id) {
         return ResponseEntity.ok(tecnicoService.obtenerPorId(id));
     }
@@ -106,5 +103,12 @@ public class TecnicoController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<TecnicoDTO> reactivar(@PathVariable Long id) {
         return ResponseEntity.ok(tecnicoService.reactivar(id));
+    }
+
+    /** PATCH /api/tecnicos/{id}/disponibilidad → alterna disponibilidad inmediata del técnico. */
+    @PatchMapping("/{id}/disponibilidad")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    public ResponseEntity<TecnicoDTO> toggleDisponibilidad(@PathVariable Long id) {
+        return ResponseEntity.ok(tecnicoService.toggleDisponibilidad(id));
     }
 }

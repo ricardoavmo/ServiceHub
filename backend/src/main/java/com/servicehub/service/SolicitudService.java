@@ -128,12 +128,26 @@ public class SolicitudService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Especialidad no encontrada id: " + dto.getEspecialidadRequeridaId()));
 
+        Tecnico tecnicoPreferido = dto.getTecnicoId() != null
+                ? tecnicoRepository.findById(dto.getTecnicoId()).orElse(null)
+                : null;
+
         SolicitudServicio solicitud = SolicitudServicio.builder()
                 .titulo(dto.getTitulo()).descripcion(dto.getDescripcion())
                 .direccionServicio(dto.getDireccionServicio()).distrito(dto.getDistrito())
                 .prioridad(dto.getPrioridad()).estado(EstadoSolicitud.SOLICITADA)
                 .fechaSolicitud(LocalDateTime.now())
                 .cliente(cliente).especialidadRequerida(esp)
+                .tecnicoAsignado(tecnicoPreferido)
+                .fechaProgramada(dto.getFechaProgramada())
+                .horaProgramada(dto.getHoraProgramada())
+                .presupuestoPropuesto(dto.getPresupuestoPropuesto())
+                .montoAcordado(dto.getPresupuestoPropuesto())
+                .coordClienteX(cliente.getCoordX())
+                .coordClienteY(cliente.getCoordY())
+                .coordProX(tecnicoPreferido != null ? tecnicoPreferido.getCoordX() : 42.0)
+                .coordProY(tecnicoPreferido != null ? tecnicoPreferido.getCoordY() : 58.0)
+                .codigo("SH-2026-" + String.format("%04d", (int) (System.currentTimeMillis() % 10000)))
                 .build();
         return toResponse(solicitudRepository.save(solicitud));
     }
@@ -448,7 +462,7 @@ public class SolicitudService {
         return toResponse(solicitudRepository.save(sol));
     }
 
-    private SolicitudDTO.Response toResponse(SolicitudServicio s) {
+    public SolicitudDTO.Response toResponse(SolicitudServicio s) {
         return SolicitudDTO.Response.builder()
                 .id(s.getId()).titulo(s.getTitulo()).descripcion(s.getDescripcion())
                 .direccionServicio(s.getDireccionServicio()).distrito(s.getDistrito())
@@ -467,6 +481,26 @@ public class SolicitudService {
                 .tecnicoTelefono(s.getTecnicoAsignado() != null ? s.getTecnicoAsignado().getTelefono() : null)
                 .diagnostico(s.getDiagnostico())
                 .fotoUrl(s.getFotoUrl())
+                .codigo(s.getCodigo())
+                .fechaProgramada(s.getFechaProgramada())
+                .horaProgramada(s.getHoraProgramada())
+                .presupuestoPropuesto(s.getPresupuestoPropuesto())
+                .montoAcordado(s.getMontoAcordado())
+                .ajusteExtraMonto(s.getAjusteExtraMonto())
+                .ajusteExtraAprobado(s.isAjusteExtraAprobado())
+                .ajusteExtraMotivo(s.getAjusteExtraMotivo())
+                .tasaComision(s.getTasaComision())
+                .codigoVerificacion(s.getCodigoVerificacion())
+                .notasEjecucion(s.getNotasEjecucion())
+                .coordClienteX(s.getCoordClienteX())
+                .coordClienteY(s.getCoordClienteY())
+                .coordProX(s.getCoordProX())
+                .coordProY(s.getCoordProY())
+                .progresoRuta(s.getProgresoRuta())
+                .etaMinutos(s.getEtaMinutos())
+                .metodoPago(s.getMetodoPago())
+                .fechaPago(s.getFechaPago())
+                .numeroRecibo(s.getNumeroRecibo())
                 .build();
     }
 }

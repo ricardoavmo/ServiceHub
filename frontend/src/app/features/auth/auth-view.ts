@@ -538,7 +538,8 @@ export class AuthView {
       return;
     }
     const role = this.selectedRole();
-    this.store.loginDemo(role, this.loginForm.controls.email.value);
+    const { email, password } = this.loginForm.getRawValue();
+    this.store.loginWithBackend(email, password, role);
     const route = role === 'cliente' ? '/cliente' : role === 'profesional' ? '/profesional' : '/admin';
     this.router.navigateByUrl(route);
   }

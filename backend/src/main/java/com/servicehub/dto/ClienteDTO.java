@@ -45,6 +45,16 @@ public class ClienteDTO {
     @Builder.Default
     private Boolean activo = true;
 
+    private String accountStatus;
+    private Double calificacion;
+    private Integer reviewCount;
+    private Double coordX;
+    private Double coordY;
+    private boolean emailVerified;
+    private boolean phoneVerified;
+    private String joinedAt;
+    private java.util.List<Long> favoriteProIds;
+
     public boolean isActivo() {
         return activo != null && activo;
     }

@@ -114,6 +114,19 @@ public class TecnicoService {
         if (dto.getTelefono() != null) tecnico.setTelefono(dto.getTelefono());
         if (dto.getEmail() != null) tecnico.setEmail(dto.getEmail());
         if (dto.getDistrito() != null) tecnico.setDistrito(dto.getDistrito());
+        if (dto.getBio() != null) tecnico.setBio(dto.getBio());
+        if (dto.getHorario() != null) tecnico.setHorario(dto.getHorario());
+        if (dto.getTarifaBase() != null) tecnico.setTarifaBase(dto.getTarifaBase());
+        if (dto.getAniosExperiencia() != null) tecnico.setAniosExperiencia(dto.getAniosExperiencia());
+        if (dto.getAvatarUrl() != null) tecnico.setAvatarUrl(dto.getAvatarUrl());
+        if (dto.getCoordX() != null) tecnico.setCoordX(dto.getCoordX());
+        if (dto.getCoordY() != null) tecnico.setCoordY(dto.getCoordY());
+        if (dto.getCoverageDistricts() != null) {
+            tecnico.setCoverageDistricts(String.join(",", dto.getCoverageDistricts()));
+        }
+        if (dto.getEspecialidadesAdicionales() != null) {
+            tecnico.setEspecialidadesAdicionales(String.join(",", dto.getEspecialidadesAdicionales()));
+        }
 
         // Solo administradores pueden calibrar la calificación directamente
         if (esAdmin && dto.getCalificacion() != null) {
@@ -137,6 +150,9 @@ public class TecnicoService {
             throw new IllegalStateException("El técnico id: " + id + " no está pendiente de aprobación");
         }
         t.setEstado(EstadoTecnico.DISPONIBLE);
+        t.setApprovalStatus("aprobado");
+        t.setVerificadoPorHub(true);
+        t.setAvailableNow(true);
         usuarioRepository.findByTecnicoId(id).ifPresent(u -> {
             u.setActivo(true);
             usuarioRepository.save(u);
@@ -152,6 +168,7 @@ public class TecnicoService {
             throw new IllegalStateException("El técnico id: " + id + " no está pendiente de aprobación");
         }
         t.setEstado(EstadoTecnico.INACTIVO);
+        t.setApprovalStatus("rechazado");
         return toDTO(tecnicoRepository.save(t));
     }
 
@@ -195,6 +212,14 @@ public class TecnicoService {
         return toDTO(tecnicoRepository.save(tecnico));
     }
 
+    /** Cambia la disponibilidad inmediata (availableNow) del técnico. */
+    @Transactional
+    public TecnicoDTO toggleDisponibilidad(Long id) {
+        Tecnico t = findEntity(id);
+        t.setAvailableNow(!t.isAvailableNow());
+        return toDTO(tecnicoRepository.save(t));
+    }
+
     /** Busca la entidad Tecnico por ID o lanza ResourceNotFoundException. */
     public Tecnico findEntity(Long id) {
         return tecnicoRepository.findById(id)
@@ -202,12 +227,33 @@ public class TecnicoService {
     }
 
     /** Convierte entidad Tecnico a DTO de transferencia. */
-    private TecnicoDTO toDTO(Tecnico t) {
+    public TecnicoDTO toDTO(Tecnico t) {
+        List<String> distritos = t.getCoverageDistricts() != null && !t.getCoverageDistricts().isBlank()
+                ? java.util.Arrays.stream(t.getCoverageDistricts().split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList()
+                : (t.getDistrito() != null ? List.of(t.getDistrito()) : List.of());
+        List<String> extraEsp = t.getEspecialidadesAdicionales() != null && !t.getEspecialidadesAdicionales().isBlank()
+                ? java.util.Arrays.stream(t.getEspecialidadesAdicionales().split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList()
+                : List.of();
         return TecnicoDTO.builder()
                 .id(t.getId()).nombre(t.getNombre()).apellido(t.getApellido()).dni(t.getDni())
                 .telefono(t.getTelefono()).email(t.getEmail())
                 .especialidadId(t.getEspecialidad().getId()).especialidadNombre(t.getEspecialidad().getNombre())
                 .estado(t.getEstado().name()).distrito(t.getDistrito()).calificacion(t.getCalificacion())
+                .serviciosCompletados(t.getServiciosCompletados())
+                .avatarUrl(t.getAvatarUrl()).bio(t.getBio())
+                .aniosExperiencia(t.getAniosExperiencia()).tarifaBase(t.getTarifaBase())
+                .horario(t.getHorario()).coverageDistricts(distritos)
+                .especialidadesAdicionales(extraEsp)
+                .coordX(t.getCoordX()).coordY(t.getCoordY())
+                .verificadoPorHub(t.isVerificadoPorHub())
+                .porcentajeRecomendacion(t.getPorcentajeRecomendacion())
+                .availableNow(t.isAvailableNow())
+                .approvalStatus(t.getApprovalStatus()).approvalNote(t.getApprovalNote())
+                .accountStatus(t.getAccountStatus())
+                .dniUrl(t.getDniUrl()).dniVerified(t.isDniVerified())
+                .policeRecordUrl(t.getPoliceRecordUrl()).policeRecordVerified(t.isPoliceRecordVerified())
+                .specialtyCertUrl(t.getSpecialtyCertUrl()).specialtyCertVerified(t.isSpecialtyCertVerified())
+                .selfieUrl(t.getSelfieUrl()).joinedAt(t.getJoinedAt())
                 .build();
     }
 }

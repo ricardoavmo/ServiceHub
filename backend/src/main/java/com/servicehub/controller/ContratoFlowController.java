@@ -1,0 +1,294 @@
+package com.servicehub.controller;
+
+import com.servicehub.dto.SolicitudDTO;
+import com.servicehub.exception.ResourceNotFoundException;
+import com.servicehub.model.*;
+import com.servicehub.repository.*;
+import com.servicehub.service.SolicitudService;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/** Controlador REST para el flujo extendido de contratos: negociación, tracking WS, ejecución, pagos y reseñas. */
+@RestController
+@RequestMapping("/api/contratos")
+@RequiredArgsConstructor
+public class ContratoFlowController {
+
+    private final SolicitudRepository solicitudRepository;
+    private final SolicitudService solicitudService;
+    private final OfertaNegociacionRepository ofertaRepo;
+    private final ChecklistItemRepository checklistRepo;
+    private final MaterialAdicionalRepository materialRepo;
+    private final EventoTimelineRepository timelineRepo;
+    private final TransaccionBilleteraRepository billeteraRepo;
+    private final ResenaRepository resenaRepo;
+    private final TecnicoRepository tecnicoRepo;
+    private final ClienteRepository clienteRepo;
+    private final NotificacionRepository notificacionRepo;
+    private final SimpMessagingTemplate messagingTemplate;
+
+    @GetMapping("/{id}/detalle")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @Transactional(readOnly = true)
+    public ResponseEntity<Map<String, Object>> detalle(@PathVariable Long id) {
+        SolicitudDTO.Response contrato = solicitudService.obtenerPorId(id);
+        return ResponseEntity.ok(Map.of(
+                "contrato", contrato,
+                "ofertas", ofertaRepo.findBySolicitudIdOrderByCreatedAtAsc(id),
+                "checklist", checklistRepo.findBySolicitudIdOrderByIdAsc(id),
+                "materiales", materialRepo.findBySolicitudIdOrderByIdAsc(id),
+                "timeline", timelineRepo.findBySolicitudIdOrderByTimestampAsc(id),
+                "resenas", resenaRepo.findBySolicitudId(id)
+        ));
+    }
+
+    @PostMapping("/{id}/contraoferta")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @Transactional
+    public ResponseEntity<SolicitudDTO.Response> contraoferta(@PathVariable Long id, @RequestBody OfertaRequest req) {
+        SolicitudServicio sol = solicitudService.findEntity(id);
+        sol.setEstado(EstadoSolicitud.NEGOCIACION);
+        if (sol.getPresupuestoPropuesto() == null) sol.setPresupuestoPropuesto(req.getAmount());
+        ofertaRepo.save(OfertaNegociacion.builder()
+                .solicitud(sol).byRole(req.getByRole()).byName(req.getByName())
+                .amount(req.getAmount()).comment(req.getComment())
+                .build());
+        registrarTimeline(sol, "NEGOCIACION", "Contraoferta S/ " + req.getAmount(), req.getByName(), req.getComment());
+        String targetRole = "cliente".equalsIgnoreCase(req.getByRole()) ? "profesional" : "cliente";
+        notificacionRepo.save(Notificacion.builder()
+                .targetRole(targetRole).contractId(id).type("contraoferta")
+                .title("Nueva contraoferta")
+                .message(req.getByName() + " propuso S/ " + req.getAmount() + " para " + sol.getTitulo())
+                .build());
+        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+    }
+
+    @PutMapping("/{id}/aceptar")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @Transactional
+    public ResponseEntity<SolicitudDTO.Response> aceptar(@PathVariable Long id, @RequestBody(required = false) Map<String, Object> body) {
+        SolicitudServicio sol = solicitudService.findEntity(id);
+        sol.setEstado(EstadoSolicitud.ASIGNADA);
+        sol.setFechaAsignacion(LocalDateTime.now());
+        if (body != null && body.get("montoAcordado") != null) {
+            sol.setMontoAcordado(Double.valueOf(body.get("montoAcordado").toString()));
+        } else if (sol.getMontoAcordado() == null) {
+            sol.setMontoAcordado(sol.getPresupuestoPropuesto() != null ? sol.getPresupuestoPropuesto() : 80.0);
+        }
+        String actor = body != null && body.get("actor") != null ? body.get("actor").toString() : "Sistema";
+        registrarTimeline(sol, "ASIGNADA", "Oferta aceptada (S/ " + sol.getMontoAcordado() + ")", actor, null);
+        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+    }
+
+    @PutMapping("/{id}/iniciar-ruta")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @Transactional
+    public ResponseEntity<SolicitudDTO.Response> iniciarRuta(@PathVariable Long id) {
+        SolicitudServicio sol = solicitudService.findEntity(id);
+        sol.setEstado(EstadoSolicitud.EN_CAMINO);
+        sol.setProgresoRuta(15);
+        sol.setEtaMinutos(18);
+        registrarTimeline(sol, "EN_CAMINO", "Técnico en camino",
+                sol.getTecnicoAsignado() != null ? sol.getTecnicoAsignado().getNombre() : "Técnico", null);
+        SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
+        messagingTemplate.convertAndSend("/topic/contratos/" + id + "/tracking", resp);
+        return ResponseEntity.ok(resp);
+    }
+
+    @PatchMapping("/{id}/ubicacion")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @Transactional
+    public ResponseEntity<SolicitudDTO.Response> actualizarUbicacion(@PathVariable Long id, @RequestBody TrackingRequest req) {
+        SolicitudServicio sol = solicitudService.findEntity(id);
+        if (req.getProgresoRuta() != null) sol.setProgresoRuta(req.getProgresoRuta());
+        if (req.getEtaMinutos() != null) sol.setEtaMinutos(req.getEtaMinutos());
+        if (req.getCoordProX() != null) sol.setCoordProX(req.getCoordProX());
+        if (req.getCoordProY() != null) sol.setCoordProY(req.getCoordProY());
+        SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
+        messagingTemplate.convertAndSend("/topic/contratos/" + id + "/tracking", resp);
+        return ResponseEntity.ok(resp);
+    }
+
+    @PutMapping("/{id}/iniciar-ejecucion")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @Transactional
+    public ResponseEntity<SolicitudDTO.Response> iniciarEjecucion(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
+        SolicitudServicio sol = solicitudService.findEntity(id);
+        String pin = body != null ? body.get("codigoVerificacion") : null;
+        if (pin != null && !pin.isBlank() && sol.getCodigoVerificacion() != null && !sol.getCodigoVerificacion().equals(pin.trim())) {
+            throw new IllegalArgumentException("Código de verificación incorrecto");
+        }
+        sol.setEstado(EstadoSolicitud.EN_PROCESO);
+        sol.setProgresoRuta(100);
+        sol.setEtaMinutos(0);
+        if (checklistRepo.findBySolicitudIdOrderByIdAsc(id).isEmpty()) {
+            checklistRepo.save(ChecklistItem.builder().solicitud(sol).label("Inspección inicial y seguridad").done(false).build());
+            checklistRepo.save(ChecklistItem.builder().solicitud(sol).label("Ejecución técnica principal").done(false).build());
+            checklistRepo.save(ChecklistItem.builder().solicitud(sol).label("Pruebas de funcionamiento y limpieza").done(false).build());
+        }
+        registrarTimeline(sol, "EN_PROCESO", "Ejecución iniciada en domicilio", "Técnico", null);
+        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+    }
+
+    @PatchMapping("/{id}/checklist/{itemId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @Transactional
+    public ResponseEntity<ChecklistItem> toggleChecklist(@PathVariable Long id, @PathVariable Long itemId) {
+        ChecklistItem item = checklistRepo.findById(itemId)
+                .orElseThrow(() -> new ResourceNotFoundException("Item de checklist no encontrado"));
+        item.setDone(!item.isDone());
+        return ResponseEntity.ok(checklistRepo.save(item));
+    }
+
+    @PostMapping("/{id}/materiales")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @Transactional
+    public ResponseEntity<MaterialAdicional> agregarMaterial(@PathVariable Long id, @RequestBody MaterialRequest req) {
+        SolicitudServicio sol = solicitudService.findEntity(id);
+        MaterialAdicional mat = materialRepo.save(MaterialAdicional.builder()
+                .solicitud(sol).name(req.getName()).cost(req.getCost()).build());
+        double totalExtra = materialRepo.findBySolicitudIdOrderByIdAsc(id).stream().mapToDouble(MaterialAdicional::getCost).sum();
+        sol.setAjusteExtraMonto(totalExtra);
+        sol.setAjusteExtraMotivo(req.getReason() != null ? req.getReason() : "Materiales adicionales");
+        solicitudRepository.save(sol);
+        return ResponseEntity.ok(mat);
+    }
+
+    @PutMapping("/{id}/ajuste-extra/aprobar")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @Transactional
+    public ResponseEntity<SolicitudDTO.Response> aprobarAjusteExtra(@PathVariable Long id) {
+        SolicitudServicio sol = solicitudService.findEntity(id);
+        sol.setAjusteExtraAprobado(true);
+        registrarTimeline(sol, sol.getEstado().name(), "Ajuste extra aprobado (S/ " + sol.getAjusteExtraMonto() + ")", "Cliente", null);
+        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+    }
+
+    @PutMapping("/{id}/pagar")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @Transactional
+    public ResponseEntity<SolicitudDTO.Response> pagar(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        SolicitudServicio sol = solicitudService.findEntity(id);
+        sol.setEstado(EstadoSolicitud.PAGADA);
+        sol.setMetodoPago(body.getOrDefault("paymentMethod", "Yape / Plin"));
+        sol.setFechaPago(LocalDateTime.now());
+        sol.setNumeroRecibo("REC-" + System.currentTimeMillis() % 1000000);
+
+        double base = sol.getMontoAcordado() != null ? sol.getMontoAcordado() : 0.0;
+        double extra = sol.isAjusteExtraAprobado() && sol.getAjusteExtraMonto() != null ? sol.getAjusteExtraMonto() : 0.0;
+        double gross = base + extra;
+        double rate = sol.getTasaComision() != null ? sol.getTasaComision() : 12.0;
+        double commission = Math.round(gross * (rate / 100.0) * 100.0) / 100.0;
+        double net = Math.round((gross - commission) * 100.0) / 100.0;
+
+        if (sol.getTecnicoAsignado() != null) {
+            billeteraRepo.save(TransaccionBilletera.builder()
+                    .tecnico(sol.getTecnicoAsignado())
+                    .type("ingreso")
+                    .description("Pago servicio " + (sol.getCodigo() != null ? sol.getCodigo() : "#" + id))
+                    .grossAmount(gross).commissionAmount(commission).netAmount(net)
+                    .date(LocalDate.now().toString()).status("completado")
+                    .build());
+        }
+        registrarTimeline(sol, "PAGADA", "Pago confirmado vía " + sol.getMetodoPago(), "Cliente", sol.getNumeroRecibo());
+        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+    }
+
+    @PostMapping("/{id}/resena-cliente")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @Transactional
+    public ResponseEntity<SolicitudDTO.Response> resenaCliente(@PathVariable Long id, @RequestBody ResenaRequest req) {
+        SolicitudServicio sol = solicitudService.findEntity(id);
+        Tecnico tec = sol.getTecnicoAsignado();
+        if (tec == null) throw new IllegalStateException("La solicitud no tiene técnico asignado");
+
+        resenaRepo.save(Resena.builder()
+                .solicitud(sol).authorId(sol.getCliente().getId())
+                .authorName(sol.getCliente().getNombre() + " " + sol.getCliente().getApellido())
+                .authorRole("cliente").targetTecnicoId(tec.getId())
+                .rating(req.getRating()).comment(req.getComment())
+                .tags(req.getTags() != null ? String.join(",", req.getTags()) : "")
+                .recommended(req.isRecommended())
+                .build());
+
+        List<Resena> resenas = resenaRepo.findByTargetTecnicoIdAndAuthorRoleOrderByCreatedAtDesc(tec.getId(), "cliente");
+        double avg = resenas.stream().mapToInt(Resena::getRating).average().orElse(5.0);
+        long recCount = resenas.stream().filter(Resena::isRecommended).count();
+        tec.setCalificacion(Math.round(avg * 10.0) / 10.0);
+        tec.setPorcentajeRecomendacion(resenas.isEmpty() ? 100 : (int) Math.round(recCount * 100.0 / resenas.size()));
+        tecnicoRepo.save(tec);
+
+        sol.setEstado(EstadoSolicitud.CALIFICADA);
+        registrarTimeline(sol, "CALIFICADA", "Servicio calificado (" + req.getRating() + "★)", "Cliente", req.getComment());
+        return ResponseEntity.ok(solicitudService.toResponse(solicitudRepository.save(sol)));
+    }
+
+    @PostMapping("/{id}/resena-tecnico")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @Transactional
+    public ResponseEntity<Resena> resenaTecnico(@PathVariable Long id, @RequestBody ResenaRequest req, Authentication auth) {
+        SolicitudServicio sol = solicitudService.findEntity(id);
+        Cliente cli = sol.getCliente();
+        Resena saved = resenaRepo.save(Resena.builder()
+                .solicitud(sol)
+                .authorId(sol.getTecnicoAsignado() != null ? sol.getTecnicoAsignado().getId() : 0L)
+                .authorName(sol.getTecnicoAsignado() != null ? sol.getTecnicoAsignado().getNombre() : auth.getName())
+                .authorRole("profesional")
+                .targetTecnicoId(cli.getId())
+                .rating(req.getRating()).comment(req.getComment())
+                .recommended(true).build());
+        int count = (cli.getReviewCount() != null ? cli.getReviewCount() : 0) + 1;
+        double curr = cli.getCalificacion() != null ? cli.getCalificacion() : 5.0;
+        cli.setCalificacion(Math.round(((curr * (count - 1) + req.getRating()) / count) * 10.0) / 10.0);
+        cli.setReviewCount(count);
+        clienteRepo.save(cli);
+        return ResponseEntity.ok(saved);
+    }
+
+    private void registrarTimeline(SolicitudServicio sol, String status, String label, String actor, String note) {
+        timelineRepo.save(EventoTimeline.builder()
+                .solicitud(sol).status(status).label(label).actor(actor).note(note).build());
+    }
+
+    @Data
+    public static class OfertaRequest {
+        private String byRole;
+        private String byName;
+        private Double amount;
+        private String comment;
+    }
+
+    @Data
+    public static class TrackingRequest {
+        private Integer progresoRuta;
+        private Integer etaMinutos;
+        private Double coordProX;
+        private Double coordProY;
+    }
+
+    @Data
+    public static class MaterialRequest {
+        private String name;
+        private Double cost;
+        private String reason;
+    }
+
+    @Data
+    public static class ResenaRequest {
+        private Integer rating;
+        private String comment;
+        private List<String> tags;
+        private boolean recommended = true;
+    }
+}
