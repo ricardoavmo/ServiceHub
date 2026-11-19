@@ -11,14 +11,13 @@
 }
 
 .auth-hero-panel {
-  background: linear-gradient(160deg, #faf6f2 0%, #f5ebe1 50%, #f3ecfc 100%);
-  position: relative;
+  background: linear-gradient(160deg, #fff7ed 0%, #f4f4f5 55%, #ffedd5 100%);
 }
 
 .auth-illustration-frame {
   border-radius: 1.5rem;
   overflow: hidden;
-  box-shadow: 0 28px 60px -28px rgba(30, 27, 75, 0.28);
+  box-shadow: 0 24px 50px -24px rgba(24, 24, 27, 0.16);
   border: 1px solid rgba(255, 255, 255, 0.9);
-  background: #faf6f2;
+  background: #fafafa;
 }
