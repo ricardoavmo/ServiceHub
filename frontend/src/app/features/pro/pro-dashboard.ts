@@ -100,14 +100,6 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
               <h2 class="text-lg font-bold text-zinc-900">
                 Ofertas entrantes y negociaciones ({{ incomingOffers().length }})
               </h2>
-              <button
-                type="button"
-                (click)="refreshOffers()"
-                class="min-h-[36px] px-3 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50 inline-flex items-center gap-1.5"
-              >
-                <app-icon name="refresh-cw" [size]="14" />
-                <span>Actualizar</span>
-              </button>
             </div>
 
             @if (incomingOffers().length === 0) {
@@ -310,11 +302,6 @@ export class ProDashboard implements OnInit {
   readonly negotiatingId = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.store.syncContractsFromBackend();
-    this.store.syncWalletFromBackend();
-  }
-
-  refreshOffers(): void {
     this.store.syncContractsFromBackend();
     this.store.syncWalletFromBackend();
   }

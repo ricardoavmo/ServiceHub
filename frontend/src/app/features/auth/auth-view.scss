@@ -1,4 +1,65 @@
+:host {
+  flex: 1 0 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .auth-shell {
-  max-width: 960px;
-  margin: 0 auto;
+  flex: 1 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: clamp(1.25rem, 5dvh, 3.5rem);
+  padding-bottom: clamp(1.5rem, 5dvh, 3.5rem);
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
+.auth-container {
+  width: 100%;
+  max-width: 440px;
+  margin-top: auto;
+  margin-bottom: auto;
+  transition: max-width 0.2s ease;
+}
+
+.auth-container--wide {
+  max-width: 640px;
+}
+
+.auth-card {
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+}
+
+.auth-title {
+  font-size: clamp(1.375rem, 2.4vw, 1.625rem);
+  line-height: 1.2;
+}
+
+.auth-subtitle {
+  font-size: clamp(0.875rem, 1.5vw, 0.9375rem);
+  line-height: 1.45;
+}
+
+.auth-input:focus-visible,
+.auth-focus:focus-visible {
+  outline: 2px solid #ea580c;
+  outline-offset: 2px;
+}
+
+.auth-demo summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .auth-container,
+  .auth-transition {
+    transition: none !important;
+  }
 }
