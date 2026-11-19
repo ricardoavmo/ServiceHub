@@ -145,7 +145,7 @@ const PRO_STEPS: TourStep[] = [
                   <app-icon [name]="currentStep().icon" [size]="20" />
                 </div>
                 <div>
-                  <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-fuchsia-700">
+                  <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-orange-700">
                     <app-icon name="sparkles" [size]="12" />
                     <span>{{ currentStep().badge }}</span>
                   </span>
@@ -191,7 +191,7 @@ const PRO_STEPS: TourStep[] = [
               </p>
               @for (tip of currentStep().tips; track tip) {
                 <div class="flex items-start gap-2.5 text-xs text-zinc-700 leading-relaxed">
-                  <app-icon name="check-circle" [size]="15" customClass="text-emerald-600 shrink-0 mt-0.5" />
+                  <app-icon name="check-circle" [size]="15" customClass="text-orange-600 shrink-0 mt-0.5" />
                   <span>{{ tip }}</span>
                 </div>
               }

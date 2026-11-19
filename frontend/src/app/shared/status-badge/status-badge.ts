@@ -24,7 +24,7 @@ export class StatusBadge {
       case 'enviada':
         return 'send';
       case 'negociacion':
-        return 'message-square';
+        return 'handshake';
       case 'aceptada':
         return 'check-circle';
       case 'en_camino':
@@ -51,21 +51,21 @@ export class StatusBadge {
       case 'enviada':
         return `${base} bg-orange-50 text-orange-800 border-orange-200`;
       case 'negociacion':
-        return `${base} bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200`;
+        return `${base} bg-zinc-100 text-zinc-800 border-zinc-300`;
       case 'aceptada':
-        return `${base} bg-emerald-50 text-emerald-800 border-emerald-200`;
-      case 'en_camino':
         return `${base} bg-orange-100 text-orange-900 border-orange-300`;
+      case 'en_camino':
+        return `${base} bg-orange-600 text-white border-orange-600`;
       case 'en_ejecucion':
-        return `${base} bg-amber-50 text-amber-800 border-amber-200`;
+        return `${base} bg-orange-500 text-white border-orange-500`;
       case 'completada':
-        return `${base} bg-emerald-50 text-emerald-800 border-emerald-200`;
+        return `${base} bg-zinc-800 text-white border-zinc-800`;
       case 'pagada':
-        return `${base} bg-fuchsia-50 text-fuchsia-900 border-fuchsia-200`;
+        return `${base} bg-zinc-100 text-zinc-900 border-zinc-300`;
       case 'calificada':
         return `${base} bg-zinc-900 text-white border-zinc-900`;
       case 'cancelada':
-        return `${base} bg-zinc-100 text-zinc-600 border-zinc-200`;
+        return `${base} bg-zinc-100 text-zinc-500 border-zinc-200`;
       case 'en_disputa':
         return `${base} bg-rose-50 text-rose-800 border-rose-200`;
     }

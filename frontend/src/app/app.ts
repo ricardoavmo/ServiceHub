@@ -32,10 +32,17 @@ export class App {
   });
 
   readonly userAvatarUrl = computed(() => {
-    if (this.store.activeRole() === 'profesional') {
-      return this.store.activePro()?.avatarUrl ?? null;
+    const raw =
+      this.store.activeRole() === 'profesional'
+        ? this.store.activePro()?.avatarUrl
+        : this.store.activeRole() === 'cliente'
+          ? this.store.activeClient()?.avatarUrl
+          : null;
+    if (!raw) return null;
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('/assets/')) {
+      return raw;
     }
-    return null;
+    return `http://localhost:8080${raw.startsWith('/') ? '' : '/'}${raw}`;
   });
 
   readonly navLinks = computed<NavLinkItem[]>(() => {
@@ -51,18 +58,23 @@ export class App {
           { label: 'Catálogo', route: '/cliente', icon: 'search', exact: true },
           { label: 'Solicitudes', route: '/cliente/solicitudes', icon: 'navigation' },
           { label: 'Favoritos', route: '/cliente/favoritos', icon: 'heart' },
+          { label: 'Mi perfil', route: '/cliente/perfil', icon: 'user' },
         ];
-      case 'profesional':
+      case 'profesional': {
+        const activeJob = this.store
+          .proContracts()
+          .find((c) => ['aceptada', 'en_camino', 'en_ejecucion'].includes(c.status));
         return [
           { label: 'Panel', route: '/profesional', icon: 'briefcase', exact: true },
           {
             label: 'Ejecución',
-            route: `/profesional/ejecucion/${this.store.proContracts()[0]?.id ?? '1'}`,
+            route: `/profesional/ejecucion/${activeJob?.id ?? 'sin-servicio'}`,
             icon: 'navigation',
           },
           { label: 'Perfil', route: '/profesional/perfil', icon: 'user' },
           { label: 'Billetera', route: '/profesional/billetera', icon: 'wallet' },
         ];
+      }
       case 'admin':
         return [
           { label: 'Resumen', route: '/admin', icon: 'bar-chart', exact: true },

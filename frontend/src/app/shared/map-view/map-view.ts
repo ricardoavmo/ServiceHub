@@ -14,13 +14,19 @@ import { AppIcon } from '../icon/icon';
           <span>{{ title() }}</span>
         </div>
         @if (showRoute() && etaMinutes() >= 0) {
-          <span class="font-mono-tabular font-semibold text-fuchsia-700">
-            @if (etaMinutes() === 0) {
+          @if (progress() >= 100) {
+            <span class="font-mono-tabular font-semibold text-orange-700">
               En domicilio
-            } @else {
+            </span>
+          } @else if (progress() > 0 || etaMinutes() > 0) {
+            <span class="font-mono-tabular font-semibold text-orange-700">
               ETA {{ etaMinutes() }} min · {{ progress() }}%
-            }
-          </span>
+            </span>
+          } @else {
+            <span class="font-medium text-zinc-500">
+              Pendiente de salida
+            </span>
+          }
         } @else if (interactivePin()) {
           <span class="text-zinc-500">Haz clic en el mapa para fijar el pin</span>
         }
@@ -28,6 +34,7 @@ import { AppIcon } from '../icon/icon';
 
       <svg
         viewBox="0 0 100 90"
+        preserveAspectRatio="xMidYMid slice"
         class="map-svg"
         [class.cursor-crosshair]="interactivePin()"
         role="img"
@@ -108,12 +115,12 @@ import { AppIcon } from '../icon/icon';
         <!-- Client Destination Pin -->
         @if (clientLocation()) {
           <g [attr.transform]="'translate(' + clientLocation()!.x + ',' + clientLocation()!.y + ')'">
-            <circle cx="0" cy="0" r="4.2" fill="#a21caf" fill-opacity="0.18" />
-            <circle cx="0" cy="0" r="2.5" fill="#a21caf" stroke="#ffffff" stroke-width="0.8" />
+            <circle cx="0" cy="0" r="4.2" fill="#27272a" fill-opacity="0.18" />
+            <circle cx="0" cy="0" r="2.5" fill="#18181b" stroke="#ffffff" stroke-width="0.8" />
             <text
               x="3.6"
               y="1.2"
-              fill="#701a75"
+              fill="#18181b"
               font-size="3"
               font-weight="700"
             >

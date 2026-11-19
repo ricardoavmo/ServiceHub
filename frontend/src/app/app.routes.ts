@@ -33,6 +33,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/client/client-favorites').then((m) => m.ClientFavorites),
   },
   {
+    path: 'cliente/perfil',
+    canActivate: [roleGuard(['cliente'])],
+    loadComponent: () => import('./features/client/client-profile').then((m) => m.ClientProfileView),
+  },
+  {
     path: 'profesional',
     canActivate: [roleGuard(['profesional'])],
     loadComponent: () => import('./features/pro/pro-dashboard').then((m) => m.ProDashboard),
