@@ -167,6 +167,19 @@ public class SolicitudService {
                 ? tecnicoRepository.findById(dto.getTecnicoId()).orElse(null)
                 : null;
 
+        if (tecnicoPreferido != null && dto.getDistrito() != null && !dto.getDistrito().isBlank()) {
+            String distritoSolicitado = dto.getDistrito().trim();
+            boolean cubreDistrito = (tecnicoPreferido.getDistritosCobertura() != null && !tecnicoPreferido.getDistritosCobertura().isEmpty())
+                    ? tecnicoPreferido.getDistritosCobertura().stream()
+                            .anyMatch(d -> d.getNombre().equalsIgnoreCase(distritoSolicitado))
+                    : (tecnicoPreferido.getDistrito() != null
+                            && tecnicoPreferido.getDistrito().getNombre().equalsIgnoreCase(distritoSolicitado));
+            if (!cubreDistrito) {
+                throw new IllegalArgumentException(
+                        "El técnico seleccionado no brinda cobertura en el distrito: " + distritoSolicitado);
+            }
+        }
+
         SolicitudServicio solicitud = SolicitudServicio.builder()
                 .titulo(dto.getTitulo()).descripcion(dto.getDescripcion())
                 .direccionServicio(dto.getDireccionServicio()).distrito(resolverDistrito(dto.getDistrito()))
@@ -330,6 +343,7 @@ public class SolicitudService {
 
         Tecnico tecnico = sol.getTecnicoAsignado();
         tecnico.setEstado(EstadoTecnico.DISPONIBLE);
+        tecnico.setAvailableNow(true);
         tecnico.setServiciosCompletados(tecnico.getServiciosCompletados() + 1);
         tecnicoRepository.save(tecnico);
 
@@ -383,6 +397,7 @@ public class SolicitudService {
                 && sol.getTecnicoAsignado().getEstado() == EstadoTecnico.OCUPADO) {
             Tecnico tecnico = sol.getTecnicoAsignado();
             tecnico.setEstado(EstadoTecnico.DISPONIBLE);
+            tecnico.setAvailableNow(true);
             tecnicoRepository.save(tecnico);
         }
         return toResponse(solicitudRepository.save(sol));
