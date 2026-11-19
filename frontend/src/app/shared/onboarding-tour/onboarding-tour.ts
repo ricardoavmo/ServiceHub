@@ -37,7 +37,7 @@ const CLIENT_STEPS: TourStep[] = [
     route: '/cliente',
     routeLabel: 'Solicitar servicio',
     tips: [
-      'La solicitud se guarda en la base de datos y llega al instante al técnico.',
+      'Tu solicitud queda registrada y llega al instante al técnico.',
       'Puedes negociar con contraofertas antes de confirmar el contrato.',
     ],
   },
@@ -105,7 +105,7 @@ const PRO_STEPS: TourStep[] = [
     route: '/profesional/perfil',
     routeLabel: 'Editar perfil',
     tips: [
-      'Todos los cambios se guardan directamente en el servidor.',
+      'Todos los cambios se guardan automáticamente en tu perfil.',
       'Agrega trabajos completados a tu portafolio para generar mayor confianza.',
     ],
   },

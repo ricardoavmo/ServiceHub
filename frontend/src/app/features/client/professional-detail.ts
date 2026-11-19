@@ -132,7 +132,7 @@ import { RequestServiceModal } from './request-service-modal';
                 Reseñas de clientes ({{ p.reviews.length }})
               </h2>
               @if (p.reviews.length === 0) {
-                <p class="text-sm text-zinc-500">Aún no tiene reseñas escritas en esta cuenta demo.</p>
+                <p class="text-sm text-zinc-500">Aún no tiene reseñas publicadas.</p>
               } @else {
                 <div class="space-y-4 divide-y divide-zinc-100">
                   @for (rev of p.reviews; track rev.id) {
