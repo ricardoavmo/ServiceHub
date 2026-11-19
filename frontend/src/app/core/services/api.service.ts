@@ -118,6 +118,7 @@ export interface BackendClienteDTO {
   dni: string;
   telefono?: string;
   email: string;
+  activo?: boolean;
   direccion?: string;
   distrito?: string;
   calificacion?: number;
@@ -199,6 +200,12 @@ export class ApiService {
     return this.http.post<BackendAuthResponse>(`${this.base}/auth/register`, payload);
   }
 
+  uploadVerificationDocument(file: File): Observable<{ url: string; fileName: string }> {
+    const formData = new FormData();
+    formData.append('archivo', file);
+    return this.http.post<{ url: string; fileName: string }>(`${this.base}/auth/documentos`, formData);
+  }
+
   me(): Observable<BackendAuthResponse> {
     return this.http.get<BackendAuthResponse>(`${this.base}/auth/me`);
   }
@@ -215,8 +222,36 @@ export class ApiService {
     return this.http.get<{ id: number; nombre: string; descripcion?: string }[]>(`${this.base}/especialidades`);
   }
 
+  createSpecialty(payload: { nombre: string; descripcion?: string }): Observable<{ id: number; nombre: string; descripcion?: string }> {
+    return this.http.post<{ id: number; nombre: string; descripcion?: string }>(`${this.base}/especialidades`, payload);
+  }
+
+  updateSpecialty(id: number, payload: { nombre: string; descripcion?: string }): Observable<{ id: number; nombre: string; descripcion?: string }> {
+    return this.http.put<{ id: number; nombre: string; descripcion?: string }>(`${this.base}/especialidades/${id}`, payload);
+  }
+
+  deleteSpecialty(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/especialidades/${id}`);
+  }
+
   getDistricts(): Observable<{ id: number; nombre: string; zona?: string }[]> {
     return this.http.get<{ id: number; nombre: string; zona?: string }[]>(`${this.base}/distritos`);
+  }
+
+  getAllPros(incluirInactivos = true): Observable<BackendTecnicoDTO[]> {
+    return this.http.get<BackendTecnicoDTO[]>(`${this.base}/tecnicos?incluirInactivos=${incluirInactivos}`);
+  }
+
+  createPro(dto: Record<string, unknown>): Observable<BackendTecnicoDTO> {
+    return this.http.post<BackendTecnicoDTO>(`${this.base}/tecnicos`, dto);
+  }
+
+  deletePro(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/tecnicos/${id}`);
+  }
+
+  reactivatePro(id: number): Observable<BackendTecnicoDTO> {
+    return this.http.patch<BackendTecnicoDTO>(`${this.base}/tecnicos/${id}/reactivar`, {});
   }
 
   getPendingPros(): Observable<BackendTecnicoDTO[]> {
@@ -231,8 +266,28 @@ export class ApiService {
     return this.http.put<BackendTecnicoDTO>(`${this.base}/tecnicos/${id}`, dto);
   }
 
+  getAllClients(incluirInactivos = true): Observable<BackendClienteDTO[]> {
+    return this.http.get<BackendClienteDTO[]>(`${this.base}/clientes?incluirInactivos=${incluirInactivos}`);
+  }
+
   getClientById(id: number): Observable<BackendClienteDTO> {
     return this.http.get<BackendClienteDTO>(`${this.base}/clientes/${id}`);
+  }
+
+  createClient(dto: Record<string, unknown>): Observable<BackendClienteDTO> {
+    return this.http.post<BackendClienteDTO>(`${this.base}/clientes`, dto);
+  }
+
+  updateClient(id: number, dto: Record<string, unknown>): Observable<BackendClienteDTO> {
+    return this.http.put<BackendClienteDTO>(`${this.base}/clientes/${id}`, dto);
+  }
+
+  deleteClient(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/clientes/${id}`);
+  }
+
+  reactivateClient(id: number): Observable<BackendClienteDTO> {
+    return this.http.patch<BackendClienteDTO>(`${this.base}/clientes/${id}/reactivar`, {});
   }
 
   getFavorites(): Observable<number[]> {
