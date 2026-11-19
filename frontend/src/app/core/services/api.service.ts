@@ -21,10 +21,13 @@ export interface BackendTecnicoDTO {
   dni: string;
   telefono?: string;
   email?: string;
+  direccion?: string;
+  username?: string;
   especialidadId: number;
   especialidadNombre?: string;
   estado: string;
   distrito: string;
+  ciudad?: string;
   calificacion?: number;
   serviciosCompletados?: number;
   avatarUrl?: string;
@@ -121,6 +124,9 @@ export interface BackendClienteDTO {
   activo?: boolean;
   direccion?: string;
   distrito?: string;
+  ciudad?: string;
+  avatarUrl?: string;
+  username?: string;
   calificacion?: number;
   reviewCount?: number;
   accountStatus?: string;
@@ -238,6 +244,18 @@ export class ApiService {
     return this.http.get<{ id: number; nombre: string; zona?: string }[]>(`${this.base}/distritos`);
   }
 
+  createDistrict(payload: { nombre: string; zona: string }): Observable<{ id: number; nombre: string; zona?: string }> {
+    return this.http.post<{ id: number; nombre: string; zona?: string }>(`${this.base}/distritos`, payload);
+  }
+
+  deleteDistrict(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/distritos/${id}`);
+  }
+
+  deleteCity(ciudad: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/distritos/ciudad/${encodeURIComponent(ciudad)}`);
+  }
+
   getAllPros(incluirInactivos = true): Observable<BackendTecnicoDTO[]> {
     return this.http.get<BackendTecnicoDTO[]>(`${this.base}/tecnicos?incluirInactivos=${incluirInactivos}`);
   }
@@ -306,6 +324,28 @@ export class ApiService {
     return this.http.get<BackendPortfolioWork[]>(`${this.base}/tecnicos/${tecnicoId}/portafolio`);
   }
 
+  getProReviews(tecnicoId: number): Observable<{
+    id: number;
+    authorName: string;
+    authorRole: string;
+    rating: number;
+    comment: string;
+    tags?: string;
+    recommended: boolean;
+    createdAt?: string;
+  }[]> {
+    return this.http.get<{
+      id: number;
+      authorName: string;
+      authorRole: string;
+      rating: number;
+      comment: string;
+      tags?: string;
+      recommended: boolean;
+      createdAt?: string;
+    }[]>(`${this.base}/tecnicos/${tecnicoId}/resenas`);
+  }
+
   addProPortfolio(
     tecnicoId: number,
     payload: { title: string; description: string; district: string; imageUrl?: string },
@@ -365,6 +405,49 @@ export class ApiService {
       `${this.base}/contratos/${contractId}/materiales`,
       payload,
     );
+  }
+
+  deleteMaterial(contractId: number, materialId: number): Observable<BackendSolicitudResponse> {
+    return this.http.delete<BackendSolicitudResponse>(
+      `${this.base}/contratos/${contractId}/materiales/${materialId}`,
+    );
+  }
+
+  saveExecutionDetail(
+    contractId: number,
+    payload: {
+      diagnostico?: string;
+      notasEjecucion?: string;
+      ajusteExtraMonto?: number;
+      ajusteExtraMotivo?: string;
+    },
+  ): Observable<BackendSolicitudResponse> {
+    return this.http.put<BackendSolicitudResponse>(
+      `${this.base}/contratos/${contractId}/ejecucion-detalle`,
+      payload,
+    );
+  }
+
+  getMyClientProfile(): Observable<BackendClienteDTO> {
+    return this.http.get<BackendClienteDTO>(`${this.base}/clientes/mi-perfil`);
+  }
+
+  updateMyProfile(payload: {
+    username?: string;
+    email?: string;
+    telefono?: string;
+    direccion?: string;
+    ciudad?: string;
+    distrito?: string;
+    avatarUrl?: string;
+    bio?: string;
+    tarifaBase?: number;
+    horario?: string;
+    aniosExperiencia?: number;
+    specialties?: string[];
+    coverageDistricts?: string[];
+  }): Observable<BackendAuthResponse> {
+    return this.http.put<BackendAuthResponse>(`${this.base}/auth/mi-perfil`, payload);
   }
 
   approveExtraAdjustment(contractId: number): Observable<BackendSolicitudResponse> {

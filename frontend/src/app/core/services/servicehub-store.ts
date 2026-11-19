@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { ApiService, BackendSolicitudResponse, BackendTecnicoDTO } from './api.service';
+import { ApiService, BackendClienteDTO, BackendSolicitudResponse, BackendTecnicoDTO } from './api.service';
 import { WsService } from './ws.service';
 import { TOKEN_STORAGE_KEY } from '../interceptors/auth.interceptor';
 import {
@@ -155,9 +155,10 @@ export class ServiceHubStore {
   readonly catalogFilters = signal<CatalogFilterState>({
     searchQuery: '',
     specialty: 'Todas',
+    city: 'Todas',
     district: 'Todos',
     minRating: 0,
-    maxPrice: 250,
+    maxPrice: 300,
     onlyAvailable: false,
     onlyVerified: false,
     sortBy: 'rating',
@@ -181,7 +182,12 @@ export class ServiceHubStore {
 
   readonly filteredProfessionals = computed(() => {
     const clientLoc = this.activeClient()?.location ?? { x: 45, y: 63 };
-    return filterAndSortProfessionals(this.professionals(), this.catalogFilters(), clientLoc);
+    const filters = this.catalogFilters();
+    const cityDistricts =
+      filters.city && filters.city !== 'Todas'
+        ? this.getDistrictsByCity(filters.city)
+        : undefined;
+    return filterAndSortProfessionals(this.professionals(), filters, clientLoc, cityDistricts);
   });
 
   readonly pendingApprovalPros = computed(() =>
@@ -540,32 +546,47 @@ export class ServiceHubStore {
 
   syncActiveClientFromBackend(clientId: number): void {
     this.api.getClientById(clientId).subscribe({
-      next: (cli) => {
-        const mapped: ClientProfile = {
-          id: String(cli.id),
-          name: `${cli.nombre} ${cli.apellido}`.trim(),
-          email: cli.email,
-          phone: cli.telefono ?? '',
-          district: cli.distrito ?? 'Miraflores',
-          address: cli.direccion ?? '',
-          location: { x: 45, y: 63 },
-          rating: cli.calificacion ?? 5.0,
-          reviewCount: cli.reviewCount ?? 0,
-          contractsCount: 0,
-          emailVerified: true,
-          phoneVerified: true,
-          favoriteProIds: this.clients().find((c) => c.id === String(cli.id))?.favoriteProIds ?? [],
-          accountStatus: (cli.accountStatus as 'activo' | 'suspendido' | 'bloqueado') ?? 'activo',
-          joinedAt: cli.joinedAt ?? new Date().toISOString().slice(0, 10),
-        };
-        this.clients.update((list) => {
-          const exists = list.some((c) => c.id === mapped.id);
-          return exists ? list.map((c) => (c.id === mapped.id ? mapped : c)) : [mapped, ...list];
-        });
-        this.syncFavoritesFromBackend();
-      },
+      next: (cli) => this.applyBackendClient(cli),
       error: () => {},
     });
+  }
+
+  syncOwnClientFromBackend(): void {
+    if (!isPlatformBrowser(this.platformId) || !localStorage.getItem(TOKEN_STORAGE_KEY)) return;
+    if (this.activeRole() !== 'cliente') return;
+    this.api.getMyClientProfile().subscribe({
+      next: (cli) => this.applyBackendClient(cli),
+      error: () => {},
+    });
+  }
+
+  private applyBackendClient(cli: BackendClienteDTO): void {
+    const mapped: ClientProfile = {
+      id: String(cli.id),
+      name: `${cli.nombre} ${cli.apellido}`.trim(),
+      dni: cli.dni,
+      username: cli.username,
+      avatarUrl: cli.avatarUrl,
+      email: cli.email,
+      phone: cli.telefono ?? '',
+      city: cli.ciudad || (cli.distrito ? this.getCityForDistrict(cli.distrito) : 'Lima'),
+      district: cli.distrito ?? 'Miraflores',
+      address: cli.direccion ?? '',
+      location: { x: 45, y: 63 },
+      rating: cli.calificacion ?? 5.0,
+      reviewCount: cli.reviewCount ?? 0,
+      contractsCount: 0,
+      emailVerified: true,
+      phoneVerified: true,
+      favoriteProIds: this.clients().find((c) => c.id === String(cli.id))?.favoriteProIds ?? [],
+      accountStatus: (cli.accountStatus as 'activo' | 'suspendido' | 'bloqueado') ?? 'activo',
+      joinedAt: cli.joinedAt ?? new Date().toISOString().slice(0, 10),
+    };
+    this.clients.update((list) => {
+      const exists = list.some((c) => c.id === mapped.id);
+      return exists ? list.map((c) => (c.id === mapped.id ? mapped : c)) : [mapped, ...list];
+    });
+    this.syncFavoritesFromBackend();
   }
 
   syncFavoritesFromBackend(): void {
@@ -777,6 +798,67 @@ export class ServiceHubStore {
     }
   }
 
+  syncProPortfolioFromBackend(proId: string): void {
+    const numericId = Number(proId);
+    if (!Number.isFinite(numericId) || numericId <= 0) return;
+    this.api.getProPortfolio(numericId).subscribe({
+      next: (list) => {
+        const mapped = list.map((w) => {
+          const raw = w as unknown as {
+            id: number;
+            title: string;
+            description: string;
+            imageUrl?: string;
+            completedDate?: string;
+            district?: string;
+            distrito?: { nombre?: string };
+          };
+          return {
+            id: String(raw.id),
+            title: raw.title,
+            description: raw.description,
+            imageUrl: raw.imageUrl || WORK_SAMPLE_IMAGE,
+            completedDate: raw.completedDate || '',
+            district: raw.distrito?.nombre || raw.district || 'Lima',
+          };
+        });
+        this.professionals.update((pros) =>
+          pros.map((p) => (p.id === String(numericId) ? { ...p, portfolio: mapped } : p)),
+        );
+      },
+      error: () => {},
+    });
+  }
+
+  syncProReviewsFromBackend(proId: string): void {
+    const numericId = Number(proId);
+    if (!Number.isFinite(numericId) || numericId <= 0) return;
+    this.api.getProReviews(numericId).subscribe({
+      next: (list) => {
+        const mapped: ReviewItem[] = list.map((r) => ({
+          id: String(r.id),
+          contractId: '',
+          authorId: '',
+          authorName: r.authorName,
+          authorRole: r.authorRole === 'profesional' ? 'profesional' : 'cliente',
+          rating: r.rating,
+          comment: r.comment,
+          tags: r.tags ? r.tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
+          recommended: r.recommended,
+          createdAt: r.createdAt ? r.createdAt.slice(0, 10) : '',
+        }));
+        this.professionals.update((pros) =>
+          pros.map((p) =>
+            p.id === String(numericId)
+              ? { ...p, reviews: mapped, reviewCount: mapped.length }
+              : p,
+          ),
+        );
+      },
+      error: () => {},
+    });
+  }
+
   syncWalletFromBackend(): void {
     if (!isPlatformBrowser(this.platformId) || !localStorage.getItem(TOKEN_STORAGE_KEY)) return;
     if (this.activeRole() !== 'profesional') return;
@@ -858,6 +940,10 @@ export class ServiceHubStore {
       baseRate: t.tarifaBase ?? 75,
       coverageDistricts: t.coverageDistricts?.length ? t.coverageDistricts : [t.distrito],
       primaryDistrict: t.distrito,
+      primaryCity: t.ciudad || this.getCityForDistrict(t.distrito),
+      address: t.direccion ?? '',
+      username: t.username,
+      dni: t.dni,
       location: { x: t.coordX ?? 45, y: t.coordY ?? 55 },
       bio: t.bio ?? 'Profesional verificado en ServiceHub.',
       schedule: t.horario ?? 'Lun a Sáb · 08:00 - 19:00',
@@ -912,6 +998,7 @@ export class ServiceHubStore {
       clientName: s.clienteNombre,
       proId: s.tecnicoAsignadoId ? String(s.tecnicoAsignadoId) : '',
       proName: s.tecnicoNombre ?? 'Por asignar',
+      proPhone: s.tecnicoTelefono ?? '',
       proSpecialty: s.especialidadNombre,
       proAvatarUrl: '/assets/images/pro_gasfitero_1794952087926.jpg',
       title: s.titulo,
@@ -938,6 +1025,7 @@ export class ServiceHubStore {
       afterPhotos: [],
       checklist: [],
       materials: [],
+      diagnosis: s.diagnostico ?? '',
       executionNotes: s.notasEjecucion ?? '',
       negotiationHistory: [],
       paymentMethod: s.metodoPago as PaymentMethod | undefined,
@@ -1058,9 +1146,10 @@ export class ServiceHubStore {
     this.catalogFilters.set({
       searchQuery: '',
       specialty: 'Todas',
+      city: 'Todas',
       district: 'Todos',
       minRating: 0,
-      maxPrice: 250,
+      maxPrice: 300,
       onlyAvailable: false,
       onlyVerified: false,
       sortBy: 'rating',
@@ -1559,8 +1648,14 @@ export class ServiceHubStore {
     const contract = this.contracts().find((c) => c.id === contractId);
     if (!contract || !canTransitionStatus(contract.status, 'en_ejecucion')) return false;
 
-    if (enteredCode && enteredCode.trim() !== contract.verificationCode) {
-      this.pushToast('error', `Código incorrecto. Verifica con el cliente (${contract.verificationCode}).`);
+    if (contract.routeProgress < 100) {
+      this.pushToast('error', 'Primero debes confirmar que llegaste al domicilio.');
+      return false;
+    }
+
+    const cleanCode = (enteredCode ?? '').trim();
+    if (cleanCode.length !== 4 || cleanCode !== contract.verificationCode) {
+      this.pushToast('error', 'Código incorrecto. Solicita el código de 4 dígitos al cliente.');
       return false;
     }
 
@@ -1670,6 +1765,187 @@ export class ServiceHubStore {
     }
 
     this.pushToast('success', 'Registro técnico de ejecución actualizado.');
+  }
+
+  saveExecutionDetail(
+    contractId: string,
+    payload: {
+      diagnosis?: string;
+      notes?: string;
+      extraAdjustmentAmount?: number;
+      extraAdjustmentReason?: string;
+    },
+  ): void {
+    const numericId = this.hasBackendAuth(contractId);
+    if (numericId !== null) {
+      this.api
+        .saveExecutionDetail(numericId, {
+          diagnostico: payload.diagnosis,
+          notasEjecucion: payload.notes,
+          ajusteExtraMonto: payload.extraAdjustmentAmount,
+          ajusteExtraMotivo: payload.extraAdjustmentReason,
+        })
+        .subscribe({
+          next: (resp) => {
+            const mapped = this.mapBackendContract(resp);
+            this.contracts.update((list) =>
+              list.map((c) =>
+                c.id === contractId
+                  ? {
+                      ...c,
+                      ...mapped,
+                      materials: c.materials,
+                      checklist: c.checklist,
+                      negotiationHistory: c.negotiationHistory,
+                      timeline: c.timeline,
+                      beforePhotos: c.beforePhotos,
+                      afterPhotos: c.afterPhotos,
+                    }
+                  : c,
+              ),
+            );
+            this.loadContractDetail(contractId);
+            this.pushToast('success', 'Diagnóstico y detalle técnico guardados.');
+          },
+          error: (err) => {
+            this.pushToast('error', err?.error?.error || 'No se pudo guardar el detalle técnico.');
+          },
+        });
+    } else {
+      this.contracts.update((list) =>
+        list.map((c) => {
+          if (c.id !== contractId) return c;
+          const matTotal = c.materials.reduce((acc, m) => acc + m.cost, 0);
+          return {
+            ...c,
+            diagnosis: payload.diagnosis ?? c.diagnosis,
+            executionNotes: payload.notes ?? c.executionNotes,
+            extraAdjustmentAmount:
+              payload.extraAdjustmentAmount !== undefined
+                ? matTotal + payload.extraAdjustmentAmount
+                : c.extraAdjustmentAmount,
+            extraAdjustmentReason: payload.extraAdjustmentReason ?? c.extraAdjustmentReason,
+          };
+        }),
+      );
+      this.pushToast('success', 'Diagnóstico y detalle técnico guardados.');
+    }
+  }
+
+  addContractMaterial(contractId: string, name: string, cost: number): void {
+    const cleanName = name.trim();
+    const cleanCost = Math.round(Number(cost) * 100) / 100;
+    if (!cleanName || !Number.isFinite(cleanCost) || cleanCost <= 0) {
+      this.pushToast('error', 'Ingresa el nombre del material y un costo mayor a S/ 0.');
+      return;
+    }
+
+    // Optimistic update so the cost reflects immediately
+    const tempId = `mat-${Date.now()}`;
+    this.contracts.update((list) =>
+      list.map((c) => {
+        if (c.id !== contractId) return c;
+        const materials = [...c.materials, { id: tempId, name: cleanName, cost: cleanCost }];
+        const totalMat = Math.round(materials.reduce((acc, m) => acc + m.cost, 0) * 100) / 100;
+        return {
+          ...c,
+          materials,
+          extraAdjustmentAmount: totalMat,
+          extraAdjustmentReason: 'Materiales adicionales',
+        };
+      }),
+    );
+
+    const numericId = this.hasBackendAuth(contractId);
+    if (numericId !== null) {
+      this.api
+        .addMaterial(numericId, {
+          name: cleanName,
+          cost: cleanCost,
+          reason: 'Materiales adicionales',
+        })
+        .subscribe({
+          next: () => {
+            this.loadContractDetail(contractId);
+            this.pushToast('success', `Material "${cleanName}" agregado (+S/ ${cleanCost.toFixed(2)}).`);
+          },
+          error: (err) => {
+            this.loadContractDetail(contractId);
+            this.pushToast('error', err?.error?.error || 'No se pudo agregar el material.');
+          },
+        });
+    } else {
+      this.pushToast('success', `Material "${cleanName}" agregado (+S/ ${cleanCost.toFixed(2)}).`);
+    }
+  }
+
+  removeContractMaterial(contractId: string, materialId: string): void {
+    const numericId = this.hasBackendAuth(contractId);
+    const numericMatId = Number(materialId);
+    if (numericId !== null && Number.isFinite(numericMatId) && numericMatId > 0) {
+      this.api.deleteMaterial(numericId, numericMatId).subscribe({
+        next: () => {
+          this.loadContractDetail(contractId);
+          this.pushToast('info', 'Material eliminado del detalle.');
+        },
+        error: (err) => {
+          this.pushToast('error', err?.error?.error || 'No se pudo eliminar el material.');
+        },
+      });
+    } else {
+      this.contracts.update((list) =>
+        list.map((c) => {
+          if (c.id !== contractId) return c;
+          const materials = c.materials.filter((m) => m.id !== materialId);
+          const totalMat = materials.reduce((acc, m) => acc + m.cost, 0);
+          return {
+            ...c,
+            materials,
+            extraAdjustmentAmount: totalMat,
+          };
+        }),
+      );
+      this.pushToast('info', 'Material eliminado.');
+    }
+  }
+
+  updateMyAccountProfile(
+    payload: {
+      username?: string;
+      email?: string;
+      telefono?: string;
+      direccion?: string;
+      ciudad?: string;
+      distrito?: string;
+      avatarUrl?: string;
+      bio?: string;
+      tarifaBase?: number;
+      horario?: string;
+      aniosExperiencia?: number;
+      specialties?: string[];
+      coverageDistricts?: string[];
+    },
+    onDone?: (ok: boolean, errorMessage?: string) => void,
+  ): void {
+    this.api.updateMyProfile(payload).subscribe({
+      next: (resp) => {
+        if (isPlatformBrowser(this.platformId) && resp.token) {
+          localStorage.setItem(TOKEN_STORAGE_KEY, resp.token);
+        }
+        if (this.activeRole() === 'cliente') {
+          this.syncOwnClientFromBackend();
+        } else if (this.activeRole() === 'profesional') {
+          this.syncOwnProFromBackend();
+        }
+        this.pushToast('success', 'Tu perfil se actualizó correctamente.');
+        onDone?.(true);
+      },
+      error: (err) => {
+        const msg = err?.error?.error || err?.error?.message || 'No se pudieron guardar los cambios del perfil.';
+        this.pushToast('error', msg);
+        onDone?.(false, msg);
+      },
+    });
   }
 
   approveExtraAdjustment(contractId: string): void {
@@ -1983,8 +2259,15 @@ export class ServiceHubStore {
     this.pushToast('success', 'Perfil profesional y zonas de cobertura actualizados.');
   }
 
-  addPortfolioWork(proId: string, title: string, description: string, district: string): void {
+  addPortfolioWork(
+    proId: string,
+    title: string,
+    description: string,
+    district: string,
+    imageUrl?: string,
+  ): void {
     const today = new Date().toISOString().slice(0, 10);
+    const resolvedImage = imageUrl && imageUrl.trim() ? imageUrl.trim() : WORK_SAMPLE_IMAGE;
     this.professionals.update((list) =>
       list.map((p) =>
         p.id === proId
@@ -1995,7 +2278,7 @@ export class ServiceHubStore {
                   id: `pf-${Date.now()}`,
                   title,
                   description,
-                  imageUrl: WORK_SAMPLE_IMAGE,
+                  imageUrl: resolvedImage,
                   completedDate: today,
                   district,
                 },
@@ -2009,7 +2292,7 @@ export class ServiceHubStore {
     const numericId = this.hasBackendAuth(proId);
     if (numericId !== null) {
       this.api
-        .addProPortfolio(numericId, { title, description, district, imageUrl: WORK_SAMPLE_IMAGE })
+        .addProPortfolio(numericId, { title, description, district, imageUrl: resolvedImage })
         .subscribe({ error: () => {} });
     }
 
@@ -2396,6 +2679,41 @@ export class ServiceHubStore {
   getDistanceForPro(pro: ProfessionalProfile): number {
     const origin = this.activeClient()?.location ?? { x: 45, y: 63 };
     return calculateDistanceKm(origin, pro.location);
+  }
+
+  deleteDistrict(id: number, nombre: string): void {
+    this.api.deleteDistrict(id).subscribe({
+      next: () => {
+        this.districtsList.update((list) => list.filter((d) => d.id !== id));
+        this.config.update((cfg) => ({
+          ...cfg,
+          coverageZones: this.districtsList().map((d) => d.nombre),
+        }));
+        this.pushToast('info', `Distrito "${nombre}" quitado de la cobertura.`);
+      },
+      error: (err) => {
+        this.pushToast('error', err?.error?.error || 'No se pudo quitar el distrito.');
+      },
+    });
+  }
+
+  deleteCity(ciudad: string): void {
+    this.api.deleteCity(ciudad).subscribe({
+      next: () => {
+        const clean = ciudad.trim().toLowerCase();
+        this.districtsList.update((list) =>
+          list.filter((d) => (d.zona || 'Lima').trim().toLowerCase() !== clean),
+        );
+        this.config.update((cfg) => ({
+          ...cfg,
+          coverageZones: this.districtsList().map((d) => d.nombre),
+        }));
+        this.pushToast('info', `Ciudad "${ciudad}" y sus distritos quitados de la cobertura.`);
+      },
+      error: (err) => {
+        this.pushToast('error', err?.error?.error || 'No se pudo quitar la ciudad.');
+      },
+    });
   }
 
   dismissToast(id: string): void {

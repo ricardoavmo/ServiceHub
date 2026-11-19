@@ -87,6 +87,10 @@ export interface ProfessionalProfile {
   baseRate: number; // S/ per visit/hour
   coverageDistricts: string[];
   primaryDistrict: string;
+  primaryCity?: string;
+  address?: string;
+  username?: string;
+  dni?: string;
   location: MapCoordinate;
   bio: string;
   schedule: string;
@@ -99,8 +103,12 @@ export interface ProfessionalProfile {
 export interface ClientProfile {
   id: string;
   name: string;
+  dni?: string;
+  username?: string;
+  avatarUrl?: string;
   email: string;
   phone: string;
+  city?: string;
   district: string;
   address: string;
   location: MapCoordinate;
@@ -160,6 +168,7 @@ export interface ServiceContract {
   clientName: string;
   proId: string;
   proName: string;
+  proPhone?: string;
   proSpecialty: string;
   proAvatarUrl: string;
   title: string;
@@ -186,6 +195,7 @@ export interface ServiceContract {
   afterPhotos: string[];
   checklist: ExecutionChecklistItem[];
   materials: AdditionalMaterial[];
+  diagnosis?: string;
   executionNotes: string;
   negotiationHistory: NegotiationOffer[];
   paymentMethod?: PaymentMethod;
@@ -274,10 +284,11 @@ export interface PlatformConfig {
 export interface CatalogFilterState {
   searchQuery: string;
   specialty: string;
+  city: string;
   district: string;
   minRating: number;
   maxPrice: number;
   onlyAvailable: boolean;
   onlyVerified: boolean;
-  sortBy: 'rating' | 'distance' | 'jobs' | 'price';
+  sortBy: 'rating' | 'distance' | 'jobs' | 'price' | 'experience';
 }

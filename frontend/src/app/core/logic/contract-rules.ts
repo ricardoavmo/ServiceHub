@@ -68,9 +68,11 @@ export function calculateTotalContractAmount(
   agreedAmount: number,
   extraAdjustmentAmount: number,
   extraAdjustmentApproved: boolean,
+  includePendingExtra = false,
 ): number {
   const base = Math.max(0, agreedAmount);
-  const extra = extraAdjustmentApproved ? Math.max(0, extraAdjustmentAmount) : 0;
+  const extra =
+    extraAdjustmentApproved || includePendingExtra ? Math.max(0, extraAdjustmentAmount) : 0;
   return Math.round((base + extra) * 100) / 100;
 }
 
@@ -124,6 +126,7 @@ export function filterAndSortProfessionals(
   pros: ProfessionalProfile[],
   filters: CatalogFilterState,
   clientOrigin: MapCoordinate,
+  cityDistricts?: string[],
 ): ProfessionalProfile[] {
   const query = filters.searchQuery.trim().toLowerCase();
 
@@ -160,19 +163,24 @@ export function filterAndSortProfessionals(
         pro.specialties.includes(filters.specialty);
       if (!hasSpecialty) return false;
     }
+    if (filters.city && filters.city !== 'Todas') {
+      const targetCity = filters.city.toLowerCase();
+      const matchesCity =
+        (pro.primaryCity && pro.primaryCity.toLowerCase() === targetCity) ||
+        (cityDistricts &&
+          cityDistricts.length > 0 &&
+          pro.coverageDistricts.some((d) =>
+            cityDistricts.some((cd) => cd.toLowerCase() === d.toLowerCase()),
+          ));
+      if (!matchesCity) return false;
+    }
     if (filters.district && filters.district !== 'Todos') {
       if (!pro.coverageDistricts.includes(filters.district)) return false;
     }
     if (filters.minRating > 0 && pro.rating < filters.minRating) {
       return false;
     }
-    if (filters.maxPrice > 0 && pro.baseRate > filters.maxPrice) {
-      return false;
-    }
-    if (filters.onlyAvailable && !pro.availableNow) {
-      return false;
-    }
-    if (filters.onlyVerified && !pro.verifiedByHub) {
+    if (filters.maxPrice > 0 && filters.maxPrice < 300 && pro.baseRate > filters.maxPrice) {
       return false;
     }
     return true;
@@ -187,6 +195,8 @@ export function filterAndSortProfessionals(
         );
       case 'jobs':
         return b.completedJobs - a.completedJobs;
+      case 'experience':
+        return b.yearsExperience - a.yearsExperience;
       case 'price':
         return a.baseRate - b.baseRate;
       case 'rating':
