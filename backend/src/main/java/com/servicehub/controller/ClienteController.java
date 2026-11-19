@@ -28,32 +28,32 @@ public class ClienteController {
 
     private final ClienteService clienteService;
 
-    /** GET /api/clientes → lista clientes activos (o todos si se indica incluirInactivos=true). */
+    /** GET /api/clientes → lista clientes activos (solo ADMIN). */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<ClienteDTO>> listar(
             @RequestParam(required = false, defaultValue = "false") boolean incluirInactivos) {
         return ResponseEntity.ok(clienteService.listar(incluirInactivos));
     }
 
-    /** GET /api/clientes/{id} → obtiene un cliente por ID. */
+    /** GET /api/clientes/{id} → obtiene un cliente por ID (solo ADMIN o el propio cliente). */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENTE') and @authz.isOwnCliente(#id, authentication))")
     public ResponseEntity<ClienteDTO> obtener(@PathVariable Long id) {
         return ResponseEntity.ok(clienteService.obtenerPorId(id));
     }
 
-    /** POST /api/clientes → registra un nuevo perfil de cliente. */
+    /** POST /api/clientes → registra un nuevo perfil de cliente (solo ADMIN). */
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ClienteDTO> crear(@Valid @RequestBody ClienteDTO dto) {
         ClienteDTO creado = clienteService.crear(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
 
-    /** PUT /api/clientes/{id} → actualiza datos de un cliente. */
+    /** PUT /api/clientes/{id} → actualiza datos de un cliente (solo ADMIN o el propio cliente). */
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENTE') and @authz.isOwnCliente(#id, authentication))")
     public ResponseEntity<ClienteDTO> actualizar(@PathVariable Long id, @Valid @RequestBody ClienteDTO dto) {
         return ResponseEntity.ok(clienteService.actualizar(id, dto));
     }

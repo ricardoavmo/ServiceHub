@@ -111,6 +111,81 @@ export interface BackendWalletResponse {
   transactions: BackendWalletTx[];
 }
 
+export interface BackendClienteDTO {
+  id: number;
+  nombre: string;
+  apellido: string;
+  dni: string;
+  telefono?: string;
+  email: string;
+  direccion?: string;
+  distrito?: string;
+  calificacion?: number;
+  reviewCount?: number;
+  accountStatus?: string;
+  joinedAt?: string;
+}
+
+export interface BackendPortfolioWork {
+  id: number;
+  title: string;
+  description: string;
+  imageUrl?: string;
+  completedDate?: string;
+  distrito?: { id?: number; nombre?: string } | null;
+}
+
+export interface BackendContractDetail {
+  contrato: BackendSolicitudResponse;
+  ofertas: {
+    id: number;
+    byRole: 'cliente' | 'profesional';
+    byName: string;
+    amount: number;
+    comment: string;
+    createdAt?: string;
+  }[];
+  checklist: { id: number; label: string; done: boolean }[];
+  materiales: { id: number; name: string; cost: number }[];
+  timeline: {
+    id: number;
+    status: string;
+    label: string;
+    actor: string;
+    timestamp?: string;
+    note?: string;
+  }[];
+  resenas: {
+    id: number;
+    authorName: string;
+    authorRole: 'cliente' | 'profesional';
+    rating: number;
+    comment: string;
+    tags?: string;
+    recommended?: boolean;
+    createdAt?: string;
+  }[];
+}
+
+export interface BackendNotification {
+  id: number;
+  targetRole: string;
+  title: string;
+  message: string;
+  type: string;
+  read: boolean;
+  createdAt?: string;
+  solicitud?: { id?: number } | null;
+}
+
+export interface BackendChatMessage {
+  id: number;
+  senderRole: string;
+  senderName: string;
+  text: string;
+  timestamp?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
@@ -130,6 +205,10 @@ export class ApiService {
 
   getAvailablePros(): Observable<BackendTecnicoDTO[]> {
     return this.http.get<BackendTecnicoDTO[]>(`${this.base}/tecnicos/disponibles`);
+  }
+
+  getMyProProfile(): Observable<BackendTecnicoDTO> {
+    return this.http.get<BackendTecnicoDTO>(`${this.base}/tecnicos/mi-perfil`);
   }
 
   getSpecialties(): Observable<{ id: number; nombre: string; descripcion?: string }[]> {
@@ -152,8 +231,39 @@ export class ApiService {
     return this.http.put<BackendTecnicoDTO>(`${this.base}/tecnicos/${id}`, dto);
   }
 
+  getClientById(id: number): Observable<BackendClienteDTO> {
+    return this.http.get<BackendClienteDTO>(`${this.base}/clientes/${id}`);
+  }
+
+  getFavorites(): Observable<number[]> {
+    return this.http.get<number[]>(`${this.base}/clientes/favoritos`);
+  }
+
+  addFavorite(tecnicoId: number): Observable<number[]> {
+    return this.http.post<number[]>(`${this.base}/clientes/favoritos/${tecnicoId}`, {});
+  }
+
+  removeFavorite(tecnicoId: number): Observable<number[]> {
+    return this.http.delete<number[]>(`${this.base}/clientes/favoritos/${tecnicoId}`);
+  }
+
+  getProPortfolio(tecnicoId: number): Observable<BackendPortfolioWork[]> {
+    return this.http.get<BackendPortfolioWork[]>(`${this.base}/tecnicos/${tecnicoId}/portafolio`);
+  }
+
+  addProPortfolio(
+    tecnicoId: number,
+    payload: { title: string; description: string; district: string; imageUrl?: string },
+  ): Observable<BackendPortfolioWork> {
+    return this.http.post<BackendPortfolioWork>(`${this.base}/tecnicos/${tecnicoId}/portafolio`, payload);
+  }
+
   getMyContracts(): Observable<BackendSolicitudResponse[]> {
     return this.http.get<BackendSolicitudResponse[]>(`${this.base}/solicitudes/mis-solicitudes`);
+  }
+
+  getContractDetail(id: number): Observable<BackendContractDetail> {
+    return this.http.get<BackendContractDetail>(`${this.base}/contratos/${id}/detalle`);
   }
 
   createContract(payload: Record<string, unknown>): Observable<BackendSolicitudResponse> {
@@ -185,6 +295,30 @@ export class ApiService {
     return this.http.put<BackendSolicitudResponse>(`${this.base}/contratos/${id}/iniciar-ejecucion`, { codigoVerificacion });
   }
 
+  toggleChecklistItem(contractId: number, itemId: number): Observable<{ id: number; label: string; done: boolean }> {
+    return this.http.patch<{ id: number; label: string; done: boolean }>(
+      `${this.base}/contratos/${contractId}/checklist/${itemId}`,
+      {},
+    );
+  }
+
+  addMaterial(
+    contractId: number,
+    payload: { name: string; cost: number; reason?: string },
+  ): Observable<{ id: number; name: string; cost: number }> {
+    return this.http.post<{ id: number; name: string; cost: number }>(
+      `${this.base}/contratos/${contractId}/materiales`,
+      payload,
+    );
+  }
+
+  approveExtraAdjustment(contractId: number): Observable<BackendSolicitudResponse> {
+    return this.http.put<BackendSolicitudResponse>(
+      `${this.base}/contratos/${contractId}/ajuste-extra/aprobar`,
+      {},
+    );
+  }
+
   completeWork(id: number): Observable<BackendSolicitudResponse> {
     return this.http.put<BackendSolicitudResponse>(`${this.base}/solicitudes/${id}/completar`, {});
   }
@@ -197,18 +331,22 @@ export class ApiService {
     return this.http.post<BackendSolicitudResponse>(`${this.base}/contratos/${id}/resena-cliente`, payload);
   }
 
+  reviewFromPro(id: number, payload: { rating: number; comment: string }): Observable<unknown> {
+    return this.http.post(`${this.base}/contratos/${id}/resena-tecnico`, payload);
+  }
+
   cancelContract(id: number, reason?: string): Observable<BackendSolicitudResponse> {
     return this.http.put<BackendSolicitudResponse>(`${this.base}/solicitudes/${id}/cancelar`, {
       reason: reason ?? '',
     });
   }
 
-  sendChatMessage(id: number, payload: { senderRole: string; senderName: string; text: string }): Observable<unknown> {
-    return this.http.post(`${this.base}/contratos/${id}/chat`, payload);
+  sendChatMessage(id: number, payload: { senderRole: string; senderName: string; text: string }): Observable<BackendChatMessage> {
+    return this.http.post<BackendChatMessage>(`${this.base}/contratos/${id}/chat`, payload);
   }
 
-  getChatMessages(id: number): Observable<unknown[]> {
-    return this.http.get<unknown[]>(`${this.base}/contratos/${id}/chat`);
+  getChatMessages(id: number): Observable<BackendChatMessage[]> {
+    return this.http.get<BackendChatMessage[]>(`${this.base}/contratos/${id}/chat`);
   }
 
   getWallet(): Observable<BackendWalletResponse> {
@@ -219,8 +357,8 @@ export class ApiService {
     return this.http.post<BackendWalletTx>(`${this.base}/billetera/retirar`, { amount, accountAlias });
   }
 
-  getNotifications(role: string): Observable<unknown[]> {
-    return this.http.get<unknown[]>(`${this.base}/notificaciones?role=${role}`);
+  getNotifications(role: string): Observable<BackendNotification[]> {
+    return this.http.get<BackendNotification[]>(`${this.base}/notificaciones?role=${role}`);
   }
 
   markNotificationsRead(role: string): Observable<void> {
@@ -235,7 +373,19 @@ export class ApiService {
     return this.http.patch<BackendTecnicoDTO>(`${this.base}/admin/tecnicos/${id}/validar`, { decision, note });
   }
 
-  getPublicConfig(): Observable<unknown> {
-    return this.http.get(`${this.base}/config/public`);
+  getPublicConfig(): Observable<{
+    commissionPercent: number;
+    categories: string[];
+    coverageZones: string[];
+    cancellationPolicy: string;
+    dataProtectionText: string;
+  }> {
+    return this.http.get<{
+      commissionPercent: number;
+      categories: string[];
+      coverageZones: string[];
+      cancellationPolicy: string;
+      dataProtectionText: string;
+    }>(`${this.base}/config/public`);
   }
 }

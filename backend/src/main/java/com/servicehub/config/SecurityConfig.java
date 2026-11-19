@@ -45,6 +45,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Rutas públicas: Raíz, Autenticación, Consola H2, WebSockets, Uploads y Catálogo público
                         .requestMatchers("/", "/h2-console/**", "/api/auth/**", "/ws/**", "/uploads/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/mi-perfil").hasRole("TECNICO")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/pendientes").hasRole("ADMIN")
                         .requestMatchers(org.springframework.http.HttpMethod.GET,
                                 "/api/tecnicos/disponibles",
                                 "/api/tecnicos/calificacion-minima",

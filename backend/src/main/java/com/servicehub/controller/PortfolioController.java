@@ -39,7 +39,7 @@ public class PortfolioController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('TECNICO') and @authz.isOwnTecnico(#tecnicoId, authentication))")
     @Transactional
     public ResponseEntity<PortfolioWork> agregar(@PathVariable Long tecnicoId, @RequestBody PortfolioRequest req) {
         Tecnico tecnico = tecnicoService.findEntity(tecnicoId);

@@ -130,7 +130,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("Debe registrar técnico en estado PENDIENTE, inactivo y sin token")
+    @DisplayName("Debe registrar técnico activo en estado DISPONIBLE y emitir token JWT")
     void testRegisterTecnicoQuedaPendienteSinToken() {
         when(usuarioRepository.existsByUsername("tecnico.nuevo")).thenReturn(false);
         when(passwordEncoder.encode("pass123")).thenReturn("encoded_pass");
@@ -142,6 +142,7 @@ class AuthServiceTest {
             t.setId(10L);
             return t;
         });
+        when(jwtService.generateToken(any(Usuario.class))).thenReturn("fake-pro-jwt-token");
 
         RegisterRequest req = RegisterRequest.builder()
                 .username("tecnico.nuevo")
@@ -152,15 +153,18 @@ class AuthServiceTest {
                 .apellido("Bros")
                 .dni("11223344")
                 .email("mario@servicehub.com")
+                .bio("Especialista en reparación de hardware y redes domiciliarias")
+                .aniosExperiencia(5)
+                .tarifaBase(95.0)
                 .build();
 
         AuthResponse res = authService.register(req);
 
         assertNotNull(res);
-        assertNull(res.getToken(), "El técnico pendiente no debe recibir token JWT");
+        assertEquals("fake-pro-jwt-token", res.getToken());
         assertEquals("TECNICO", res.getRol());
         assertEquals(10L, res.getTecnicoId());
-        assertTrue(res.getMensaje().contains("pendiente de aprobación"));
+        assertTrue(res.getMensaje().contains("registrada y activada"));
     }
 
     @Test

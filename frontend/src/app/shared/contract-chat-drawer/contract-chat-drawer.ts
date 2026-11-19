@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ServiceContract } from '../../core/models/servicehub.models';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
@@ -141,6 +141,15 @@ export class ContractChatDrawer {
   readonly closed = output<void>();
 
   readonly showPolicy = signal(false);
+
+  constructor() {
+    effect(() => {
+      const id = this.contractId();
+      if (id) {
+        this.store.loadChatMessages(id);
+      }
+    });
+  }
 
   readonly contract = computed<ServiceContract | null>(() => {
     const id = this.contractId();

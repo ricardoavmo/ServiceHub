@@ -25,13 +25,13 @@ public class ChatController {
     private final SimpMessagingTemplate messagingTemplate;
 
     @GetMapping("/api/contratos/{id}/chat")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
     public ResponseEntity<List<MensajeChat>> listar(@PathVariable Long id) {
         return ResponseEntity.ok(chatRepo.findBySolicitudIdOrderByTimestampAsc(id));
     }
 
     @PostMapping("/api/contratos/{id}/chat")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
     public ResponseEntity<MensajeChat> enviarRest(@PathVariable Long id, @RequestBody ChatMessageRequest req) {
         MensajeChat saved = guardarYNotificar(id, req);
         return ResponseEntity.ok(saved);

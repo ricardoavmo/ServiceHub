@@ -35,18 +35,6 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
           </div>
 
           <div class="flex flex-wrap items-center gap-3">
-            <label for="pro-switcher" class="sr-only">Cambiar técnico activo demo</label>
-            <select
-              id="pro-switcher"
-              [value]="pro.id"
-              (change)="onSwitchPro($event)"
-              class="min-h-[44px] px-3 rounded-xl border border-zinc-200 bg-white text-xs font-medium text-zinc-700"
-            >
-              @for (p of store.professionals(); track p.id) {
-                <option [value]="p.id">{{ p.name }} ({{ p.primarySpecialty }})</option>
-              }
-            </select>
-
             <button
               type="button"
               (click)="store.toggleProAvailability()"
@@ -310,6 +298,7 @@ export class ProDashboard implements OnInit {
   readonly negotiatingId = signal<string | null>(null);
 
   ngOnInit(): void {
+    this.store.syncOwnProFromBackend();
     this.store.syncContractsFromBackend();
     this.store.syncWalletFromBackend();
   }
@@ -341,11 +330,6 @@ export class ProDashboard implements OnInit {
     amount: [150, [Validators.required, Validators.min(30)]],
     comment: ['Incluye repuestos de calidad y garantía de 3 meses.', [Validators.required]],
   });
-
-  onSwitchPro(event: Event): void {
-    const id = (event.target as HTMLSelectElement).value;
-    this.store.activeProId.set(id);
-  }
 
   distanceToOffer(a: { x: number; y: number }, b: { x: number; y: number }): number {
     return calculateDistanceKm(a, b);

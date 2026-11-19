@@ -36,4 +36,14 @@ public class RegisterRequest {
     private String telefono;
     private String direccion;
     private String distrito;
+
+    // Campos adicionales del perfil técnico
+    private String bio;
+    private Integer aniosExperiencia;
+    private Double tarifaBase;
+    private String horario;
+    private String dniUrl;
+    private String policeRecordUrl;
+    private String specialtyCertUrl;
+    private String selfieUrl;
 }

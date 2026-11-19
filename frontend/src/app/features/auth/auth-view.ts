@@ -11,51 +11,99 @@ import { AppIcon } from '../../shared/icon/icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './auth-view.scss',
   template: `
-    <section class="auth-shell py-6 px-4 sm:px-6">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <!-- Left narrative & trust overview -->
-        <div class="lg:col-span-5 space-y-6">
-          <div>
-            <p class="text-xs font-semibold text-fuchsia-700 tracking-wide">
-              Acceso unificado · Verificación biométrica y documental
-            </p>
-            <h1 class="text-2xl sm:text-3xl font-bold text-zinc-900 mt-2">
-              Ingresa o registra tu cuenta en ServiceHub
+    <section class="auth-viewport grid grid-cols-1 lg:grid-cols-12">
+      <!-- Left half: Full-height Corporate Memphis / Alegria editorial panel -->
+      <aside class="lg:col-span-6 auth-hero-panel px-6 py-8 sm:px-10 lg:px-14 lg:py-10 flex flex-col justify-between gap-8 lg:min-h-screen lg:sticky lg:top-0 lg:h-screen border-b lg:border-b-0 lg:border-r border-zinc-200/70">
+        <!-- Brand mark -->
+        <div class="flex items-center justify-between gap-4">
+          <div class="inline-flex items-center gap-2.5 text-zinc-900">
+            <span class="w-9 h-9 rounded-xl bg-orange-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <app-icon name="wrench" [size]="18" />
+            </span>
+            <span class="text-xl font-extrabold font-display tracking-tight">ServiceHub</span>
+          </div>
+          <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 border border-orange-200/70 text-[11px] font-bold text-orange-700">
+            <app-icon name="shield-check" [size]="13" />
+            <span>Servicios a domicilio</span>
+          </span>
+        </div>
+
+        <!-- Headline + Illustration -->
+        <div class="space-y-6 max-w-lg mx-auto w-full my-auto">
+          <div class="space-y-2.5">
+            <h1 class="text-2xl sm:text-3xl xl:text-4xl font-extrabold font-display tracking-tight text-zinc-900 leading-[1.12]">
+              {{
+                mode() === 'register'
+                  ? 'Crea tu cuenta y empieza en minutos'
+                  : mode() === 'recover'
+                    ? 'Recupera el acceso a tu cuenta'
+                    : 'Técnicos confiables en la puerta de tu hogar'
+              }}
             </h1>
-            <p class="text-sm text-zinc-600 mt-3 leading-relaxed">
-              Los técnicos pasan por validación documental (DNI, antecedentes policiales y certificados de especialidad) antes de aparecer en el catálogo público.
+            <p class="text-xs sm:text-sm text-zinc-600 leading-relaxed">
+              Conecta con especialistas en gasfitería, electricidad, carpintería y más con seguimiento en tiempo real, chat directo y pago protegido.
             </p>
           </div>
 
-          <div class="sh-card p-5 space-y-4">
-            <h2 class="text-sm font-bold text-zinc-900">Flujo rápido de verificación</h2>
-            <div class="space-y-3 text-xs text-zinc-600">
-              <div class="flex items-start gap-3">
-                <app-icon name="shield-check" [size]="18" customClass="text-orange-600 shrink-0 mt-0.5" />
-                <div>
-                  <p class="font-semibold text-zinc-800">Profesionales verificados</p>
-                  <p>Al registrarse como profesional, su perfil queda "Pendiente de aprobación" hasta validación del administrador.</p>
-                </div>
-              </div>
-              <div class="flex items-start gap-3">
-                <app-icon name="lock" [size]="18" customClass="text-fuchsia-700 shrink-0 mt-0.5" />
-                <div>
-                  <p class="font-semibold text-zinc-800">Verificación de correo y celular</p>
-                  <p>Código de seguridad simulado (OTP) y recuperación de acceso sin contraseñas expuestas.</p>
-                </div>
-              </div>
-            </div>
+          <div class="auth-illustration-frame w-full max-w-[380px] mx-auto">
+            <img
+              src="/assets/images/login_alegria_illustration.jpg"
+              alt="Ilustración estilo Alegria de técnico profesional colaborando con cliente en hogar"
+              class="w-full h-64 sm:h-72 lg:h-[340px] xl:h-[380px] object-cover object-center block"
+            />
           </div>
         </div>
 
-        <!-- Right interactive auth card -->
-        <div class="lg:col-span-7 sh-card p-6 sm:p-8">
+        <!-- Minimal trust footer -->
+        <div class="grid grid-cols-3 gap-3 max-w-lg mx-auto w-full">
+          <div class="rounded-2xl bg-white/80 backdrop-blur-xs border border-white px-3.5 py-2.5">
+            <p class="text-xs font-extrabold text-zinc-900">100% JWT</p>
+            <p class="text-[11px] text-zinc-500 mt-0.5 leading-snug">Roles protegidos</p>
+          </div>
+          <div class="rounded-2xl bg-white/80 backdrop-blur-xs border border-white px-3.5 py-2.5">
+            <p class="text-xs font-extrabold text-zinc-900">En vivo</p>
+            <p class="text-[11px] text-zinc-500 mt-0.5 leading-snug">Ruta y chat</p>
+          </div>
+          <div class="rounded-2xl bg-white/80 backdrop-blur-xs border border-white px-3.5 py-2.5">
+            <p class="text-xs font-extrabold text-zinc-900">Guía</p>
+            <p class="text-[11px] text-zinc-500 mt-0.5 leading-snug">Tour inicial</p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right half: Full-height clean interactive auth form -->
+      <div class="lg:col-span-6 bg-white px-6 py-10 sm:px-10 lg:px-14 xl:px-20 flex flex-col justify-center min-h-screen">
+        <div class="w-full max-w-[480px] mx-auto">
+          <div class="mb-7">
+            <p class="text-xs font-bold uppercase tracking-wider text-fuchsia-700">
+              Acceso unificado
+            </p>
+            <h2 class="text-2xl sm:text-3xl font-extrabold font-display tracking-tight text-zinc-900 mt-1">
+              {{
+                mode() === 'login'
+                  ? 'Bienvenido de vuelta'
+                  : mode() === 'register'
+                    ? 'Crea tu cuenta'
+                    : 'Restablecer contraseña'
+              }}
+            </h2>
+            <p class="text-xs sm:text-sm text-zinc-500 mt-1.5">
+              {{
+                mode() === 'login'
+                  ? 'Ingresa tus credenciales para acceder a tu panel.'
+                  : mode() === 'register'
+                    ? 'Regístrate como cliente o técnico y recorre nuestra guía interactiva.'
+                    : 'Te enviaremos un enlace temporal para recuperar tu clave.'
+              }}
+            </p>
+          </div>
+
           <!-- Mode tabs -->
           <div class="flex items-center gap-1 p-1 bg-zinc-100 rounded-xl mb-6">
             <button
               type="button"
               (click)="mode.set('login')"
-              class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap"
+              class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap"
               [class.bg-white]="mode() === 'login'"
               [class.text-zinc-900]="mode() === 'login'"
               [class.shadow-sm]="mode() === 'login'"
@@ -66,7 +114,7 @@ import { AppIcon } from '../../shared/icon/icon';
             <button
               type="button"
               (click)="mode.set('register')"
-              class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap"
+              class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap"
               [class.bg-white]="mode() === 'register'"
               [class.text-zinc-900]="mode() === 'register'"
               [class.shadow-sm]="mode() === 'register'"
@@ -77,7 +125,7 @@ import { AppIcon } from '../../shared/icon/icon';
             <button
               type="button"
               (click)="mode.set('recover')"
-              class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap"
+              class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap"
               [class.bg-white]="mode() === 'recover'"
               [class.text-zinc-900]="mode() === 'recover'"
               [class.shadow-sm]="mode() === 'recover'"
@@ -87,36 +135,63 @@ import { AppIcon } from '../../shared/icon/icon';
             </button>
           </div>
 
-          <!-- Role selector (only for registration; login role comes from JWT) -->
+          <!-- Role selector (registration only) -->
           @if (mode() === 'register') {
             <div class="mb-6">
-              <span class="block text-xs font-semibold text-zinc-700 mb-2">Tipo de cuenta a registrar</span>
-              <div class="grid grid-cols-2 gap-2">
+              <span class="block text-xs font-semibold text-zinc-700 mb-2">
+                ¿Cómo deseas usar ServiceHub?
+              </span>
+              <div class="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   (click)="selectedRole.set('cliente')"
-                  class="min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                  class="min-h-[54px] px-3.5 py-2.5 rounded-2xl border text-left transition-all flex items-center gap-3"
                   [class.border-orange-600]="selectedRole() === 'cliente'"
-                  [class.bg-orange-50]="selectedRole() === 'cliente'"
-                  [class.text-orange-800]="selectedRole() === 'cliente'"
+                  [class.bg-orange-50/70]="selectedRole() === 'cliente'"
+                  [class.ring-2]="selectedRole() === 'cliente'"
+                  [class.ring-orange-100]="selectedRole() === 'cliente'"
                   [class.border-zinc-200]="selectedRole() !== 'cliente'"
-                  [class.text-zinc-700]="selectedRole() !== 'cliente'"
+                  [class.hover:border-zinc-300]="selectedRole() !== 'cliente'"
                 >
-                  <app-icon name="user" [size]="15" />
-                  <span>Cliente</span>
+                  <span
+                    class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                    [class.bg-orange-600]="selectedRole() === 'cliente'"
+                    [class.text-white]="selectedRole() === 'cliente'"
+                    [class.bg-zinc-100]="selectedRole() !== 'cliente'"
+                    [class.text-zinc-600]="selectedRole() !== 'cliente'"
+                  >
+                    <app-icon name="user" [size]="16" />
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-zinc-900">Soy Cliente</p>
+                    <p class="text-[11px] text-zinc-500 truncate">Contratar técnicos</p>
+                  </div>
                 </button>
+
                 <button
                   type="button"
                   (click)="selectedRole.set('profesional')"
-                  class="min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                  class="min-h-[54px] px-3.5 py-2.5 rounded-2xl border text-left transition-all flex items-center gap-3"
                   [class.border-orange-600]="selectedRole() === 'profesional'"
-                  [class.bg-orange-50]="selectedRole() === 'profesional'"
-                  [class.text-orange-800]="selectedRole() === 'profesional'"
+                  [class.bg-orange-50/70]="selectedRole() === 'profesional'"
+                  [class.ring-2]="selectedRole() === 'profesional'"
+                  [class.ring-orange-100]="selectedRole() === 'profesional'"
                   [class.border-zinc-200]="selectedRole() !== 'profesional'"
-                  [class.text-zinc-700]="selectedRole() !== 'profesional'"
+                  [class.hover:border-zinc-300]="selectedRole() !== 'profesional'"
                 >
-                  <app-icon name="wrench" [size]="15" />
-                  <span>Profesional</span>
+                  <span
+                    class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                    [class.bg-orange-600]="selectedRole() === 'profesional'"
+                    [class.text-white]="selectedRole() === 'profesional'"
+                    [class.bg-zinc-100]="selectedRole() !== 'profesional'"
+                    [class.text-zinc-600]="selectedRole() !== 'profesional'"
+                  >
+                    <app-icon name="wrench" [size]="16" />
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-zinc-900">Soy Técnico</p>
+                    <p class="text-[11px] text-zinc-500 truncate">Ofrecer servicios</p>
+                  </div>
                 </button>
               </div>
             </div>
@@ -129,53 +204,98 @@ import { AppIcon } from '../../shared/icon/icon';
                 <label for="login-username" class="block text-xs font-semibold text-zinc-700 mb-1.5">
                   Usuario
                 </label>
-                <input
-                  id="login-username"
-                  type="text"
-                  formControlName="username"
-                  placeholder="cliente, tecnico o admin"
-                  class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
-                />
+                <div class="relative">
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none">
+                    <app-icon name="user" [size]="16" />
+                  </span>
+                  <input
+                    id="login-username"
+                    type="text"
+                    formControlName="username"
+                    placeholder="cliente, tecnico o admin"
+                    class="w-full min-h-[46px] pl-10 pr-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
+                  />
+                </div>
                 @if (loginForm.controls.username.touched && loginForm.controls.username.errors) {
                   <p class="text-xs text-rose-600 mt-1">Ingresa tu nombre de usuario.</p>
                 }
               </div>
 
               <div>
-                <label for="login-pass" class="block text-xs font-semibold text-zinc-700 mb-1.5">
-                  Contraseña
-                </label>
-                <input
-                  id="login-pass"
-                  type="password"
-                  formControlName="password"
-                  placeholder="Mínimo 6 caracteres"
-                  class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
-                />
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="login-pass" class="block text-xs font-semibold text-zinc-700">
+                    Contraseña
+                  </label>
+                  <button
+                    type="button"
+                    (click)="showPassword.set(!showPassword())"
+                    class="text-[11px] font-semibold text-orange-700 hover:underline"
+                  >
+                    {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+                  </button>
+                </div>
+                <div class="relative">
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none">
+                    <app-icon name="lock" [size]="16" />
+                  </span>
+                  <input
+                    id="login-pass"
+                    [type]="showPassword() ? 'text' : 'password'"
+                    formControlName="password"
+                    placeholder="Mínimo 6 caracteres"
+                    class="w-full min-h-[46px] pl-10 pr-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
+                  />
+                </div>
                 @if (loginForm.controls.password.touched && loginForm.controls.password.errors) {
                   <p class="text-xs text-rose-600 mt-1">La contraseña debe tener al menos 6 caracteres.</p>
                 }
               </div>
 
-              <div class="flex flex-wrap gap-2 text-xs">
-                <button type="button" (click)="fillDemo('cliente', 'cliente123', 'cliente')" class="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700">
-                  Demo Cliente
-                </button>
-                <button type="button" (click)="fillDemo('tecnico', 'tecnico123', 'profesional')" class="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700">
-                  Demo Técnico
-                </button>
-                <button type="button" (click)="fillDemo('admin', 'admin123', 'admin')" class="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700">
-                  Demo Admin
-                </button>
+              <div class="pt-1">
+                <p class="text-[11px] font-semibold text-zinc-500 mb-2">Accesos rápidos de demostración</p>
+                <div class="flex flex-wrap gap-2 text-xs">
+                  <button
+                    type="button"
+                    (click)="fillDemo('cliente', 'cliente123', 'cliente')"
+                    class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-800 text-zinc-700 font-medium transition-colors"
+                  >
+                    Demo Cliente
+                  </button>
+                  <button
+                    type="button"
+                    (click)="fillDemo('tecnico', 'tecnico123', 'profesional')"
+                    class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-800 text-zinc-700 font-medium transition-colors"
+                  >
+                    Demo Técnico
+                  </button>
+                  <button
+                    type="button"
+                    (click)="fillDemo('admin', 'admin123', 'admin')"
+                    class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-800 text-zinc-700 font-medium transition-colors"
+                  >
+                    Demo Admin
+                  </button>
+                </div>
               </div>
 
               <button
                 type="submit"
-                class="w-full min-h-[46px] sh-btn-primary text-sm inline-flex items-center justify-center gap-2"
+                class="w-full min-h-[48px] sh-btn-primary text-sm inline-flex items-center justify-center gap-2 mt-2"
               >
                 <app-icon name="log-in" [size]="17" />
-                <span>Ingresar</span>
+                <span>Ingresar a ServiceHub</span>
               </button>
+
+              <p class="text-center text-xs text-zinc-500 pt-2">
+                ¿Aún no tienes cuenta?
+                <button
+                  type="button"
+                  (click)="mode.set('register')"
+                  class="font-bold text-orange-600 hover:underline ml-1"
+                >
+                  Regístrate gratis aquí
+                </button>
+              </p>
             </form>
           }
 
@@ -301,14 +421,14 @@ import { AppIcon } from '../../shared/icon/icon';
               @if (selectedRole() === 'profesional') {
                 <div class="pt-3 border-t border-zinc-200 space-y-4">
                   <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-zinc-900">Especialidad y documentación obligatoria</span>
-                    <span class="text-xs text-fuchsia-700 font-medium">Pasa a revisión del Admin</span>
+                    <span class="text-xs font-bold text-zinc-900">Perfil técnico y documentación</span>
+                    <span class="text-[11px] text-emerald-700 font-semibold">Activación inmediata</span>
                   </div>
 
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label for="reg-spec" class="block text-xs font-semibold text-zinc-700 mb-1">
-                        Especialidad principal
+                        Especialidad
                       </label>
                       <select
                         id="reg-spec"
@@ -364,47 +484,47 @@ import { AppIcon } from '../../shared/icon/icon';
                     }
                   </div>
 
-                  <!-- Simulated Document Uploads -->
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div class="p-3 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
+                  <!-- Document Uploads -->
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div class="p-2.5 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
                       <div class="min-w-0">
                         <p class="font-semibold text-zinc-800">DNI vigente</p>
-                        <p class="text-zinc-500 truncate">{{ docFiles().dni }}</p>
+                        <p class="text-zinc-500 truncate text-[11px]">{{ docFiles().dni }}</p>
                       </div>
-                      <label class="px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
+                      <label class="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
                         Subir
                         <input type="file" class="hidden" (change)="attachDoc('dni', $event)" />
                       </label>
                     </div>
 
-                    <div class="p-3 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
+                    <div class="p-2.5 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
                       <div class="min-w-0">
-                        <p class="font-semibold text-zinc-800">Antecedentes policiales</p>
-                        <p class="text-zinc-500 truncate">{{ docFiles().police }}</p>
+                        <p class="font-semibold text-zinc-800">Antecedentes PNP</p>
+                        <p class="text-zinc-500 truncate text-[11px]">{{ docFiles().police }}</p>
                       </div>
-                      <label class="px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
+                      <label class="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
                         Subir
                         <input type="file" class="hidden" (change)="attachDoc('police', $event)" />
                       </label>
                     </div>
 
-                    <div class="p-3 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
+                    <div class="p-2.5 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
                       <div class="min-w-0">
-                        <p class="font-semibold text-zinc-800">Certificado especialidad</p>
-                        <p class="text-zinc-500 truncate">{{ docFiles().cert }}</p>
+                        <p class="font-semibold text-zinc-800">Certificado técnico</p>
+                        <p class="text-zinc-500 truncate text-[11px]">{{ docFiles().cert }}</p>
                       </div>
-                      <label class="px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
+                      <label class="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
                         Subir
                         <input type="file" class="hidden" (change)="attachDoc('cert', $event)" />
                       </label>
                     </div>
 
-                    <div class="p-3 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
+                    <div class="p-2.5 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
                       <div class="min-w-0">
-                        <p class="font-semibold text-zinc-800">Foto perfil / rostro</p>
-                        <p class="text-zinc-500 truncate">{{ docFiles().photo }}</p>
+                        <p class="font-semibold text-zinc-800">Foto perfil</p>
+                        <p class="text-zinc-500 truncate text-[11px]">{{ docFiles().photo }}</p>
                       </div>
-                      <label class="px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
+                      <label class="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
                         Subir
                         <input type="file" class="hidden" (change)="attachDoc('photo', $event)" />
                       </label>
@@ -412,34 +532,6 @@ import { AppIcon } from '../../shared/icon/icon';
                   </div>
                 </div>
               }
-
-              <!-- OTP Verification Simulation -->
-              <div class="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 flex flex-wrap items-center justify-between gap-3">
-                <div class="text-xs">
-                  <p class="font-semibold text-zinc-800">Verificación de correo / teléfono (simulada)</p>
-                  @if (otpVerified()) {
-                    <p class="text-emerald-700 font-medium mt-0.5 flex items-center gap-1">
-                      <app-icon name="check-circle" [size]="14" />
-                      <span>Código 492018 verificado correctamente</span>
-                    </p>
-                  } @else {
-                    <p class="text-zinc-500 mt-0.5">Pulsa para validar tu código OTP al instante</p>
-                  }
-                </div>
-                <button
-                  type="button"
-                  (click)="otpVerified.set(true)"
-                  class="px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors"
-                  [class.bg-emerald-50]="otpVerified()"
-                  [class.border-emerald-200]="otpVerified()"
-                  [class.text-emerald-800]="otpVerified()"
-                  [class.bg-white]="!otpVerified()"
-                  [class.border-zinc-200]="!otpVerified()"
-                  [class.text-zinc-800]="!otpVerified()"
-                >
-                  {{ otpVerified() ? 'Verificado' : 'Enviar y verificar OTP' }}
-                </button>
-              </div>
 
               <div>
                 <label for="reg-pass" class="block text-xs font-semibold text-zinc-700 mb-1.5">
@@ -459,14 +551,14 @@ import { AppIcon } from '../../shared/icon/icon';
 
               <button
                 type="submit"
-                class="w-full min-h-[46px] sh-btn-primary text-sm inline-flex items-center justify-center gap-2"
+                class="w-full min-h-[48px] sh-btn-primary text-sm inline-flex items-center justify-center gap-2"
               >
                 <app-icon name="check-circle" [size]="17" />
                 <span>
                   {{
                     selectedRole() === 'profesional'
-                      ? 'Enviar registro y documentos a revisión'
-                      : 'Registrar cuenta'
+                      ? 'Crear cuenta de Técnico e iniciar guía'
+                      : 'Crear cuenta de Cliente e iniciar guía'
                   }}
                 </span>
               </button>
@@ -477,7 +569,7 @@ import { AppIcon } from '../../shared/icon/icon';
           @if (mode() === 'recover') {
             <form [formGroup]="recoverForm" (ngSubmit)="submitRecover()" class="space-y-4">
               <p class="text-sm text-zinc-600">
-                Ingresa tu correo o teléfono registrado para recibir un código temporal de recuperación.
+                Ingresa tu correo registrado para recibir un enlace temporal de recuperación.
               </p>
               <div>
                 <label for="rec-email" class="block text-xs font-semibold text-zinc-700 mb-1.5">
@@ -511,6 +603,10 @@ import { AppIcon } from '../../shared/icon/icon';
               </button>
             </form>
           }
+
+          <p class="text-[11px] text-zinc-400 text-center mt-8">
+            ServiceHub · Protección de datos conforme a la Ley N° 29733
+          </p>
         </div>
       </div>
     </section>
@@ -523,7 +619,7 @@ export class AuthView {
 
   readonly mode = signal<'login' | 'register' | 'recover'>('login');
   readonly selectedRole = signal<UserRole>('cliente');
-  readonly otpVerified = signal<boolean>(true);
+  readonly showPassword = signal<boolean>(false);
   readonly recoverSent = signal<boolean>(false);
 
   readonly docFiles = signal({
@@ -580,7 +676,12 @@ export class AuthView {
     const role = this.selectedRole();
     const { username, password } = this.loginForm.getRawValue();
     this.store.loginWithBackend(username, password, role, (actualRole) => {
-      const route = actualRole === 'cliente' ? '/cliente' : actualRole === 'profesional' ? '/profesional' : '/admin';
+      const route =
+        actualRole === 'cliente'
+          ? '/cliente'
+          : actualRole === 'profesional'
+            ? '/profesional'
+            : '/admin';
       this.router.navigateByUrl(route);
     });
   }
@@ -600,6 +701,8 @@ export class AuthView {
       .specialtiesList()
       .find((s) => s.nombre.toLowerCase() === val.specialty.toLowerCase());
 
+    const docs = this.docFiles();
+
     this.store.registerWithBackend(
       {
         username: val.username.trim().toLowerCase(),
@@ -613,12 +716,20 @@ export class AuthView {
         direccion: val.address,
         distrito: val.district,
         especialidadId: role === 'profesional' ? (matchedSpec?.id ?? 1) : undefined,
+        bio: role === 'profesional' ? val.bio.trim() : undefined,
+        aniosExperiencia: role === 'profesional' ? Number(val.yearsExperience) : undefined,
+        tarifaBase: role === 'profesional' ? Number(val.baseRate) : undefined,
+        dniUrl: role === 'profesional' ? docs.dni : undefined,
+        policeRecordUrl: role === 'profesional' ? docs.police : undefined,
+        specialtyCertUrl: role === 'profesional' ? docs.cert : undefined,
+        selfieUrl: role === 'profesional' ? docs.photo : undefined,
       },
-      (pendingApproval) => {
+      (pendingApproval, registeredRole) => {
         if (pendingApproval) {
           this.mode.set('login');
         } else {
-          this.router.navigateByUrl('/cliente');
+          const target = registeredRole === 'profesional' ? '/profesional' : '/cliente';
+          this.router.navigateByUrl(target);
         }
       },
     );

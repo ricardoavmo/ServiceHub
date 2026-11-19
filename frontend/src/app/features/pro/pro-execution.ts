@@ -368,7 +368,7 @@ export class ProExecution {
 
   readonly contract = computed(() => {
     const id = this.route.snapshot.paramMap.get('id');
-    return this.store.contracts().find((c) => c.id === id) ?? this.store.proContracts()[0] ?? null;
+    return this.store.proContracts().find((c) => c.id === id) ?? this.store.proContracts()[0] ?? null;
   });
 
   readonly evidenceForm = this.fb.nonNullable.group({

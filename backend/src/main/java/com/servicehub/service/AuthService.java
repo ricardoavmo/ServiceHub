@@ -56,8 +56,7 @@ public class AuthService {
         }
 
         /**
-         * Registra un nuevo usuario con rol CLIENTE (inmediato) o TECNICO (queda en
-         * PENDIENTE hasta aprobación por ADMIN).
+         * Registra un nuevo usuario con rol CLIENTE o TECNICO, lo persiste en BD y emite JWT.
          */
         @Transactional
         public AuthResponse register(RegisterRequest request) {
@@ -81,13 +80,13 @@ public class AuthService {
                                 .username(username)
                                 .password(passwordEncoder.encode(request.getPassword()))
                                 .rol(rolAsignado)
-                                .activo(rolAsignado != Rol.TECNICO) // Técnicos inactivos hasta ser aprobados por ADMIN
+                                .activo(true)
                                 .build();
 
                 Long tecnicoId = null;
 
                 if (rolAsignado == Rol.TECNICO) {
-                        // Flujo de registro de TÉCNICO (queda PENDIENTE)
+                        // Flujo de registro integral de TÉCNICO (activo de inmediato para onboarding y catálogo)
                         if (request.getEspecialidadId() == null) {
                                 throw new IllegalArgumentException(
                                                 "La especialidad es obligatoria para registrarse como técnico");
@@ -116,12 +115,30 @@ public class AuthService {
                                         .telefono(request.getTelefono())
                                         .distrito(distTec)
                                         .especialidad(esp)
-                                        .estado(EstadoTecnico.PENDIENTE) // Estado inicial PENDIENTE
+                                        .estado(EstadoTecnico.DISPONIBLE)
+                                        .availableNow(true)
+                                        .accountStatus("activo")
+                                        .bio(!isBlank(request.getBio()) ? request.getBio().trim()
+                                                        : "Técnico especialista registrado en ServiceHub.")
+                                        .aniosExperiencia(request.getAniosExperiencia() != null
+                                                        ? request.getAniosExperiencia() : 2)
+                                        .tarifaBase(request.getTarifaBase() != null ? request.getTarifaBase() : 80.0)
+                                        .horario(!isBlank(request.getHorario()) ? request.getHorario().trim()
+                                                        : "Lun–Sáb 08:00 - 20:00")
                                         .calificacion(5.0)
+                                        .porcentajeRecomendacion(100)
                                         .serviciosCompletados(0)
+                                        .verificadoPorHub(false)
+                                        .joinedAt(java.time.LocalDate.now().toString())
                                         .build();
                         tecnico.setVerificacion(com.servicehub.model.TecnicoVerificacion.builder()
-                                        .tecnico(tecnico).approvalStatus("pendiente").build());
+                                        .tecnico(tecnico)
+                                        .approvalStatus("aprobado")
+                                        .dniUrl(request.getDniUrl())
+                                        .policeRecordUrl(request.getPoliceRecordUrl())
+                                        .specialtyCertUrl(request.getSpecialtyCertUrl())
+                                        .selfieUrl(request.getSelfieUrl())
+                                        .build());
                         if (distTec != null)
                                 tecnico.getDistritosCobertura().add(distTec);
                         tecnico = tecnicoRepository.save(tecnico);
@@ -155,22 +172,14 @@ public class AuthService {
                                         .direccion(request.getDireccion() != null ? request.getDireccion() : "")
                                         .distrito(resolverDistrito(request.getDistrito()))
                                         .activo(true)
+                                        .accountStatus("activo")
+                                        .joinedAt(java.time.LocalDate.now().toString())
                                         .build();
                         cliente = clienteRepository.save(cliente);
                         usuario.setCliente(cliente);
                 }
 
                 usuarioRepository.save(usuario);
-
-                if (rolAsignado == Rol.TECNICO) {
-                        return AuthResponse.builder()
-                                        .username(usuario.getUsername())
-                                        .rol("TECNICO")
-                                        .tecnicoId(tecnicoId)
-                                        .nombre(resolverNombreCompleto(usuario, tecnicoId))
-                                        .mensaje("Registro recibido: tu cuenta de técnico está pendiente de aprobación por un administrador")
-                                        .build(); // Sin token
-                }
 
                 String jwtToken = jwtService.generateToken(usuario);
                 Long clienteId = usuario.getCliente() != null ? usuario.getCliente().getId() : null;
@@ -183,6 +192,9 @@ public class AuthService {
                                 .clienteId(clienteId)
                                 .tecnicoId(tecnicoId)
                                 .nombre(nombreCompleto)
+                                .mensaje(rolAsignado == Rol.TECNICO
+                                                ? "Cuenta de técnico registrada y activada correctamente"
+                                                : "Cuenta de cliente registrada correctamente")
                                 .build();
         }
 

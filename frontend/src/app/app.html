@@ -1,10 +1,11 @@
 <div class="app-shell">
-  <!-- Top Bar -->
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-zinc-200">
+  @if (store.isAuthenticated()) {
+    <!-- Top Bar (authenticated users only) -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-zinc-200">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-6">
       <!-- Brand Zone -->
       <a
-        routerLink="/cliente"
+        [routerLink]="store.getHomeRouteForRole()"
         class="inline-flex items-center gap-2 whitespace-nowrap shrink-0 text-zinc-900"
       >
         <span class="w-8 h-8 rounded-lg bg-orange-600 text-white flex items-center justify-center shrink-0">
@@ -27,8 +28,20 @@
         }
       </nav>
 
-      <!-- Right Zone: Notifications + User Profile / Auth -->
+      <!-- Right Zone: Guide + Notifications + User Profile / Auth -->
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        @if (store.isAuthenticated() && (store.activeRole() === 'cliente' || store.activeRole() === 'profesional')) {
+          <button
+            type="button"
+            (click)="openGuide()"
+            aria-label="Abrir guía rápida"
+            title="Guía rápida"
+            class="min-h-[40px] px-2.5 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-700 inline-flex items-center gap-1.5"
+          >
+            <app-icon name="sparkles" [size]="15" customClass="text-orange-600" />
+            <span class="hidden sm:inline">Guía</span>
+          </button>
+        }
         <!-- Notifications button -->
         <div class="relative">
           <button
@@ -121,47 +134,49 @@
         }
       </div>
     </div>
-  </header>
+    </header>
+  }
 
   <!-- Main Content -->
-  <main class="flex-1 main-content">
+  <main class="flex-1" [class.main-content]="store.isAuthenticated()">
     <router-outlet />
   </main>
 
-  <!-- Desktop Footer -->
-  <footer class="hidden md:block border-t border-zinc-200 bg-zinc-50/70 py-6">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between text-xs text-zinc-500">
-      <div class="flex items-center gap-2">
-        <span class="font-semibold text-zinc-700">ServiceHub</span>
-        <span aria-hidden="true">·</span>
-        <span>Plataforma de servicios verificados a domicilio</span>
+  @if (store.isAuthenticated()) {
+    <!-- Desktop Footer -->
+    <footer class="hidden md:block border-t border-zinc-200 bg-zinc-50/70 py-6">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between text-xs text-zinc-500">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold text-zinc-700">ServiceHub</span>
+          <span aria-hidden="true">·</span>
+          <span>Plataforma de servicios verificados a domicilio</span>
+        </div>
+        <div class="flex items-center gap-4">
+          <span>Ley N° 29733 de Protección de Datos</span>
+        </div>
       </div>
-      <div class="flex items-center gap-4">
-        <a routerLink="/acceso" class="hover:text-orange-600">Registro y verificación</a>
-        <span>Ley N° 29733 de Protección de Datos</span>
-      </div>
-    </div>
-  </footer>
+    </footer>
 
-  <!-- Mobile Bottom Navigation -->
-  <nav
-    aria-label="Navegación móvil"
-    class="mobile-bottom-dock md:hidden bg-white/95 backdrop-blur-md border-t border-zinc-200"
-  >
-    <div class="flex items-center justify-evenly h-16 max-w-md mx-auto px-2">
-      @for (item of navLinks().slice(0, 4); track item.route) {
-        <a
-          [routerLink]="item.route"
-          routerLinkActive="text-orange-600 bg-orange-50/80"
-          [routerLinkActiveOptions]="{ exact: !!item.exact }"
-          class="flex-1 flex flex-col items-center justify-center gap-1 min-h-[48px] max-w-[110px] rounded-xl text-[11px] font-semibold text-zinc-600 transition-colors hover:text-orange-600"
-        >
-          <app-icon [name]="item.icon" [size]="19" />
-          <span class="truncate max-w-[80px]">{{ item.label }}</span>
-        </a>
-      }
-    </div>
-  </nav>
+    <!-- Mobile Bottom Navigation -->
+    <nav
+      aria-label="Navegación móvil"
+      class="mobile-bottom-dock md:hidden bg-white/95 backdrop-blur-md border-t border-zinc-200"
+    >
+      <div class="flex items-center justify-evenly h-16 max-w-md mx-auto px-2">
+        @for (item of navLinks().slice(0, 4); track item.route) {
+          <a
+            [routerLink]="item.route"
+            routerLinkActive="text-orange-600 bg-orange-50/80"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+            class="flex-1 flex flex-col items-center justify-center gap-1 min-h-[48px] max-w-[110px] rounded-xl text-[11px] font-semibold text-zinc-600 transition-colors hover:text-orange-600"
+          >
+            <app-icon [name]="item.icon" [size]="19" />
+            <span class="truncate max-w-[80px]">{{ item.label }}</span>
+          </a>
+        }
+      </div>
+    </nav>
+  }
 
   <!-- Toast Stack -->
   @if (store.toasts().length > 0) {
@@ -200,4 +215,7 @@
       }
     </div>
   }
+
+  <!-- Onboarding Tutorial Modal -->
+  <app-onboarding-tour />
 </div>

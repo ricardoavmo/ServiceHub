@@ -1,4 +1,24 @@
-.auth-shell {
-  max-width: 960px;
-  margin: 0 auto;
+:host {
+  display: block;
+  width: 100%;
+  min-height: 100vh;
+}
+
+.auth-viewport {
+  min-height: 100vh;
+  width: 100%;
+  background: #ffffff;
+}
+
+.auth-hero-panel {
+  background: linear-gradient(160deg, #faf6f2 0%, #f5ebe1 50%, #f3ecfc 100%);
+  position: relative;
+}
+
+.auth-illustration-frame {
+  border-radius: 1.5rem;
+  overflow: hidden;
+  box-shadow: 0 28px 60px -28px rgba(30, 27, 75, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: #faf6f2;
 }

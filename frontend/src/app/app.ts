@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ServiceHubStore } from './core/services/servicehub-store';
 import { AppIcon } from './shared/icon/icon';
+import { OnboardingTour } from './shared/onboarding-tour/onboarding-tour';
 
 interface NavLinkItem {
   label: string;
@@ -13,7 +14,7 @@ interface NavLinkItem {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppIcon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppIcon, OnboardingTour],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -85,6 +86,13 @@ export class App {
     this.showNotifications.set(next);
     if (next) {
       this.store.markNotificationsRead();
+    }
+  }
+
+  openGuide(): void {
+    const role = this.store.activeRole();
+    if (role === 'cliente' || role === 'profesional') {
+      this.store.startOnboarding(role);
     }
   }
 }

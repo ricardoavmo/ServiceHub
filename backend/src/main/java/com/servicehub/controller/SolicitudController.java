@@ -39,9 +39,9 @@ public class SolicitudController {
         return resp;
     }
 
-    /** GET /api/solicitudes → lista todas las solicitudes (o filtradas por clienteId). */
+    /** GET /api/solicitudes → lista todas las solicitudes (solo ADMIN; clientes y técnicos usan /mis-solicitudes). */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<SolicitudDTO.Response>> listar(@RequestParam(required = false) Long clienteId) {
         if (clienteId != null) {
             return ResponseEntity.ok(solicitudService.listarPorCliente(clienteId));
@@ -56,16 +56,16 @@ public class SolicitudController {
         return ResponseEntity.ok(solicitudService.listarPorUsuario(auth.getName()));
     }
 
-    /** GET /api/solicitudes/{id} → obtiene una solicitud por ID. */
+    /** GET /api/solicitudes/{id} → obtiene una solicitud por ID (solo participantes o ADMIN). */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
     public ResponseEntity<SolicitudDTO.Response> obtener(@PathVariable Long id) {
         return ResponseEntity.ok(solicitudService.obtenerPorId(id));
     }
 
-    /** POST /api/solicitudes → crea una nueva solicitud en estado SOLICITADA. */
+    /** POST /api/solicitudes → crea una nueva solicitud en estado SOLICITADA (solo ADMIN o el propio cliente). */
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENTE') and @authz.canCreateSolicitudForCliente(#dto.clienteId, authentication))")
     public ResponseEntity<SolicitudDTO.Response> crear(@Valid @RequestBody SolicitudDTO.CreateRequest dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(broadcast(solicitudService.crear(dto)));
     }
@@ -93,27 +93,27 @@ public class SolicitudController {
         return ResponseEntity.ok(broadcast(solicitudService.reasignarTecnico(id, req.getTecnicoId())));
     }
 
-    /** GET /api/solicitudes/filtro/estado-distrito → Consulta JPQL por estado y distrito. */
+    /** GET /api/solicitudes/filtro/estado-distrito → Consulta JPQL por estado y distrito (solo ADMIN). */
     @GetMapping("/filtro/estado-distrito")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<SolicitudDTO.Response>> buscarPorEstadoYDistrito(
             @RequestParam EstadoSolicitud estado,
             @RequestParam String distrito) {
         return ResponseEntity.ok(solicitudService.buscarPorEstadoYDistrito(estado, distrito));
     }
 
-    /** GET /api/solicitudes/filtro/fechas → Consulta JPQL por rango de fechas (intervalo semiabierto). */
+    /** GET /api/solicitudes/filtro/fechas → Consulta JPQL por rango de fechas (solo ADMIN). */
     @GetMapping("/filtro/fechas")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<SolicitudDTO.Response>> buscarPorRangoFechas(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
         return ResponseEntity.ok(solicitudService.buscarPorRangoFechas(desde, hasta));
     }
 
-    /** GET /api/solicitudes/filtro/especialidad/{especialidadId} → Consulta JPQL por especialidad requerida. */
+    /** GET /api/solicitudes/filtro/especialidad/{especialidadId} → Consulta JPQL por especialidad (solo ADMIN). */
     @GetMapping("/filtro/especialidad/{especialidadId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<SolicitudDTO.Response>> buscarPorEspecialidad(
             @PathVariable Long especialidadId) {
         return ResponseEntity.ok(solicitudService.buscarPorEspecialidad(especialidadId));
@@ -121,29 +121,29 @@ public class SolicitudController {
 
     /** PUT /api/solicitudes/{id}/diagnostico → registra diagnóstico técnico y pasa a EN_PROCESO. */
     @PutMapping("/{id}/diagnostico")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('TECNICO') and @authz.canActAsTecnicoOnSolicitud(#id, authentication))")
     public ResponseEntity<SolicitudDTO.Response> diagnosticar(@PathVariable Long id,
             @Valid @RequestBody SolicitudDTO.DiagnosticoRequest req) {
         return ResponseEntity.ok(broadcast(solicitudService.diagnosticar(id, req.getDiagnostico())));
     }
 
-    /** PUT /api/solicitudes/{id}/completar → completa la solicitud y libera al técnico. */
+    /** PUT /api/solicitudes/{id}/completar → completa la solicitud y libera al técnico asignado. */
     @PutMapping("/{id}/completar")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('TECNICO') and @authz.canActAsTecnicoOnSolicitud(#id, authentication))")
     public ResponseEntity<SolicitudDTO.Response> completar(@PathVariable Long id) {
         return ResponseEntity.ok(broadcast(solicitudService.completar(id)));
     }
 
-    /** DELETE /api/solicitudes/{id} → cancelación lógica (estado CANCELADA). */
+    /** DELETE /api/solicitudes/{id} → cancelación lógica (solo participantes o ADMIN). */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE', 'TECNICO')")
+    @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
     public ResponseEntity<SolicitudDTO.Response> cancelar(@PathVariable Long id) {
         return ResponseEntity.ok(broadcast(solicitudService.cancelar(id)));
     }
 
-    /** PUT /api/solicitudes/{id}/cancelar → cancelar o rechazar solicitud (cliente, técnico o admin). */
+    /** PUT /api/solicitudes/{id}/cancelar → cancelar o rechazar solicitud (solo participantes o ADMIN). */
     @PutMapping("/{id}/cancelar")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE', 'TECNICO')")
+    @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
     public ResponseEntity<SolicitudDTO.Response> cancelarPut(
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, String> body) {
@@ -151,18 +151,18 @@ public class SolicitudController {
         return ResponseEntity.ok(broadcast(solicitudService.cancelar(id, motivo)));
     }
 
-    /** POST /api/solicitudes/{id}/foto → sube archivo de fotografía del problema (multipart/form-data). */
+    /** POST /api/solicitudes/{id}/foto → sube archivo de fotografía del problema (solo cliente dueño o ADMIN). */
     @PostMapping(value = "/{id}/foto", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENTE') and @authz.canActAsClienteOnSolicitud(#id, authentication))")
     public ResponseEntity<SolicitudDTO.Response> subirFoto(
             @PathVariable Long id,
             @RequestParam("archivo") org.springframework.web.multipart.MultipartFile archivo) {
         return ResponseEntity.ok(solicitudService.guardarFoto(id, archivo));
     }
 
-    /** GET /api/solicitudes/{id}/foto → descarga/visualiza el archivo de imagen de la solicitud. */
+    /** GET /api/solicitudes/{id}/foto → descarga/visualiza el archivo de imagen (solo participantes o ADMIN). */
     @GetMapping(value = "/{id}/foto")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
     public ResponseEntity<org.springframework.core.io.Resource> verFoto(@PathVariable Long id) {
         org.springframework.core.io.Resource recurso = solicitudService.obtenerFoto(id);
         String contentType = "image/jpeg";

@@ -44,7 +44,7 @@ public class ContratoFlowController {
     }
 
     @GetMapping("/{id}/detalle")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
     @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> detalle(@PathVariable Long id) {
         SolicitudDTO.Response contrato = solicitudService.obtenerPorId(id);
@@ -59,7 +59,7 @@ public class ContratoFlowController {
     }
 
     @PostMapping("/{id}/contraoferta")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @PreAuthorize("@authz.canNegotiateSolicitud(#id, authentication)")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<SolicitudDTO.Response> contraoferta(@PathVariable Long id, @RequestBody OfertaRequest req) {
         if (req.getAmount() == null || req.getAmount() <= 0) {
@@ -84,7 +84,7 @@ public class ContratoFlowController {
     }
 
     @PutMapping("/{id}/aceptar")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
+    @PreAuthorize("@authz.canNegotiateSolicitud(#id, authentication)")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<SolicitudDTO.Response> aceptar(@PathVariable Long id, @RequestBody(required = false) Map<String, Object> body) {
         SolicitudServicio sol = solicitudService.findEntity(id);
@@ -101,7 +101,7 @@ public class ContratoFlowController {
     }
 
     @PutMapping("/{id}/iniciar-ruta")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('TECNICO') and @authz.canActAsTecnicoOnSolicitud(#id, authentication))")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<SolicitudDTO.Response> iniciarRuta(@PathVariable Long id) {
         SolicitudServicio sol = solicitudService.findEntity(id);
@@ -117,7 +117,7 @@ public class ContratoFlowController {
     }
 
     @PatchMapping("/{id}/ubicacion")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('TECNICO') and @authz.canActAsTecnicoOnSolicitud(#id, authentication))")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<SolicitudDTO.Response> actualizarUbicacion(@PathVariable Long id, @RequestBody TrackingRequest req) {
         SolicitudServicio sol = solicitudService.findEntity(id);
@@ -132,7 +132,7 @@ public class ContratoFlowController {
     }
 
     @PutMapping("/{id}/iniciar-ejecucion")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('TECNICO') and @authz.canActAsTecnicoOnSolicitud(#id, authentication))")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<SolicitudDTO.Response> iniciarEjecucion(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
         SolicitudServicio sol = solicitudService.findEntity(id);
@@ -154,7 +154,7 @@ public class ContratoFlowController {
     }
 
     @PatchMapping("/{id}/checklist/{itemId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('TECNICO') and @authz.canActAsTecnicoOnSolicitud(#id, authentication))")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<ChecklistItem> toggleChecklist(@PathVariable Long id, @PathVariable Long itemId) {
         ChecklistItem item = checklistRepo.findById(itemId)
@@ -164,7 +164,7 @@ public class ContratoFlowController {
     }
 
     @PostMapping("/{id}/materiales")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('TECNICO') and @authz.canActAsTecnicoOnSolicitud(#id, authentication))")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<MaterialAdicional> agregarMaterial(@PathVariable Long id, @RequestBody MaterialRequest req) {
         SolicitudServicio sol = solicitudService.findEntity(id);
@@ -179,7 +179,7 @@ public class ContratoFlowController {
     }
 
     @PutMapping("/{id}/ajuste-extra/aprobar")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENTE') and @authz.canActAsClienteOnSolicitud(#id, authentication))")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<SolicitudDTO.Response> aprobarAjusteExtra(@PathVariable Long id) {
         SolicitudServicio sol = solicitudService.findEntity(id);
@@ -190,7 +190,7 @@ public class ContratoFlowController {
     }
 
     @PutMapping("/{id}/pagar")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENTE') and @authz.canActAsClienteOnSolicitud(#id, authentication))")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<SolicitudDTO.Response> pagar(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
         SolicitudServicio sol = solicitudService.findEntity(id);
@@ -229,7 +229,7 @@ public class ContratoFlowController {
     }
 
     @PostMapping("/{id}/resena-cliente")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENTE') and @authz.canActAsClienteOnSolicitud(#id, authentication))")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<SolicitudDTO.Response> resenaCliente(@PathVariable Long id, @RequestBody ResenaRequest req) {
         SolicitudServicio sol = solicitudService.findEntity(id);
@@ -258,7 +258,7 @@ public class ContratoFlowController {
     }
 
     @PostMapping("/{id}/resena-tecnico")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('TECNICO') and @authz.canActAsTecnicoOnSolicitud(#id, authentication))")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<Resena> resenaTecnico(@PathVariable Long id, @RequestBody ResenaRequest req, Authentication auth) {
         SolicitudServicio sol = solicitudService.findEntity(id);
