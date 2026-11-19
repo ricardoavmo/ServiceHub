@@ -74,7 +74,7 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
                     <td class="px-4 py-3 font-medium text-zinc-900">{{ c.title }}</td>
                     <td class="px-4 py-3 text-zinc-600">{{ c.proName }}</td>
                     <td class="px-4 py-3"><app-status-badge [status]="c.status" /></td>
-                    <td class="px-4 py-3 font-mono-tabular text-fuchsia-700">
+                    <td class="px-4 py-3 font-mono-tabular text-orange-700">
                       {{ c.receiptNumber || 'Pendiente' }}
                     </td>
                     <td class="px-4 py-3 font-mono-tabular font-bold text-right text-zinc-900">

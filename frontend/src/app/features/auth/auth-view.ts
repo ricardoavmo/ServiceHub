@@ -544,8 +544,8 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                       <div
                         class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
-                        [class.border-emerald-300]="!!docFiles().dni"
-                        [class.bg-emerald-50/40]="!!docFiles().dni"
+                        [class.border-orange-300]="!!docFiles().dni"
+                        [class.bg-orange-50/40]="!!docFiles().dni"
                         [class.border-rose-400]="docsError() && !docFiles().dni"
                         [class.bg-rose-50/50]="docsError() && !docFiles().dni"
                         [class.border-zinc-200]="!docFiles().dni && !docsError()"
@@ -555,7 +555,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                           <p class="font-semibold text-zinc-900">1. DNI vigente (ambas caras)</p>
                           <p
                             class="truncate text-[11px] mt-0.5"
-                            [class.text-emerald-700]="!!docFiles().dni"
+                            [class.text-orange-700]="!!docFiles().dni"
                             [class.text-rose-600]="docsError() && !docFiles().dni"
                             [class.font-semibold]="docsError() && !docFiles().dni"
                             [class.text-zinc-500]="!docFiles().dni && !docsError()"
@@ -571,8 +571,8 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
 
                       <div
                         class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
-                        [class.border-emerald-300]="!!docFiles().police"
-                        [class.bg-emerald-50/40]="!!docFiles().police"
+                        [class.border-orange-300]="!!docFiles().police"
+                        [class.bg-orange-50/40]="!!docFiles().police"
                         [class.border-rose-400]="docsError() && !docFiles().police"
                         [class.bg-rose-50/50]="docsError() && !docFiles().police"
                         [class.border-zinc-200]="!docFiles().police && !docsError()"
@@ -582,7 +582,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                           <p class="font-semibold text-zinc-900">2. Antecedentes Policiales (PNP)</p>
                           <p
                             class="truncate text-[11px] mt-0.5"
-                            [class.text-emerald-700]="!!docFiles().police"
+                            [class.text-orange-700]="!!docFiles().police"
                             [class.text-rose-600]="docsError() && !docFiles().police"
                             [class.font-semibold]="docsError() && !docFiles().police"
                             [class.text-zinc-500]="!docFiles().police && !docsError()"
@@ -598,8 +598,8 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
 
                       <div
                         class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
-                        [class.border-emerald-300]="!!docFiles().cert"
-                        [class.bg-emerald-50/40]="!!docFiles().cert"
+                        [class.border-orange-300]="!!docFiles().cert"
+                        [class.bg-orange-50/40]="!!docFiles().cert"
                         [class.border-rose-400]="docsError() && !docFiles().cert"
                         [class.bg-rose-50/50]="docsError() && !docFiles().cert"
                         [class.border-zinc-200]="!docFiles().cert && !docsError()"
@@ -609,7 +609,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                           <p class="font-semibold text-zinc-900">3. Certificado o título técnico</p>
                           <p
                             class="truncate text-[11px] mt-0.5"
-                            [class.text-emerald-700]="!!docFiles().cert"
+                            [class.text-orange-700]="!!docFiles().cert"
                             [class.text-rose-600]="docsError() && !docFiles().cert"
                             [class.font-semibold]="docsError() && !docFiles().cert"
                             [class.text-zinc-500]="!docFiles().cert && !docsError()"
@@ -625,8 +625,8 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
 
                       <div
                         class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
-                        [class.border-emerald-300]="!!docFiles().photo"
-                        [class.bg-emerald-50/40]="!!docFiles().photo"
+                        [class.border-orange-300]="!!docFiles().photo"
+                        [class.bg-orange-50/40]="!!docFiles().photo"
                         [class.border-rose-400]="docsError() && !docFiles().photo"
                         [class.bg-rose-50/50]="docsError() && !docFiles().photo"
                         [class.border-zinc-200]="!docFiles().photo && !docsError()"
@@ -636,7 +636,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                           <p class="font-semibold text-zinc-900">4. Foto de perfil (rostro claro)</p>
                           <p
                             class="truncate text-[11px] mt-0.5"
-                            [class.text-emerald-700]="!!docFiles().photo"
+                            [class.text-orange-700]="!!docFiles().photo"
                             [class.text-rose-600]="docsError() && !docFiles().photo"
                             [class.font-semibold]="docsError() && !docFiles().photo"
                             [class.text-zinc-500]="!docFiles().photo && !docsError()"
@@ -756,7 +756,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
               </div>
 
               @if (recoverSent()) {
-                <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
+                <div class="p-3.5 rounded-xl bg-orange-50 border border-orange-200 text-xs text-orange-800 flex items-center gap-2">
                   <app-icon name="check-circle" [size]="16" />
                   <span>Enlace de restablecimiento enviado a {{ recoverForm.controls.email.value }}.</span>
                 </div>

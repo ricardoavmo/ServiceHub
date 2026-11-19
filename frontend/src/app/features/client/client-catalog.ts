@@ -16,8 +16,8 @@ import { AppIcon } from '../../shared/icon/icon';
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           <div class="lg:col-span-7 flex flex-col justify-center space-y-5">
             <div class="space-y-3">
-              <p class="text-xs font-semibold text-fuchsia-700 tracking-wide">
-                Lima Metropolitana · Profesionales con antecedentes verificados
+              <p class="text-xs font-semibold text-orange-700 tracking-wide">
+                Perú · Profesionales verificados en tu ciudad
               </p>
               <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-zinc-900 tracking-tight leading-[1.1] text-balance">
                 Técnicos confiables para tu hogar, con ruta en tiempo real
@@ -112,86 +112,122 @@ import { AppIcon } from '../../shared/icon/icon';
     <!-- Filters & Results -->
     <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <!-- Filter bar -->
-      <div class="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
-        <div>
-          <label for="f-district" class="block text-xs font-semibold text-zinc-700 mb-1">Distrito</label>
-          <select
-            id="f-district"
-            [value]="store.catalogFilters().district"
-            (change)="onSelectFilter('district', $event)"
-            class="w-full min-h-[40px] px-3 rounded-xl border border-zinc-200 bg-white text-xs font-medium"
-          >
-            <option value="Todos">Todos los distritos</option>
-            @for (d of store.config().coverageZones; track d) {
-              <option [value]="d">{{ d }}</option>
-            }
-          </select>
+      <div class="p-4 sm:p-5 rounded-2xl bg-white border border-zinc-200 shadow-xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex items-center gap-2 text-xs font-bold text-zinc-800">
+            <app-icon name="sliders" [size]="15" customClass="text-orange-600" />
+            <span>Filtrar y ordenar profesionales</span>
+          </div>
+          @if (hasActiveFilters()) {
+            <button
+              type="button"
+              (click)="store.resetCatalogFilters()"
+              class="text-xs font-semibold text-orange-700 hover:text-orange-800 hover:underline inline-flex items-center gap-1"
+            >
+              <app-icon name="x" [size]="13" />
+              <span>Limpiar filtros</span>
+            </button>
+          }
         </div>
 
-        <div>
-          <label for="f-rating" class="block text-xs font-semibold text-zinc-700 mb-1">Calificación mín.</label>
-          <select
-            id="f-rating"
-            [value]="store.catalogFilters().minRating"
-            (change)="onNumericFilter('minRating', $event)"
-            class="w-full min-h-[40px] px-3 rounded-xl border border-zinc-200 bg-white text-xs font-medium"
-          >
-            <option value="0">Cualquiera</option>
-            <option value="4.5">4.5 o más</option>
-            <option value="4.8">4.8 o más</option>
-          </select>
-        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end">
+          <div>
+            <label for="f-specialty" class="block text-xs font-semibold text-zinc-700 mb-1.5">Especialidad</label>
+            <select
+              id="f-specialty"
+              [value]="store.catalogFilters().specialty"
+              (change)="onSelectFilter('specialty', $event)"
+              class="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 bg-zinc-50/60 hover:bg-white focus:bg-white focus:outline-none focus:border-orange-500 text-xs font-medium transition-colors"
+            >
+              <option value="Todas">Todas las especialidades</option>
+              @for (cat of store.config().categories; track cat) {
+                <option [value]="cat">{{ cat }}</option>
+              }
+            </select>
+          </div>
 
-        <div>
-          <label for="f-price" class="block text-xs font-semibold text-zinc-700 mb-1">
-            Tarifa máx. (S/ {{ store.catalogFilters().maxPrice }})
-          </label>
-          <input
-            id="f-price"
-            type="range"
-            min="60"
-            max="250"
-            step="10"
-            [value]="store.catalogFilters().maxPrice"
-            (input)="onNumericFilter('maxPrice', $event)"
-            class="w-full accent-orange-600 cursor-pointer"
-          />
-        </div>
+          <div>
+            <label for="f-city" class="block text-xs font-semibold text-zinc-700 mb-1.5">Ciudad</label>
+            <select
+              id="f-city"
+              [value]="store.catalogFilters().city"
+              (change)="onCityFilter($event)"
+              class="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 bg-zinc-50/60 hover:bg-white focus:bg-white focus:outline-none focus:border-orange-500 text-xs font-medium transition-colors"
+            >
+              <option value="Todas">Todas las ciudades</option>
+              @for (c of store.citiesList(); track c) {
+                <option [value]="c">{{ c }}</option>
+              }
+            </select>
+          </div>
 
-        <div>
-          <label for="f-sort" class="block text-xs font-semibold text-zinc-700 mb-1">Ordenar por</label>
-          <select
-            id="f-sort"
-            [value]="store.catalogFilters().sortBy"
-            (change)="onSelectFilter('sortBy', $event)"
-            class="w-full min-h-[40px] px-3 rounded-xl border border-zinc-200 bg-white text-xs font-medium"
-          >
-            <option value="rating">Mejor calificados</option>
-            <option value="distance">Más cercanos</option>
-            <option value="jobs">Más trabajos</option>
-            <option value="price">Menor tarifa base</option>
-          </select>
-        </div>
+          <div>
+            <label for="f-district" class="block text-xs font-semibold text-zinc-700 mb-1.5">Distrito</label>
+            <select
+              id="f-district"
+              [value]="store.catalogFilters().district"
+              (change)="onSelectFilter('district', $event)"
+              class="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 bg-zinc-50/60 hover:bg-white focus:bg-white focus:outline-none focus:border-orange-500 text-xs font-medium transition-colors"
+            >
+              <option value="Todos">Todos los distritos</option>
+              @for (d of store.getDistrictsByCity(store.catalogFilters().city); track d) {
+                <option [value]="d">{{ d }}</option>
+              }
+            </select>
+          </div>
 
-        <div class="flex items-center gap-4 lg:col-span-2 justify-between sm:justify-start lg:justify-end">
-          <label class="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 cursor-pointer">
-            <input
-              type="checkbox"
-              [checked]="store.catalogFilters().onlyAvailable"
-              (change)="onBoolFilter('onlyAvailable', $event)"
-              class="rounded border-zinc-300 accent-orange-600 w-4 h-4"
-            />
-            <span>Disponibles hoy</span>
-          </label>
-          <label class="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 cursor-pointer">
-            <input
-              type="checkbox"
-              [checked]="store.catalogFilters().onlyVerified"
-              (change)="onBoolFilter('onlyVerified', $event)"
-              class="rounded border-zinc-300 accent-fuchsia-700 w-4 h-4"
-            />
-            <span>Verificados</span>
-          </label>
+          <div>
+            <label for="f-rating" class="block text-xs font-semibold text-zinc-700 mb-1.5">Calificación mín.</label>
+            <select
+              id="f-rating"
+              [value]="store.catalogFilters().minRating"
+              (change)="onNumericFilter('minRating', $event)"
+              class="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 bg-zinc-50/60 hover:bg-white focus:bg-white focus:outline-none focus:border-orange-500 text-xs font-medium transition-colors"
+            >
+              <option value="0">Cualquier calificación</option>
+              <option value="4.8">★ 4.8+ Sobresaliente</option>
+              <option value="4.5">★ 4.5+ Excelente</option>
+              <option value="4.0">★ 4.0+ Muy bueno</option>
+              <option value="3.5">★ 3.5+ Bueno</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <label for="f-price" class="text-xs font-semibold text-zinc-700">Tarifa máx.</label>
+              <span class="px-2 py-0.5 rounded-md bg-orange-50 border border-orange-200 text-[11px] font-bold font-mono-tabular text-orange-700">
+                {{ store.catalogFilters().maxPrice >= 300 ? 'Sin límite' : 'S/ ' + store.catalogFilters().maxPrice }}
+              </span>
+            </div>
+            <div class="min-h-[42px] px-3 rounded-xl border border-zinc-200 bg-zinc-50/60 flex items-center">
+              <input
+                id="f-price"
+                type="range"
+                min="40"
+                max="300"
+                step="10"
+                [value]="store.catalogFilters().maxPrice"
+                (input)="onNumericFilter('maxPrice', $event)"
+                class="w-full accent-orange-600 cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="f-sort" class="block text-xs font-semibold text-zinc-700 mb-1.5">Ordenar por</label>
+            <select
+              id="f-sort"
+              [value]="store.catalogFilters().sortBy"
+              (change)="onSelectFilter('sortBy', $event)"
+              class="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 bg-zinc-50/60 hover:bg-white focus:bg-white focus:outline-none focus:border-orange-500 text-xs font-medium transition-colors"
+            >
+              <option value="rating">Mejor calificados</option>
+              <option value="price">Menor tarifa base</option>
+              <option value="experience">Mayor experiencia</option>
+              <option value="jobs">Más trabajos</option>
+              <option value="distance">Más cercanos</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -200,11 +236,11 @@ import { AppIcon } from '../../shared/icon/icon';
         <p class="text-zinc-600">
           Mostrando <span class="font-bold text-zinc-900 font-mono-tabular">{{ store.filteredProfessionals().length }}</span> profesionales disponibles
         </p>
-        @if (store.catalogFilters().searchQuery || store.catalogFilters().specialty !== 'Todas' || store.catalogFilters().district !== 'Todos') {
+        @if (hasActiveFilters()) {
           <button
             type="button"
             (click)="store.resetCatalogFilters()"
-            class="text-xs font-semibold text-fuchsia-700 hover:underline"
+            class="text-xs font-semibold text-orange-700 hover:underline"
           >
             Restablecer filtros
           </button>
@@ -263,7 +299,7 @@ import { AppIcon } from '../../shared/icon/icon';
                         {{ pro.primarySpecialty }} · {{ pro.yearsExperience }} años exp.
                       </p>
                       <div class="flex items-center gap-2 text-xs text-zinc-600 mt-1.5 font-mono-tabular">
-                        <span class="inline-flex items-center gap-1 font-semibold text-fuchsia-700">
+                        <span class="inline-flex items-center gap-1 font-semibold text-orange-700">
                           <app-icon name="star-fill" [size]="13" />
                           {{ pro.rating.toFixed(1) }}
                         </span>
@@ -280,9 +316,9 @@ import { AppIcon } from '../../shared/icon/icon';
                     (click)="store.toggleFavoritePro(pro.id)"
                     [attr.aria-label]="'Guardar a ' + pro.name + ' en favoritos'"
                     class="min-h-[38px] min-w-[38px] rounded-lg border border-zinc-200 flex items-center justify-center transition-colors shrink-0"
-                    [class.text-fuchsia-700]="isFav(pro.id)"
-                    [class.bg-fuchsia-50]="isFav(pro.id)"
-                    [class.border-fuchsia-200]="isFav(pro.id)"
+                    [class.text-orange-700]="isFav(pro.id)"
+                    [class.bg-orange-50]="isFav(pro.id)"
+                    [class.border-orange-200]="isFav(pro.id)"
                     [class.text-zinc-400]="!isFav(pro.id)"
                   >
                     <app-icon [name]="isFav(pro.id) ? 'heart-fill' : 'heart'" [size]="16" />
@@ -294,7 +330,7 @@ import { AppIcon } from '../../shared/icon/icon';
                 <div class="flex items-center justify-between text-xs text-zinc-600 pt-2 border-t border-zinc-100">
                   <span class="inline-flex items-center gap-1.5">
                     @if (pro.verifiedByHub) {
-                      <app-icon name="shield-check" [size]="14" customClass="text-fuchsia-700" />
+                      <app-icon name="shield-check" [size]="14" customClass="text-orange-700" />
                       <span class="font-semibold text-zinc-800">Verificado</span>
                       <span aria-hidden="true">·</span>
                     }
@@ -339,13 +375,32 @@ export class ClientCatalog {
     this.store.updateCatalogFilters({ specialty });
   }
 
-  onSelectFilter(field: 'district' | 'sortBy', event: Event): void {
+  hasActiveFilters(): boolean {
+    const f = this.store.catalogFilters();
+    return !!(
+      f.searchQuery ||
+      f.specialty !== 'Todas' ||
+      f.city !== 'Todas' ||
+      f.district !== 'Todos' ||
+      f.minRating > 0 ||
+      f.maxPrice < 300
+    );
+  }
+
+  onCityFilter(event: Event): void {
+    const city = (event.target as HTMLSelectElement).value;
+    this.store.updateCatalogFilters({ city, district: 'Todos' });
+  }
+
+  onSelectFilter(field: 'specialty' | 'district' | 'sortBy', event: Event): void {
     const val = (event.target as HTMLSelectElement).value;
-    if (field === 'district') {
+    if (field === 'specialty') {
+      this.store.updateCatalogFilters({ specialty: val });
+    } else if (field === 'district') {
       this.store.updateCatalogFilters({ district: val });
     } else {
       this.store.updateCatalogFilters({
-        sortBy: val as 'rating' | 'distance' | 'jobs' | 'price',
+        sortBy: val as 'rating' | 'distance' | 'jobs' | 'price' | 'experience',
       });
     }
   }
@@ -353,10 +408,5 @@ export class ClientCatalog {
   onNumericFilter(field: 'minRating' | 'maxPrice', event: Event): void {
     const val = Number((event.target as HTMLInputElement | HTMLSelectElement).value);
     this.store.updateCatalogFilters({ [field]: val });
-  }
-
-  onBoolFilter(field: 'onlyAvailable' | 'onlyVerified', event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    this.store.updateCatalogFilters({ [field]: checked });
   }
 }

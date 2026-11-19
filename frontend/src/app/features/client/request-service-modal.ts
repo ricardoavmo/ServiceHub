@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -63,7 +63,7 @@ const MAX_BUDGET = 50000;
       <div class="w-full max-w-2xl bg-white rounded-2xl border border-zinc-200 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
         <div class="px-6 py-4 border-b border-zinc-200 flex items-center justify-between gap-3">
           <div>
-            <p class="text-xs font-semibold text-fuchsia-700">Nueva solicitud directa</p>
+            <p class="text-xs font-semibold text-orange-700">Nueva solicitud directa</p>
             <h2 class="text-lg font-bold text-zinc-900">
               Contratar a {{ professional().name }} · {{ professional().primarySpecialty }}
             </h2>
@@ -135,37 +135,42 @@ const MAX_BUDGET = 50000;
             }
           </div>
 
-          <!-- City, District & Address -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="req-city" class="block text-xs font-semibold text-zinc-700 mb-1.5">
-                Ciudad
-              </label>
-              <select
-                id="req-city"
-                formControlName="city"
-                (change)="onCityChange()"
-                class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm bg-white focus:outline-none focus:border-orange-500"
-              >
-                @for (c of store.citiesList(); track c) {
-                  <option [value]="c">{{ c }}</option>
-                }
-              </select>
+          <!-- City, District & Address (restricted to technician's coverage) -->
+          <div class="space-y-1.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="req-city" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+                  Ciudad (cobertura del técnico)
+                </label>
+                <select
+                  id="req-city"
+                  formControlName="city"
+                  (change)="onCityChange()"
+                  class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm bg-white focus:outline-none focus:border-orange-500"
+                >
+                  @for (c of allowedCities(); track c) {
+                    <option [value]="c">{{ c }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label for="req-district" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+                  Distrito (cobertura del técnico)
+                </label>
+                <select
+                  id="req-district"
+                  formControlName="district"
+                  class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm bg-white focus:outline-none focus:border-orange-500"
+                >
+                  @for (dist of getAllowedDistrictsForCity(form.controls.city.value); track dist) {
+                    <option [value]="dist">{{ dist }}</option>
+                  }
+                </select>
+              </div>
             </div>
-            <div>
-              <label for="req-district" class="block text-xs font-semibold text-zinc-700 mb-1.5">
-                Distrito
-              </label>
-              <select
-                id="req-district"
-                formControlName="district"
-                class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm bg-white focus:outline-none focus:border-orange-500"
-              >
-                @for (dist of store.getDistrictsByCity(form.controls.city.value); track dist) {
-                  <option [value]="dist">{{ dist }}</option>
-                }
-              </select>
-            </div>
+            <p class="text-[11px] text-zinc-500">
+              Solo se muestran las zonas donde {{ professional().name }} brinda cobertura.
+            </p>
           </div>
 
           <div>
@@ -184,18 +189,20 @@ const MAX_BUDGET = 50000;
             }
           </div>
 
-          <app-map-view
-            title="Fijar ubicación exacta en el mapa"
-            [clientLocation]="pickedLocation()"
-            [proLocation]="professional().location"
-            [proLabel]="professional().name.split(' ')[0]"
-            [interactivePin]="true"
-            footerNote="Toca en cualquier punto del distrito para mover tu pin"
-            (locationPicked)="pickedLocation.set($event)"
-          />
+          <div class="pb-2">
+            <app-map-view
+              title="Fijar ubicación exacta en el mapa"
+              [clientLocation]="pickedLocation()"
+              [proLocation]="professional().location"
+              [proLabel]="professional().name.split(' ')[0]"
+              [interactivePin]="true"
+              footerNote="Toca en cualquier punto del distrito para mover tu pin"
+              (locationPicked)="pickedLocation.set($event)"
+            />
+          </div>
 
           <!-- Date, time, urgency, budget -->
-          <div>
+          <div class="pt-2">
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <label for="req-date" class="block text-xs font-semibold text-zinc-700 mb-1.5">Fecha</label>
@@ -225,7 +232,7 @@ const MAX_BUDGET = 50000;
                   class="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm bg-white"
                 >
                   <option value="normal">Normal</option>
-                  <option value="prioritario">Prioritario (Hoy)</option>
+                  <option value="prioritario">Prioritario</option>
                   <option value="emergencia">Emergencia</option>
                 </select>
               </div>
@@ -306,13 +313,26 @@ const MAX_BUDGET = 50000;
     </div>
   `,
 })
-export class RequestServiceModal {
+export class RequestServiceModal implements OnInit {
   readonly store = inject(ServiceHubStore);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
 
   readonly professional = input.required<ProfessionalProfile>();
   readonly closed = output<void>();
+
+  readonly allowedDistricts = computed(() => {
+    const pro = this.professional();
+    const list = pro.coverageDistricts?.length ? pro.coverageDistricts : [pro.primaryDistrict];
+    return Array.from(new Set(list.filter(Boolean)));
+  });
+
+  readonly allowedCities = computed(() => {
+    const cities = Array.from(
+      new Set(this.allowedDistricts().map((d) => this.store.getCityForDistrict(d))),
+    );
+    return cities.length > 0 ? cities : [this.professional().primaryCity || 'Lima'];
+  });
 
   readonly maxTitleLength = MAX_TITLE_LENGTH;
   readonly maxDescriptionLength = MAX_DESCRIPTION_LENGTH;
@@ -361,9 +381,28 @@ export class RequestServiceModal {
     { validators: [futureDateTimeValidator] },
   );
 
+  ngOnInit(): void {
+    const allowed = this.allowedDistricts();
+    const clientDistrict = this.store.activeClient()?.district;
+    const initialDistrict =
+      clientDistrict && allowed.includes(clientDistrict)
+        ? clientDistrict
+        : (allowed[0] ?? this.professional().primaryDistrict);
+    const initialCity = this.store.getCityForDistrict(initialDistrict);
+    this.form.patchValue({ city: initialCity, district: initialDistrict });
+  }
+
+  getAllowedDistrictsForCity(city: string): string[] {
+    const cleanCity = city?.trim().toLowerCase();
+    const filtered = this.allowedDistricts().filter(
+      (d) => this.store.getCityForDistrict(d).trim().toLowerCase() === cleanCity,
+    );
+    return filtered.length > 0 ? filtered : this.allowedDistricts();
+  }
+
   onCityChange(): void {
     const city = this.form.controls.city.value;
-    const districts = this.store.getDistrictsByCity(city);
+    const districts = this.getAllowedDistrictsForCity(city);
     if (districts.length > 0 && !districts.includes(this.form.controls.district.value)) {
       this.form.controls.district.setValue(districts[0]);
     }
