@@ -66,15 +66,22 @@ class FlujoPrimordialE2EIntegrationTest {
         MvcResult tecRes = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(regTecnico)))
-                .andExpect(status().isCreated())
+                .andExpect(status().isAccepted())
                 .andReturn();
 
         JsonNode tecJson = objectMapper.readTree(tecRes.getResponse().getContentAsString());
-        String tecToken = tecJson.get("token").asText();
         long tecnicoId = tecJson.get("tecnicoId").asLong();
+        assertTrue(tecnicoId > 0);
+
+        // Aprobar el técnico como ADMIN y hacer login como técnico para obtener JWT
+        String adminToken = loginToken("admin", "admin123");
+        mockMvc.perform(patch("/api/tecnicos/" + tecnicoId + "/aprobar")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        String tecToken = loginToken("e2e.tecnico", "tecnico123");
         assertNotNull(tecToken);
         assertFalse(tecToken.isBlank());
-        assertTrue(tecnicoId > 0);
 
         // Verificar que aparece en GET /api/tecnicos/disponibles
         MvcResult dispRes = mockMvc.perform(get("/api/tecnicos/disponibles"))
@@ -176,8 +183,8 @@ class FlujoPrimordialE2EIntegrationTest {
                         .header("Authorization", "Bearer " + tecToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "progresoRuta", 80,
-                                "etaMinutos", 4,
+                                "progresoRuta", 100,
+                                "etaMinutos", 0,
                                 "coordProX", 44.5,
                                 "coordProY", 62.1
                         ))))
@@ -293,8 +300,8 @@ class FlujoPrimordialE2EIntegrationTest {
                 .orElseGet(() -> especialidadRepository.save(Especialidad.builder()
                         .nombre("Electricidad").descripcion("Instalaciones eléctricas").build()));
 
-        // Registrar Técnico A y Técnico B
-        String tecAToken = registrarYExtraer(Map.ofEntries(
+        // Registrar Técnico A y Técnico B (quedan pendientes hasta aprobación del Admin)
+        JsonNode tecAJson = registrarTecnicoPendiente(Map.ofEntries(
                 Map.entry("username", "authz.tec.a"),
                 Map.entry("password", "pass1234"),
                 Map.entry("rol", "TECNICO"),
@@ -304,9 +311,10 @@ class FlujoPrimordialE2EIntegrationTest {
                 Map.entry("dni", "79000001"),
                 Map.entry("email", "teca@servicehub.pe"),
                 Map.entry("distrito", "Miraflores")
-        ), "token");
+        ));
+        long tecAId = tecAJson.get("tecnicoId").asLong();
 
-        JsonNode tecBJson = registrar(Map.ofEntries(
+        JsonNode tecBJson = registrarTecnicoPendiente(Map.ofEntries(
                 Map.entry("username", "authz.tec.b"),
                 Map.entry("password", "pass1234"),
                 Map.entry("rol", "TECNICO"),
@@ -318,6 +326,15 @@ class FlujoPrimordialE2EIntegrationTest {
                 Map.entry("distrito", "Miraflores")
         ));
         long tecBId = tecBJson.get("tecnicoId").asLong();
+
+        String adminToken = loginToken("admin", "admin123");
+        mockMvc.perform(patch("/api/tecnicos/" + tecAId + "/aprobar")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/tecnicos/" + tecBId + "/aprobar")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        String tecAToken = loginToken("authz.tec.a", "pass1234");
 
         // Registrar Cliente A y Cliente B
         JsonNode cliAJson = registrar(Map.of(
@@ -377,6 +394,24 @@ class FlujoPrimordialE2EIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(res.getResponse().getContentAsString());
+    }
+
+    private JsonNode registrarTecnicoPendiente(Map<String, Object> payload) throws Exception {
+        MvcResult res = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        return objectMapper.readTree(res.getResponse().getContentAsString());
+    }
+
+    private String loginToken(String username, String password) throws Exception {
+        MvcResult res = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("username", username, "password", password))))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("token").asText();
     }
 
     private String registrarYExtraer(Map<String, Object> payload, String field) throws Exception {

@@ -142,7 +142,6 @@ class AuthServiceTest {
             t.setId(10L);
             return t;
         });
-        when(jwtService.generateToken(any(Usuario.class))).thenReturn("fake-pro-jwt-token");
 
         RegisterRequest req = RegisterRequest.builder()
                 .username("tecnico.nuevo")
@@ -161,10 +160,11 @@ class AuthServiceTest {
         AuthResponse res = authService.register(req);
 
         assertNotNull(res);
-        assertEquals("fake-pro-jwt-token", res.getToken());
+        assertNull(res.getToken());
         assertEquals("TECNICO", res.getRol());
         assertEquals(10L, res.getTecnicoId());
-        assertTrue(res.getMensaje().contains("registrada y activada"));
+        assertNotNull(res.getMensaje());
+        assertTrue(res.getMensaje().toLowerCase().contains("administrador"));
     }
 
     @Test
