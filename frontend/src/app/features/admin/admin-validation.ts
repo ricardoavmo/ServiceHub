@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { environment } from '../../../environments/environment';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
 
@@ -11,7 +12,7 @@ import { AppIcon } from '../../shared/icon/icon';
       <div>
         <h1 class="text-2xl font-bold text-zinc-900">Validación de profesionales pendientes</h1>
         <p class="text-sm text-zinc-600 mt-1">
-          Revisa DNI, certificado de antecedentes policiales y constancias de especialidad antes de publicar en catálogo.
+          Revisa y descarga el DNI, certificado de antecedentes policiales, constancia de especialidad y foto antes de aprobar la cuenta.
         </p>
       </div>
 
@@ -28,7 +29,7 @@ import { AppIcon } from '../../shared/icon/icon';
               <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
                 <div class="flex items-start gap-4">
                   <img
-                    [src]="pro.avatarUrl"
+                    [src]="resolveUrl(pro.documents.selfieUrl) || pro.avatarUrl"
                     [alt]="pro.name"
                     class="w-16 h-16 rounded-2xl object-cover border border-zinc-200 shrink-0"
                     referrerpolicy="no-referrer"
@@ -36,8 +37,8 @@ import { AppIcon } from '../../shared/icon/icon';
                   <div>
                     <div class="flex flex-wrap items-center gap-2">
                       <h2 class="text-lg font-bold text-zinc-900">{{ pro.name }}</h2>
-                      <span class="px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
-                        {{ pro.approvalStatus === 'mas_info' ? 'Más info solicitada' : 'Pendiente de aprobación' }}
+                      <span class="px-2.5 py-0.5 rounded-md bg-orange-50 border border-orange-200 text-xs font-semibold text-orange-800">
+                        Pendiente de aprobación
                       </span>
                     </div>
                     <p class="text-xs font-semibold text-orange-700 mt-0.5">
@@ -53,20 +54,36 @@ import { AppIcon } from '../../shared/icon/icon';
 
               <p class="text-sm text-zinc-700">{{ pro.bio }}</p>
 
-              <!-- Document checklist -->
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between">
-                  <span class="truncate font-medium">{{ pro.documents.dniUrl }}</span>
-                  <span class="text-fuchsia-700 font-semibold shrink-0">DNI</span>
-                </div>
-                <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between">
-                  <span class="truncate font-medium">{{ pro.documents.policeRecordUrl }}</span>
-                  <span class="text-fuchsia-700 font-semibold shrink-0">Antecedentes</span>
-                </div>
-                <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between">
-                  <span class="truncate font-medium">{{ pro.documents.specialtyCertUrl }}</span>
-                  <span class="text-fuchsia-700 font-semibold shrink-0">Certificado</span>
-                </div>
+              <!-- Document checklist with download icons -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                @for (doc of getDocs(pro); track doc.label) {
+                  <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-[11px] font-bold text-orange-700">{{ doc.label }}</p>
+                      <p class="truncate font-medium text-zinc-800 mt-0.5">{{ formatFileName(doc.url) }}</p>
+                    </div>
+                    @if (resolveUrl(doc.url); as fileUrl) {
+                      <a
+                        [href]="fileUrl"
+                        [attr.download]="formatFileName(doc.url)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        [attr.aria-label]="'Descargar ' + doc.label"
+                        [title]="'Descargar ' + doc.label"
+                        class="w-9 h-9 rounded-lg bg-white border border-zinc-200 flex items-center justify-center text-zinc-600 hover:text-orange-700 hover:border-orange-300 hover:bg-orange-50 transition-colors shrink-0"
+                      >
+                        <app-icon name="download" [size]="16" />
+                      </a>
+                    } @else {
+                      <span
+                        title="Archivo de demostración no descargable"
+                        class="w-9 h-9 rounded-lg bg-zinc-100 border border-zinc-200 flex items-center justify-center text-zinc-400 shrink-0"
+                      >
+                        <app-icon name="download" [size]="16" />
+                      </span>
+                    }
+                  </div>
+                }
               </div>
 
               <!-- Decision controls -->
@@ -93,15 +110,8 @@ import { AppIcon } from '../../shared/icon/icon';
                   </button>
                   <button
                     type="button"
-                    (click)="store.reviewProfessional(pro.id, 'mas_info', notesMap()[pro.id] || 'Adjuntar certificado legible')"
-                    class="min-h-[42px] px-3.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold"
-                  >
-                    Solicitar más info
-                  </button>
-                  <button
-                    type="button"
                     (click)="store.reviewProfessional(pro.id, 'rechazado', notesMap()[pro.id] || 'Documentación no cumple requisitos')"
-                    class="min-h-[42px] px-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold"
+                    class="min-h-[42px] px-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100"
                   >
                     Rechazar
                   </button>
@@ -114,9 +124,36 @@ import { AppIcon } from '../../shared/icon/icon';
     </section>
   `,
 })
-export class AdminValidation {
+export class AdminValidation implements OnInit {
   readonly store = inject(ServiceHubStore);
   readonly notesMap = signal<Record<string, string>>({});
+  private readonly backendOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+
+  ngOnInit(): void {
+    this.store.syncPendingProsFromBackend();
+  }
+
+  getDocs(pro: { documents: { dniUrl: string; policeRecordUrl: string; specialtyCertUrl: string; selfieUrl: string } }) {
+    return [
+      { label: 'DNI', url: pro.documents.dniUrl },
+      { label: 'Antecedentes', url: pro.documents.policeRecordUrl },
+      { label: 'Certificado', url: pro.documents.specialtyCertUrl },
+      { label: 'Foto perfil', url: pro.documents.selfieUrl },
+    ];
+  }
+
+  resolveUrl(raw?: string): string | null {
+    if (!raw) return null;
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    if (raw.startsWith('/uploads/')) return `${this.backendOrigin}${raw}`;
+    return null;
+  }
+
+  formatFileName(raw?: string): string {
+    if (!raw) return 'No adjuntado';
+    const last = raw.split('/').pop() ?? raw;
+    return last.replace(/^[a-f0-9]{8}_/i, '');
+  }
 
   getNote(proId: string): string {
     return this.notesMap()[proId] ?? '';

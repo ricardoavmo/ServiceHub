@@ -86,7 +86,7 @@ public class AuthService {
                 Long tecnicoId = null;
 
                 if (rolAsignado == Rol.TECNICO) {
-                        // Flujo de registro integral de TÉCNICO (activo de inmediato para onboarding y catálogo)
+                        // Flujo de registro de TÉCNICO: queda PENDIENTE hasta aprobación del administrador
                         if (request.getEspecialidadId() == null) {
                                 throw new IllegalArgumentException(
                                                 "La especialidad es obligatoria para registrarse como técnico");
@@ -101,10 +101,13 @@ public class AuthService {
                                 throw new IllegalArgumentException(
                                                 "Nombre, apellido, DNI y correo personal son obligatorios para registrarse como técnico");
                         }
+                        validarFormatoPerfil(request, true);
                         if (tecnicoRepository.existsByDni(request.getDni().trim())) {
                                 throw new IllegalStateException(
                                                 "El DNI '" + request.getDni() + "' ya se encuentra registrado");
                         }
+
+                        usuario.setActivo(false);
 
                         com.servicehub.model.Distrito distTec = resolverDistrito(request.getDistrito());
                         Tecnico tecnico = Tecnico.builder()
@@ -115,9 +118,9 @@ public class AuthService {
                                         .telefono(request.getTelefono())
                                         .distrito(distTec)
                                         .especialidad(esp)
-                                        .estado(EstadoTecnico.DISPONIBLE)
-                                        .availableNow(true)
-                                        .accountStatus("activo")
+                                        .estado(EstadoTecnico.PENDIENTE)
+                                        .availableNow(false)
+                                        .accountStatus("pendiente")
                                         .bio(!isBlank(request.getBio()) ? request.getBio().trim()
                                                         : "Técnico especialista registrado en ServiceHub.")
                                         .aniosExperiencia(request.getAniosExperiencia() != null
@@ -133,7 +136,7 @@ public class AuthService {
                                         .build();
                         tecnico.setVerificacion(com.servicehub.model.TecnicoVerificacion.builder()
                                         .tecnico(tecnico)
-                                        .approvalStatus("aprobado")
+                                        .approvalStatus("pendiente")
                                         .dniUrl(request.getDniUrl())
                                         .policeRecordUrl(request.getPoliceRecordUrl())
                                         .specialtyCertUrl(request.getSpecialtyCertUrl())
@@ -158,6 +161,7 @@ public class AuthService {
                                 throw new IllegalArgumentException(
                                                 "El correo electrónico personal es obligatorio para registrar el perfil de cliente");
                         }
+                        validarFormatoPerfil(request, false);
                         String email = request.getEmail().trim();
                         if (clienteRepository.existsByEmail(email)) {
                                 throw new IllegalStateException("El correo '" + email + "' ya se encuentra registrado");
@@ -181,9 +185,21 @@ public class AuthService {
 
                 usuarioRepository.save(usuario);
 
-                String jwtToken = jwtService.generateToken(usuario);
                 Long clienteId = usuario.getCliente() != null ? usuario.getCliente().getId() : null;
                 String nombreCompleto = resolverNombreCompleto(usuario, tecnicoId);
+
+                if (rolAsignado == Rol.TECNICO) {
+                        return AuthResponse.builder()
+                                        .token(null)
+                                        .username(usuario.getUsername())
+                                        .rol(usuario.getRol().name())
+                                        .tecnicoId(tecnicoId)
+                                        .nombre(nombreCompleto)
+                                        .mensaje("Solicitud recibida. Un administrador revisará tu documentación para activar tu cuenta.")
+                                        .build();
+                }
+
+                String jwtToken = jwtService.generateToken(usuario);
 
                 return AuthResponse.builder()
                                 .token(jwtToken)
@@ -192,9 +208,7 @@ public class AuthService {
                                 .clienteId(clienteId)
                                 .tecnicoId(tecnicoId)
                                 .nombre(nombreCompleto)
-                                .mensaje(rolAsignado == Rol.TECNICO
-                                                ? "Cuenta de técnico registrada y activada correctamente"
-                                                : "Cuenta de cliente registrada correctamente")
+                                .mensaje("Cuenta de cliente registrada correctamente")
                                 .build();
         }
 
@@ -263,6 +277,46 @@ public class AuthService {
                                 .tecnicoId(tecnicoId)
                                 .nombre(nombreCompleto)
                                 .build();
+        }
+
+        private void validarFormatoPerfil(RegisterRequest req, boolean esTecnico) {
+                String dni = req.getDni() != null ? req.getDni().trim() : "";
+                if (!dni.matches("^\\d{8}$")) {
+                        throw new IllegalArgumentException("El DNI debe tener exactamente 8 dígitos numéricos");
+                }
+
+                String nombre = req.getNombre() != null ? req.getNombre().trim() : "";
+                if (!nombre.matches("^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]{2,100}$")) {
+                        throw new IllegalArgumentException("El nombre solo debe contener letras (mínimo 2 caracteres)");
+                }
+
+                if (req.getApellido() != null && !req.getApellido().isBlank()) {
+                        String apellido = req.getApellido().trim();
+                        if (!apellido.matches("^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]{2,100}$")) {
+                                throw new IllegalArgumentException("El apellido solo debe contener letras (mínimo 2 caracteres)");
+                        }
+                }
+
+                String email = req.getEmail() != null ? req.getEmail().trim() : "";
+                if (!email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+                        throw new IllegalArgumentException("El correo electrónico tiene un formato inválido");
+                }
+
+                if (req.getTelefono() != null && !req.getTelefono().isBlank()) {
+                        String tel = req.getTelefono().trim();
+                        if (!tel.matches("^(\\+51[\\s-]?)?\\d{3}[\\s-]?\\d{3}[\\s-]?\\d{3}$")) {
+                                throw new IllegalArgumentException("El teléfono celular debe tener 9 dígitos válidos (opcionalmente con +51)");
+                        }
+                }
+
+                if (esTecnico) {
+                        if (req.getAniosExperiencia() != null && (req.getAniosExperiencia() < 1 || req.getAniosExperiencia() > 50)) {
+                                throw new IllegalArgumentException("Los años de experiencia deben estar entre 1 y 50");
+                        }
+                        if (req.getTarifaBase() != null && (req.getTarifaBase() < 30 || req.getTarifaBase() > 50000)) {
+                                throw new IllegalArgumentException("La tarifa base debe estar entre S/ 30 y S/ 50,000");
+                        }
+                }
         }
 
         private Long resolverTecnicoId(Usuario usuario) {

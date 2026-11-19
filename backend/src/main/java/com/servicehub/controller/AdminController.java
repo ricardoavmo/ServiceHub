@@ -46,6 +46,8 @@ public class AdminController {
         v.setApprovalNote(req.getNote());
         if ("aprobado".equalsIgnoreCase(req.getDecision())) {
             t.setEstado(EstadoTecnico.DISPONIBLE);
+            t.setAvailableNow(true);
+            t.setAccountStatus("activo");
             t.setVerificadoPorHub(true);
             v.setDniVerified(true);
             v.setPoliceRecordVerified(true);
@@ -56,6 +58,8 @@ public class AdminController {
             });
         } else if ("rechazado".equalsIgnoreCase(req.getDecision())) {
             t.setEstado(EstadoTecnico.INACTIVO);
+            t.setAvailableNow(false);
+            t.setAccountStatus("bloqueado");
         }
         registrarAudit(auth.getName(), "Validación técnico (" + req.getDecision() + ")", t.getNombre() + " " + t.getApellido());
         return ResponseEntity.ok(tecnicoService.toDTO(tecnicoRepo.save(t)));
