@@ -16,14 +16,6 @@ import { AppIcon } from '../../shared/icon/icon';
             Detalle de cobros netos, comisión ServiceHub ({{ store.config().commissionPercent }}%) y retiros.
           </p>
         </div>
-        <button
-          type="button"
-          (click)="store.syncWalletFromBackend()"
-          class="min-h-[38px] px-3.5 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50 inline-flex items-center gap-1.5"
-        >
-          <app-icon name="refresh-cw" [size]="14" />
-          <span>Actualizar</span>
-        </button>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
