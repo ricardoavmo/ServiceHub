@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { ServiceContract } from '../../core/models/servicehub.models';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { StatusBadge } from '../../shared/status-badge/status-badge';
+import { ContractDetailSummary } from '../../shared/contract-detail-summary/contract-detail-summary';
 
 @Component({
   selector: 'app-admin-contracts',
-  imports: [StatusBadge],
+  imports: [StatusBadge, ContractDetailSummary],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -65,7 +66,7 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
                     <td class="px-4 py-3 font-mono-tabular text-zinc-600">{{ c.scheduledDate }}</td>
                     <td class="px-4 py-3"><app-status-badge [status]="c.status" /></td>
                     <td class="px-4 py-3 font-mono-tabular font-bold text-right text-zinc-900">
-                      S/ {{ c.agreedAmount.toFixed(2) }}
+                      S/ {{ totalWithExtras(c).toFixed(2) }}
                     </td>
                   </tr>
                 }
@@ -77,10 +78,12 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
         <aside class="lg:col-span-4 sh-card p-5 space-y-4">
           @if (selectedContract(); as c) {
             <div>
-              <span class="font-mono-tabular text-xs font-semibold text-fuchsia-700">{{ c.code }}</span>
+              <span class="font-mono-tabular text-xs font-semibold text-orange-700">{{ c.code }}</span>
               <h2 class="text-base font-bold text-zinc-900 mt-0.5">{{ c.title }}</h2>
               <p class="text-xs text-zinc-600 mt-1">{{ c.district }} · {{ c.address }}</p>
             </div>
+
+            <app-contract-detail-summary [contract]="c" [showBreakdownAlways]="true" />
 
             <div class="pt-3 border-t border-zinc-100 space-y-3">
               <p class="text-xs font-bold text-zinc-800">Línea de tiempo del contrato</p>
@@ -114,6 +117,22 @@ export class AdminContracts {
   });
 
   readonly selectedContract = computed(() => this.selected() ?? this.filtered()[0] ?? null);
+  private lastLoadedId = '';
+
+  constructor() {
+    effect(() => {
+      const c = this.selectedContract();
+      if (c && c.id !== this.lastLoadedId) {
+        this.lastLoadedId = c.id;
+        this.store.loadContractDetail(c.id);
+      }
+    });
+  }
+
+  totalWithExtras(c: ServiceContract): number {
+    const matSum = c.materials.reduce((acc, m) => acc + (Number(m.cost) || 0), 0);
+    return Math.round((c.agreedAmount + Math.max(c.extraAdjustmentAmount || 0, matSum)) * 100) / 100;
+  }
 
   isSelected(id: string): boolean {
     return this.selectedContract()?.id === id;

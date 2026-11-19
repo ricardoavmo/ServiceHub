@@ -267,15 +267,15 @@ interface UnifiedUserRow {
                       {{ u.role === 'profesional' ? 'Técnico' : 'Cliente' }}
                     </td>
                     <td class="px-4 py-3 text-zinc-600">{{ u.district }}</td>
-                    <td class="px-4 py-3 font-mono-tabular font-semibold text-fuchsia-700">
+                    <td class="px-4 py-3 font-mono-tabular font-semibold text-orange-700">
                       {{ u.rating.toFixed(1) }}
                     </td>
                     <td class="px-4 py-3">
                       <span
                         class="inline-flex items-center px-2.5 py-0.5 rounded-md border text-[11px] font-semibold capitalize"
-                        [class.bg-emerald-50]="u.active"
-                        [class.text-emerald-800]="u.active"
-                        [class.border-emerald-200]="u.active"
+                        [class.bg-orange-50]="u.active"
+                        [class.text-orange-800]="u.active"
+                        [class.border-orange-200]="u.active"
                         [class.bg-rose-50]="!u.active"
                         [class.text-rose-800]="!u.active"
                         [class.border-rose-200]="!u.active"
@@ -303,7 +303,7 @@ interface UnifiedUserRow {
                         <button
                           type="button"
                           (click)="reactivateUser(u)"
-                          class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
+                          class="px-2.5 py-1.5 rounded-lg bg-orange-600 text-white font-semibold hover:bg-orange-700"
                         >
                           Reactivar
                         </button>

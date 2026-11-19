@@ -25,16 +25,16 @@ import { AppIcon } from '../../shared/icon/icon';
           <article class="sh-card p-5 space-y-3">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p class="text-xs font-semibold text-fuchsia-700">
+                <p class="text-xs font-semibold text-orange-700">
                   Reporta ({{ rep.reporterRole }}): {{ rep.reporterName }} → Contra ({{ rep.reportedRole }}): {{ rep.reportedName }}
                 </p>
                 <h3 class="text-base font-bold text-zinc-900 mt-0.5">{{ rep.reason }}</h3>
               </div>
               <span
                 class="px-2.5 py-1 rounded-md border text-xs font-semibold capitalize"
-                [class.bg-amber-50]="rep.status === 'pendiente'"
-                [class.border-amber-200]="rep.status === 'pendiente'"
-                [class.text-amber-800]="rep.status === 'pendiente'"
+                [class.bg-orange-50]="rep.status === 'pendiente'"
+                [class.border-orange-200]="rep.status === 'pendiente'"
+                [class.text-orange-800]="rep.status === 'pendiente'"
                 [class.bg-rose-50]="rep.status === 'sancionado'"
                 [class.border-rose-200]="rep.status === 'sancionado'"
                 [class.text-rose-800]="rep.status === 'sancionado'"
@@ -74,7 +74,7 @@ import { AppIcon } from '../../shared/icon/icon';
                   <button
                     type="button"
                     (click)="store.resolveReport(rep.id, 'advertido', resolutionNotes()[rep.id] || 'Advertencia formal registrada')"
-                    class="min-h-[40px] px-3.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold"
+                    class="min-h-[40px] px-3.5 rounded-xl border border-orange-300 bg-orange-50 text-orange-800 text-xs font-semibold"
                   >
                     Advertir
                   </button>
@@ -130,7 +130,7 @@ import { AppIcon } from '../../shared/icon/icon';
                 <button
                   type="button"
                   (click)="store.resolveDispute(d.id, 'resuelta_reembolso', 100, 'Reembolso 100% al cliente')"
-                  class="min-h-[40px] px-3.5 rounded-xl bg-fuchsia-700 text-white text-xs font-semibold"
+                  class="min-h-[40px] px-3.5 rounded-xl bg-orange-700 text-white text-xs font-semibold"
                 >
                   Reembolsar 100% al cliente
                 </button>
@@ -150,7 +150,7 @@ import { AppIcon } from '../../shared/icon/icon';
                 </button>
               </div>
             } @else {
-              <p class="text-xs font-semibold text-emerald-700">
+              <p class="text-xs font-semibold text-orange-700">
                 Caso cerrado ({{ d.status }}) · {{ d.resolutionNote }}
               </p>
             }

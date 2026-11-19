@@ -18,7 +18,7 @@ import { AppIcon } from '../../shared/icon/icon';
 
       @if (store.pendingApprovalPros().length === 0) {
         <div class="sh-card p-10 text-center space-y-2">
-          <app-icon name="shield-check" [size]="28" customClass="mx-auto text-emerald-600" />
+          <app-icon name="shield-check" [size]="28" customClass="mx-auto text-orange-600" />
           <h2 class="text-base font-bold text-zinc-900">Cola de validación al día</h2>
           <p class="text-sm text-zinc-600">No hay solicitudes de técnicos pendientes en este momento.</p>
         </div>
@@ -111,9 +111,10 @@ import { AppIcon } from '../../shared/icon/icon';
                   <button
                     type="button"
                     (click)="store.reviewProfessional(pro.id, 'rechazado', notesMap()[pro.id] || 'Documentación no cumple requisitos')"
-                    class="min-h-[42px] px-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100"
+                    class="min-h-[42px] px-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100 inline-flex items-center gap-1.5"
                   >
-                    Rechazar
+                    <app-icon name="trash" [size]="15" />
+                    <span>Rechazar</span>
                   </button>
                 </div>
               </div>

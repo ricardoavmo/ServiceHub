@@ -1,263 +1,523 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { HERO_BANNER_IMAGE, WORK_SAMPLE_IMAGE } from '../../core/models/servicehub.models';
+import {
+  HERO_BANNER_IMAGE,
+  ServiceContract,
+  WORK_SAMPLE_IMAGE,
+} from '../../core/models/servicehub.models';
+import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
 import { MapView } from '../../shared/map-view/map-view';
 import { StatusBadge } from '../../shared/status-badge/status-badge';
 import { ContractChatDrawer } from '../../shared/contract-chat-drawer/contract-chat-drawer';
+import { ContractDetailSummary } from '../../shared/contract-detail-summary/contract-detail-summary';
 
 @Component({
   selector: 'app-pro-execution',
-  imports: [ReactiveFormsModule, RouterLink, AppIcon, MapView, StatusBadge, ContractChatDrawer],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    AppIcon,
+    MapView,
+    StatusBadge,
+    ContractChatDrawer,
+    ContractDetailSummary,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       <a
         routerLink="/profesional"
-        class="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-orange-600"
+        class="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-orange-600 transition-colors"
       >
         <app-icon name="arrow-left" [size]="15" />
         <span>Volver al panel del técnico</span>
       </a>
 
       @if (contract(); as c) {
+        <!-- Execution Header & Stepper -->
+        <div class="sh-card p-5 space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono-tabular text-xs font-semibold text-zinc-500">{{ c.code }}</span>
+                <app-status-badge [status]="c.status" />
+              </div>
+              <h1 class="text-xl font-bold text-zinc-900">{{ c.title }}</h1>
+              <p class="text-xs text-zinc-600 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>Cliente: <strong class="text-zinc-900">{{ c.clientName }}</strong></span>
+                <span class="text-zinc-300">·</span>
+                <span class="inline-flex items-center gap-1">
+                  <app-icon name="map-pin" [size]="13" customClass="text-orange-600" />
+                  <span>{{ c.address }}</span>
+                </span>
+              </p>
+            </div>
+
+            <button
+              type="button"
+              (click)="chatOpen.set(true)"
+              class="min-h-[42px] px-4 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 hover:bg-zinc-50 inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <app-icon name="message-square" [size]="15" customClass="text-orange-600" />
+              <span>Chat y SOS</span>
+            </button>
+          </div>
+
+          <!-- 5-Step Field Progress -->
+          @if (!['cancelada', 'en_disputa'].includes(c.status)) {
+            <div class="grid grid-cols-5 gap-2 pt-3 border-t border-zinc-100">
+              @for (step of executionSteps; track step.label; let idx = $index) {
+                @let current = executionStepIndex(c);
+                <div class="space-y-1.5">
+                  <div
+                    class="h-1.5 rounded-full transition-colors"
+                    [class.bg-orange-600]="idx <= current"
+                    [class.bg-zinc-200]="idx > current"
+                  ></div>
+                  <p
+                    class="text-[11px] font-semibold truncate"
+                    [class.text-orange-700]="idx === current"
+                    [class.text-zinc-700]="idx < current"
+                    [class.text-zinc-400]="idx > current"
+                  >
+                    {{ step.label }}
+                  </p>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <!-- Left column: Navigation & Execution -->
           <div class="lg:col-span-7 space-y-5">
+            <!-- Map & Field Actions -->
             <div class="sh-card p-5 space-y-4">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="font-mono-tabular text-xs font-semibold text-zinc-500">{{ c.code }}</span>
-                    <app-status-badge [status]="c.status" />
-                  </div>
-                  <h1 class="text-xl font-bold text-zinc-900 mt-1">{{ c.title }}</h1>
-                  <p class="text-xs text-zinc-600 mt-0.5">
-                    Cliente: <strong>{{ c.clientName }}</strong> · {{ c.address }}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  (click)="chatOpen.set(true)"
-                  class="min-h-[42px] px-3.5 rounded-xl border border-zinc-200 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 inline-flex items-center gap-1.5"
-                >
-                  <app-icon name="message-square" [size]="15" customClass="text-orange-600" />
-                  <span>Chat y SOS</span>
-                </button>
-              </div>
-
-              <!-- Live Navigation Map -->
               <app-map-view
                 title="Navegación en tiempo real al domicilio"
                 [clientLocation]="c.clientLocation"
                 [proLocation]="c.proCurrentLocation"
                 [proLabel]="c.proName.split(' ')[0]"
-                [showRoute]="true"
-                [etaMinutes]="c.etaMinutes"
+                [showRoute]="c.status !== 'aceptada'"
+                [etaMinutes]="c.status === 'aceptada' ? -1 : c.etaMinutes"
                 [progress]="c.routeProgress"
                 [footerNote]="'Destino: ' + c.address"
               />
 
-              <!-- Step-by-step Mobile Field Action Buttons -->
-              <div class="flex flex-wrap items-center gap-2.5 pt-1">
-                @if (c.status === 'aceptada') {
+              <!-- Step 1: Accepted -> Start Route -->
+              @if (c.status === 'aceptada') {
+                <div class="p-4 rounded-2xl bg-orange-50/70 border border-orange-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="space-y-0.5">
+                    <p class="text-xs font-bold text-zinc-900">Servicio confirmado y listo para salir</p>
+                    <p class="text-xs text-zinc-600">
+                      Notifica al cliente cuando inicies tu traslado al domicilio.
+                    </p>
+                  </div>
                   <button
                     type="button"
                     (click)="store.startTechnicianRoute(c.id)"
-                    class="min-h-[46px] px-5 sh-btn-primary text-xs inline-flex items-center gap-2"
+                    class="min-h-[44px] px-5 sh-btn-primary text-xs inline-flex items-center justify-center gap-2 shrink-0"
                   >
                     <app-icon name="navigation" [size]="16" />
                     <span>Estoy en camino</span>
                   </button>
-                }
+                </div>
+              }
 
-                @if (c.status === 'en_camino') {
-                  @if (c.routeProgress < 100) {
-                    <button
-                      type="button"
-                      (click)="store.advanceTechnicianRoute(c.id)"
-                      class="min-h-[46px] px-4 rounded-xl border border-orange-300 bg-orange-50 text-orange-800 text-xs font-bold inline-flex items-center gap-1.5"
-                    >
-                      <app-icon name="navigation" [size]="15" />
-                      <span>Avanzar en ruta ({{ c.routeProgress }}%)</span>
-                    </button>
-                    <button
-                      type="button"
-                      (click)="store.advanceTechnicianRoute(c.id, 100)"
-                      class="min-h-[46px] px-4 sh-btn-primary text-xs inline-flex items-center gap-1.5"
-                    >
-                      <app-icon name="map-pin" [size]="15" />
-                      <span>Llegué al domicilio</span>
-                    </button>
-                  }
+              <!-- Step 2: En camino -> Route progress & Arrival -->
+              @if (c.status === 'en_camino') {
+                @if (c.routeProgress < 100) {
+                  <div class="p-4 rounded-2xl bg-orange-50/60 border border-orange-200 space-y-3">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-bold text-zinc-900">Traslado hacia el domicilio</span>
+                      <span class="font-mono-tabular font-bold text-orange-700">{{ c.routeProgress }}%</span>
+                    </div>
+                    <div class="h-2 rounded-full bg-orange-100 overflow-hidden">
+                      <div
+                        class="h-full bg-orange-600 rounded-full transition-all duration-300"
+                        [style.width.%]="c.routeProgress"
+                      ></div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        (click)="store.advanceTechnicianRoute(c.id)"
+                        class="min-h-[44px] px-4 rounded-xl border border-orange-300 bg-white text-orange-800 hover:bg-orange-100/70 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <app-icon name="navigation" [size]="15" />
+                        <span>Avanzar en ruta</span>
+                      </button>
+                      <button
+                        type="button"
+                        (click)="store.advanceTechnicianRoute(c.id, 100)"
+                        class="min-h-[44px] px-5 sh-btn-primary text-xs inline-flex items-center gap-1.5"
+                      >
+                        <app-icon name="map-pin" [size]="15" />
+                        <span>Llegué al domicilio</span>
+                      </button>
+                    </div>
+                    <p class="text-[11px] text-zinc-600 flex items-center gap-1.5 pt-1">
+                      <app-icon name="lock" [size]="13" customClass="text-zinc-500 shrink-0" />
+                      <span>Al llegar al domicilio se habilitará el ingreso del código del cliente para iniciar el trabajo.</span>
+                    </p>
+                  </div>
+                } @else {
+                  <!-- Step 3: Arrived at client address -> Enter 4-digit code to start work -->
+                  <div class="p-4 sm:p-5 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-3.5">
+                    <div class="flex items-start gap-2.5">
+                      <span class="w-8 h-8 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center shrink-0">
+                        <app-icon name="map-pin" [size]="17" />
+                      </span>
+                      <div>
+                        <p class="text-xs font-bold text-zinc-900">Llegaste al domicilio del cliente</p>
+                        <p class="text-xs text-zinc-900/80 mt-0.5">
+                          Solicita a <strong>{{ c.clientName }}</strong> su código de seguridad de 4 dígitos para iniciar el trabajo.
+                        </p>
+                      </div>
+                    </div>
 
-                  <div class="w-full mt-2 p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 flex flex-col sm:flex-row sm:items-center gap-2">
-                    <label for="arrival-code" class="text-xs font-semibold text-zinc-700 shrink-0">
-                      Código de cliente (Ref: {{ c.verificationCode }}):
-                    </label>
-                    <input
-                      id="arrival-code"
-                      type="text"
-                      [value]="arrivalCode()"
-                      (input)="arrivalCode.set($any($event.target).value)"
-                      placeholder="4 dígitos"
-                      class="min-h-[40px] px-3 rounded-lg border border-zinc-200 bg-white text-sm font-mono-tabular w-32"
-                    />
-                    <button
-                      type="button"
-                      (click)="store.startExecution(c.id, arrivalCode() || c.verificationCode)"
-                      class="min-h-[42px] px-4 sh-btn-accent text-xs inline-flex items-center justify-center gap-1.5"
-                    >
-                      <app-icon name="wrench" [size]="15" />
-                      <span>Iniciar trabajo</span>
-                    </button>
+                    <div class="flex flex-col sm:flex-row sm:items-end gap-2.5">
+                      <div class="flex-1 max-w-[200px]">
+                        <label for="arrival-code" class="block text-[11px] font-semibold text-zinc-700 mb-1">
+                          Código de verificación (4 dígitos)
+                        </label>
+                        <input
+                          id="arrival-code"
+                          type="text"
+                          inputmode="numeric"
+                          maxlength="4"
+                          [value]="arrivalCode()"
+                          (input)="onCodeInput($event)"
+                          placeholder="Ej. 4829"
+                          class="w-full min-h-[44px] px-3.5 rounded-xl border border-orange-300 bg-white text-base font-bold tracking-[0.25em] text-center font-mono-tabular focus:outline-none focus:border-orange-500"
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        [disabled]="arrivalCode().length !== 4"
+                        (click)="tryStartWork(c.id)"
+                        class="min-h-[44px] px-5 sh-btn-primary text-xs inline-flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <app-icon name="wrench" [size]="15" />
+                        <span>Iniciar trabajo</span>
+                      </button>
+                    </div>
                   </div>
                 }
-              </div>
+              }
             </div>
 
-            <!-- Execution Panel -->
+            <!-- Technical Execution Panel (Diagnosis + Materials + Photos + Complete) -->
             @if (['en_ejecucion', 'completada', 'pagada', 'calificada'].includes(c.status)) {
-              <div class="sh-card p-5 space-y-5">
-                <h2 class="text-base font-bold text-zinc-900">Panel de ejecución técnica</h2>
+              <div class="sh-card p-5 space-y-6">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 class="text-base font-bold text-zinc-900">Informe de ejecución técnica</h2>
+                    <p class="text-xs text-zinc-500 mt-0.5">
+                      Registra el diagnóstico, los materiales adicionales y las evidencias. El cliente verá este detalle antes de pagar.
+                    </p>
+                  </div>
+                </div>
 
-                <!-- Checklist -->
-                <div class="space-y-2">
-                  <p class="text-xs font-semibold text-zinc-600">Checklist del servicio</p>
-                  @for (item of c.checklist; track item.id) {
-                    <label class="flex items-center gap-3 p-3 rounded-xl border border-zinc-200 hover:bg-zinc-50 cursor-pointer text-sm">
-                      <input
-                        type="checkbox"
-                        [checked]="item.done"
-                        (change)="store.toggleChecklistItem(c.id, item.id)"
-                        class="w-4 h-4 accent-orange-600 rounded"
-                      />
-                      <span [class.line-through]="item.done" [class.text-zinc-400]="item.done">
-                        {{ item.label }}
-                      </span>
+                <!-- 1. Technical Diagnosis & Final Notes -->
+                <form [formGroup]="detailForm" (ngSubmit)="saveDiagnosisAndNotes(c.id)" class="space-y-4">
+                  <div>
+                    <label for="ex-diagnosis" class="block text-xs font-bold text-zinc-800 mb-1.5">
+                      1. Diagnóstico técnico
                     </label>
-                  }
-                </div>
+                    <textarea
+                      id="ex-diagnosis"
+                      rows="3"
+                      formControlName="diagnosis"
+                      placeholder="Describe qué encontraste al revisar el equipo/instalación y qué solución se aplicó..."
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-xs leading-relaxed focus:outline-none focus:border-orange-500"
+                    ></textarea>
+                  </div>
 
-                <!-- Photos Before & After -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div class="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-2">
-                    <div class="flex items-center justify-between text-xs">
-                      <span class="font-semibold text-zinc-800">Fotos ANTES ({{ c.beforePhotos.length }})</span>
-                      <button
-                        type="button"
-                        (click)="addSamplePhoto(c.id, 'before')"
-                        class="text-orange-700 font-semibold hover:underline"
-                      >
-                        + Subir foto antes
-                      </button>
+                  <!-- 2. Additional Materials (with live list & total) -->
+                  <div class="p-4 rounded-2xl bg-orange-50/50 border border-orange-200 space-y-3.5">
+                    <div>
+                      <p class="text-xs font-bold text-zinc-900">2. Materiales adicionales (opcional)</p>
+                      <p class="text-[11px] text-zinc-600 mt-0.5">
+                        Si necesitaste repuestos o insumos extra, agrégalos aquí para sumarlos al total a pagar del cliente.
+                      </p>
                     </div>
-                    @if (c.beforePhotos.length > 0) {
-                      <img
-                        [src]="c.beforePhotos[0]"
-                        alt="Foto antes"
-                        class="w-full h-24 rounded-lg object-cover border border-zinc-200"
-                        referrerpolicy="no-referrer"
-                      />
-                    }
-                  </div>
-
-                  <div class="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-2">
-                    <div class="flex items-center justify-between text-xs">
-                      <span class="font-semibold text-zinc-800">Fotos DESPUÉS ({{ c.afterPhotos.length }})</span>
-                      <button
-                        type="button"
-                        (click)="addSamplePhoto(c.id, 'after')"
-                        class="text-fuchsia-700 font-semibold hover:underline"
-                      >
-                        + Subir foto después
-                      </button>
-                    </div>
-                    @if (c.afterPhotos.length > 0) {
-                      <img
-                        [src]="c.afterPhotos[0]"
-                        alt="Foto después"
-                        class="w-full h-24 rounded-lg object-cover border border-zinc-200"
-                        referrerpolicy="no-referrer"
-                      />
-                    }
-                  </div>
-                </div>
-
-                <!-- Materials, notes, and extra adjustment -->
-                <form [formGroup]="evidenceForm" (ngSubmit)="saveEvidence(c.id)" class="space-y-3 pt-2 border-t border-zinc-100">
-                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input
-                      type="text"
-                      formControlName="materialName"
-                      placeholder="Material adicional (opcional)"
-                      class="sm:col-span-2 min-h-[40px] px-3 rounded-xl border border-zinc-200 text-xs"
-                    />
-                    <input
-                      type="number"
-                      formControlName="materialCost"
-                      placeholder="Costo S/"
-                      class="min-h-[40px] px-3 rounded-xl border border-zinc-200 text-xs font-mono-tabular"
-                    />
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input
-                      type="number"
-                      formControlName="adjustmentAmount"
-                      placeholder="Ajuste de monto S/"
-                      class="min-h-[40px] px-3 rounded-xl border border-zinc-200 text-xs font-mono-tabular"
-                    />
-                    <input
-                      type="text"
-                      formControlName="adjustmentReason"
-                      placeholder="Motivo del ajuste (si cambia el alcance)"
-                      class="sm:col-span-2 min-h-[40px] px-3 rounded-xl border border-zinc-200 text-xs"
-                    />
-                  </div>
-                  <textarea
-                    rows="2"
-                    formControlName="notes"
-                    placeholder="Notas técnicas finales..."
-                    class="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs"
-                  ></textarea>
-
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="submit"
-                      class="min-h-[40px] px-4 rounded-xl border border-zinc-200 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
-                    >
-                      Guardar materiales y ajuste
-                    </button>
 
                     @if (c.status === 'en_ejecucion') {
+                      <div [formGroup]="materialForm" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                        <div class="sm:col-span-5">
+                          <label for="mat-name" class="block text-[11px] font-semibold text-zinc-700 mb-1">
+                            Descripción del material
+                          </label>
+                          <input
+                            id="mat-name"
+                            type="text"
+                            formControlName="name"
+                            placeholder="Ej. Cable Cat6 (10m), pasta térmica..."
+                            class="w-full min-h-[42px] px-3 rounded-xl border border-orange-200 bg-white text-xs"
+                          />
+                        </div>
+                        <div class="sm:col-span-4">
+                          <label for="mat-cost" class="block text-[11px] font-semibold text-zinc-700 mb-1">
+                            Costo (S/)
+                          </label>
+                          <div class="flex items-center gap-1">
+                            <button
+                              type="button"
+                              (click)="adjustMaterialCost(-5)"
+                              aria-label="Restar 5 soles"
+                              class="min-h-[42px] min-w-[36px] rounded-xl border border-orange-200 bg-white hover:bg-orange-100 text-orange-800 font-bold text-sm cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <input
+                              id="mat-cost"
+                              type="number"
+                              min="1"
+                              step="1"
+                              formControlName="cost"
+                              (keydown)="blockInvalidKeys($event)"
+                              placeholder="0"
+                              class="w-full min-h-[42px] px-2.5 rounded-xl border border-orange-200 bg-white text-xs text-center font-mono-tabular font-bold"
+                            />
+                            <button
+                              type="button"
+                              (click)="adjustMaterialCost(5)"
+                              aria-label="Sumar 5 soles"
+                              class="min-h-[42px] min-w-[36px] rounded-xl border border-orange-200 bg-white hover:bg-orange-100 text-orange-800 font-bold text-sm cursor-pointer"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                        <div class="sm:col-span-3">
+                          <button
+                            type="button"
+                            (click)="addMaterial(c.id)"
+                            [disabled]="materialForm.invalid"
+                            class="w-full min-h-[42px] px-3 sh-btn-primary text-xs inline-flex items-center justify-center gap-1 disabled:opacity-45"
+                          >
+                            <app-icon name="plus" [size]="14" />
+                            <span>Agregar</span>
+                          </button>
+                        </div>
+                      </div>
+                    }
+
+                    @if (c.materials.length > 0) {
+                      <div class="space-y-1.5 pt-1">
+                        @for (mat of c.materials; track mat.id) {
+                          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-orange-100 text-xs">
+                            <span class="font-medium text-zinc-800 truncate">{{ mat.name }}</span>
+                            <div class="flex items-center gap-2.5 shrink-0">
+                              <span class="font-mono-tabular font-bold text-orange-700">
+                                S/ {{ mat.cost.toFixed(2) }}
+                              </span>
+                              @if (c.status === 'en_ejecucion') {
+                                <button
+                                  type="button"
+                                  (click)="store.removeContractMaterial(c.id, mat.id)"
+                                  aria-label="Quitar material"
+                                  class="text-rose-600 hover:text-rose-800 p-1 rounded-lg hover:bg-rose-50 cursor-pointer"
+                                >
+                                  <app-icon name="trash" [size]="14" />
+                                </button>
+                              }
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    } @else {
+                      <p class="text-[11px] text-zinc-500 italic">
+                        No se han agregado materiales adicionales.
+                      </p>
+                    }
+                  </div>
+
+                  <!-- 3. Photos Before & After -->
+                  <div class="space-y-2.5">
+                    <p class="text-xs font-bold text-zinc-800">3. Evidencias fotográficas</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div class="p-3.5 rounded-2xl border border-zinc-200 bg-zinc-50 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs">
+                          <span class="font-bold text-zinc-800">Antes del trabajo</span>
+                          <span class="text-[11px] text-zinc-500">{{ c.beforePhotos.length }} foto(s)</span>
+                        </div>
+                        @if (c.beforePhotos.length > 0) {
+                          <div class="relative rounded-xl overflow-hidden border border-zinc-200">
+                            <img
+                              [src]="resolveAssetUrl(c.beforePhotos[c.beforePhotos.length - 1])"
+                              alt="Foto antes"
+                              class="w-full h-32 object-cover"
+                              referrerpolicy="no-referrer"
+                            />
+                            @if (c.status === 'en_ejecucion') {
+                              <label class="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-white/95 border border-zinc-200 text-[11px] font-semibold text-zinc-800 hover:bg-orange-50 cursor-pointer inline-flex items-center gap-1 shadow-sm">
+                                <app-icon name="camera" [size]="12" customClass="text-orange-600" />
+                                <span>Cambiar</span>
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp,image/avif"
+                                  class="hidden"
+                                  (change)="onEvidencePhotoSelected($event, c.id, 'before')"
+                                />
+                              </label>
+                            }
+                          </div>
+                        } @else if (c.status === 'en_ejecucion') {
+                          <label class="flex flex-col items-center justify-center gap-1.5 py-5 px-3 rounded-xl border-2 border-dashed border-orange-200 bg-white hover:bg-orange-50/60 cursor-pointer text-center transition-colors">
+                            <span class="w-8 h-8 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center">
+                              <app-icon name="camera" [size]="16" />
+                            </span>
+                            <span class="text-xs font-semibold text-orange-800">
+                              {{ uploadingBefore() ? 'Subiendo...' : 'Subir foto ANTES' }}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/avif"
+                              class="hidden"
+                              (change)="onEvidencePhotoSelected($event, c.id, 'before')"
+                            />
+                          </label>
+                        } @else {
+                          <p class="text-[11px] text-zinc-500 py-4 text-center">Sin fotos registradas.</p>
+                        }
+                      </div>
+
+                      <div class="p-3.5 rounded-2xl border border-zinc-200 bg-zinc-50 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs">
+                          <span class="font-bold text-zinc-800">Después del trabajo</span>
+                          <span class="text-[11px] text-zinc-500">{{ c.afterPhotos.length }} foto(s)</span>
+                        </div>
+                        @if (c.afterPhotos.length > 0) {
+                          <div class="relative rounded-xl overflow-hidden border border-zinc-200">
+                            <img
+                              [src]="resolveAssetUrl(c.afterPhotos[c.afterPhotos.length - 1])"
+                              alt="Foto después"
+                              class="w-full h-32 object-cover"
+                              referrerpolicy="no-referrer"
+                            />
+                            @if (c.status === 'en_ejecucion') {
+                              <label class="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-white/95 border border-zinc-200 text-[11px] font-semibold text-zinc-800 hover:bg-orange-50 cursor-pointer inline-flex items-center gap-1 shadow-sm">
+                                <app-icon name="camera" [size]="12" customClass="text-orange-600" />
+                                <span>Cambiar</span>
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp,image/avif"
+                                  class="hidden"
+                                  (change)="onEvidencePhotoSelected($event, c.id, 'after')"
+                                />
+                              </label>
+                            }
+                          </div>
+                        } @else if (c.status === 'en_ejecucion') {
+                          <label class="flex flex-col items-center justify-center gap-1.5 py-5 px-3 rounded-xl border-2 border-dashed border-orange-200 bg-white hover:bg-orange-50/60 cursor-pointer text-center transition-colors">
+                            <span class="w-8 h-8 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center">
+                              <app-icon name="camera" [size]="16" />
+                            </span>
+                            <span class="text-xs font-semibold text-orange-800">
+                              {{ uploadingAfter() ? 'Subiendo...' : 'Subir foto DESPUÉS' }}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/avif"
+                              class="hidden"
+                              (change)="onEvidencePhotoSelected($event, c.id, 'after')"
+                            />
+                          </label>
+                        } @else {
+                          <p class="text-[11px] text-zinc-500 py-4 text-center">Sin fotos registradas.</p>
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 4. Final Notes -->
+                  <div>
+                    <label for="ex-notes" class="block text-xs font-bold text-zinc-800 mb-1.5">
+                      4. Recomendaciones y notas finales (opcional)
+                    </label>
+                    <textarea
+                      id="ex-notes"
+                      rows="2"
+                      formControlName="notes"
+                      placeholder="Recomendaciones de mantenimiento, garantía o cuidados para el cliente..."
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-xs"
+                    ></textarea>
+                  </div>
+
+                  @if (c.status === 'en_ejecucion') {
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100">
+                      <button
+                        type="submit"
+                        class="min-h-[42px] px-4 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 hover:bg-zinc-50 transition-colors cursor-pointer"
+                      >
+                        Guardar diagnóstico y notas
+                      </button>
+
                       <button
                         type="button"
-                        (click)="store.completeWork(c.id)"
+                        (click)="completeService(c.id)"
                         class="min-h-[44px] px-5 sh-btn-primary text-xs inline-flex items-center gap-1.5"
                       >
                         <app-icon name="check-circle" [size]="16" />
                         <span>Marcar trabajo como completado</span>
                       </button>
-                    }
-                  </div>
+                    </div>
+                  }
                 </form>
               </div>
             }
           </div>
 
-          <!-- Right column: Rate Client & Report/Veto Client -->
+          <!-- Right column: Service Summary, Technical & Cost Breakdown, Rate Client & Safety -->
           <div class="lg:col-span-5 space-y-5">
+            <!-- Service Summary Card -->
+            <div class="sh-card p-5 space-y-4">
+              <h2 class="text-sm font-bold text-zinc-900">Resumen del servicio</h2>
+
+              <div class="space-y-2 text-xs text-zinc-600">
+                <div class="flex items-center gap-2">
+                  <app-icon name="calendar" [size]="14" customClass="text-zinc-400 shrink-0" />
+                  <span>{{ c.scheduledDate }} · {{ c.scheduledTime }}</span>
+                </div>
+                <div class="flex items-start gap-2">
+                  <app-icon name="map-pin" [size]="14" customClass="text-zinc-400 shrink-0 mt-0.5" />
+                  <span>{{ c.address }} ({{ c.district }})</span>
+                </div>
+              </div>
+
+              @if (c.description) {
+                <div class="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-1">
+                  <p class="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                    Detalle reportado por el cliente
+                  </p>
+                  <p class="text-xs text-zinc-800 leading-relaxed">{{ c.description }}</p>
+                </div>
+              }
+
+              <app-contract-detail-summary [contract]="c" [showBreakdownAlways]="true" />
+            </div>
+
             <!-- Rate Client -->
             @if (['completada', 'pagada', 'calificada'].includes(c.status)) {
               <div class="sh-card p-5 space-y-4">
                 <h2 class="text-base font-bold text-zinc-900">Calificar al cliente</h2>
                 @if (c.proRatingToClient) {
-                  <p class="text-xs text-emerald-700 font-semibold">
-                    Ya calificaste a {{ c.clientName }} con {{ c.proRatingToClient }}.0 estrellas: "{{ c.proCommentToClient }}"
-                  </p>
+                  <div class="p-3.5 rounded-xl bg-orange-50 border border-orange-200 text-xs text-orange-800 font-medium">
+                    Ya calificaste a {{ c.clientName }} con <strong>{{ c.proRatingToClient }}.0 estrellas</strong>: "{{ c.proCommentToClient }}"
+                  </div>
                 } @else {
                   <form [formGroup]="rateClientForm" (ngSubmit)="submitClientRating(c.id)" class="space-y-3">
                     <div class="flex items-center gap-1.5">
@@ -266,10 +526,10 @@ import { ContractChatDrawer } from '../../shared/contract-chat-drawer/contract-c
                           type="button"
                           (click)="rateClientForm.controls.rating.setValue(s)"
                           [attr.aria-label]="'Calificar cliente con ' + s + ' estrellas'"
-                          class="min-h-[38px] min-w-[38px] rounded-lg border flex items-center justify-center"
-                          [class.bg-fuchsia-50]="rateClientForm.controls.rating.value >= s"
-                          [class.border-fuchsia-300]="rateClientForm.controls.rating.value >= s"
-                          [class.text-fuchsia-700]="rateClientForm.controls.rating.value >= s"
+                          class="min-h-[38px] min-w-[38px] rounded-lg border flex items-center justify-center transition-colors cursor-pointer"
+                          [class.bg-orange-50]="rateClientForm.controls.rating.value >= s"
+                          [class.border-orange-300]="rateClientForm.controls.rating.value >= s"
+                          [class.text-orange-600]="rateClientForm.controls.rating.value >= s"
                           [class.bg-white]="rateClientForm.controls.rating.value < s"
                           [class.border-zinc-200]="rateClientForm.controls.rating.value < s"
                           [class.text-zinc-300]="rateClientForm.controls.rating.value < s"
@@ -284,7 +544,7 @@ import { ContractChatDrawer } from '../../shared/contract-chat-drawer/contract-c
                       placeholder="Comentario sobre puntualidad, acceso y trato del cliente..."
                       class="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs"
                     ></textarea>
-                    <button type="submit" class="w-full min-h-[42px] sh-btn-accent text-xs">
+                    <button type="submit" class="w-full min-h-[42px] sh-btn-primary text-xs">
                       Publicar calificación del cliente
                     </button>
                   </form>
@@ -292,60 +552,72 @@ import { ContractChatDrawer } from '../../shared/contract-chat-drawer/contract-c
               </div>
             }
 
-            <!-- Report / Veto Client -->
-            <div class="sh-card p-5 space-y-4">
-              <div class="flex items-center gap-2">
-                <app-icon name="shield-alert" [size]="18" customClass="text-rose-600" />
-                <h2 class="text-base font-bold text-zinc-900">Reportar o solicitar veto de cliente</h2>
-              </div>
-              <p class="text-xs text-zinc-600">
-                Si sufriste agresión, estafa, dirección falsa o negativa de pago, adjunta evidencia para revisión inmediata del administrador.
-              </p>
-
-              <form [formGroup]="reportForm" (ngSubmit)="submitClientReport(c.id)" class="space-y-3">
-                <div>
-                  <label for="rep-reason" class="block text-xs font-semibold text-zinc-700 mb-1">Motivo</label>
-                  <select
-                    id="rep-reason"
-                    formControlName="reason"
-                    class="w-full min-h-[40px] px-3 rounded-xl border border-zinc-200 bg-white text-xs"
-                  >
-                    <option value="Trato agresivo o falta de respeto">Trato agresivo o falta de respeto</option>
-                    <option value="Negativa de pago o intento de estafa">Negativa de pago o intento de estafa</option>
-                    <option value="Dirección falsa o ausencia sin aviso">Dirección falsa o ausencia sin aviso</option>
-                    <option value="Condiciones inseguras en domicilio">Condiciones inseguras en domicilio</option>
-                  </select>
+            <!-- Collapsible Safety / Report Client Card -->
+            <div class="sh-card p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <app-icon name="shield-alert" [size]="17" customClass="text-rose-600 shrink-0" />
+                  <h2 class="text-sm font-bold text-zinc-900">Seguridad e incidencias</h2>
                 </div>
-
-                <div>
-                  <label for="rep-desc" class="block text-xs font-semibold text-zinc-700 mb-1">Descripción detallada</label>
-                  <textarea
-                    id="rep-desc"
-                    rows="3"
-                    formControlName="description"
-                    placeholder="Describe qué ocurrió con hora y detalles..."
-                    class="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs"
-                  ></textarea>
-                  @if (reportForm.controls.description.touched && reportForm.controls.description.errors) {
-                    <p class="text-xs text-rose-600 mt-1">Describe lo ocurrido (mínimo 10 caracteres).</p>
-                  }
-                </div>
-
-                <div class="p-3 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2 text-xs">
-                  <span class="truncate text-zinc-600">Evidencia: {{ attachedEvidence().join(', ') }}</span>
-                  <label class="px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold cursor-pointer shrink-0">
-                    Adjuntar
-                    <input type="file" class="hidden" (change)="attachEvidence($event)" />
-                  </label>
-                </div>
-
                 <button
-                  type="submit"
-                  class="w-full min-h-[42px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors"
+                  type="button"
+                  (click)="showReportForm.set(!showReportForm())"
+                  class="text-xs font-semibold text-rose-700 hover:underline cursor-pointer"
                 >
-                  Enviar reporte al Administrador
+                  {{ showReportForm() ? 'Ocultar' : 'Reportar problema' }}
                 </button>
-              </form>
+              </div>
+
+              @if (!showReportForm()) {
+                <p class="text-xs text-zinc-500 leading-relaxed">
+                  Si ocurre algún inconveniente con la dirección, el trato o el pago, puedes enviar un reporte confidencial al administrador.
+                </p>
+              } @else {
+                <form [formGroup]="reportForm" (ngSubmit)="submitClientReport(c.id)" class="space-y-3 pt-2 border-t border-zinc-100">
+                  <div>
+                    <label for="rep-reason" class="block text-xs font-semibold text-zinc-700 mb-1">Motivo</label>
+                    <select
+                      id="rep-reason"
+                      formControlName="reason"
+                      class="w-full min-h-[40px] px-3 rounded-xl border border-zinc-200 bg-white text-xs"
+                    >
+                      <option value="Trato agresivo o falta de respeto">Trato agresivo o falta de respeto</option>
+                      <option value="Negativa de pago o intento de estafa">Negativa de pago o intento de estafa</option>
+                      <option value="Dirección falsa o ausencia sin aviso">Dirección falsa o ausencia sin aviso</option>
+                      <option value="Condiciones inseguras en domicilio">Condiciones inseguras en domicilio</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label for="rep-desc" class="block text-xs font-semibold text-zinc-700 mb-1">Descripción detallada</label>
+                    <textarea
+                      id="rep-desc"
+                      rows="3"
+                      formControlName="description"
+                      placeholder="Describe qué ocurrió con hora y detalles..."
+                      class="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs"
+                    ></textarea>
+                    @if (reportForm.controls.description.touched && reportForm.controls.description.errors) {
+                      <p class="text-xs text-rose-600 mt-1">Describe lo ocurrido (mínimo 10 caracteres).</p>
+                    }
+                  </div>
+
+                  <div class="p-3 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2 text-xs">
+                    <span class="truncate text-zinc-600">Evidencia: {{ attachedEvidence().join(', ') }}</span>
+                    <label class="px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold cursor-pointer shrink-0">
+                      Adjuntar
+                      <input type="file" class="hidden" (change)="attachEvidence($event)" />
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    class="w-full min-h-[42px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    Enviar reporte al Administrador
+                  </button>
+                </form>
+              }
             </div>
           </div>
         </div>
@@ -353,30 +625,82 @@ import { ContractChatDrawer } from '../../shared/contract-chat-drawer/contract-c
         @if (chatOpen()) {
           <app-contract-chat-drawer [contractId]="c.id" (closed)="chatOpen.set(false)" />
         }
+      } @else {
+        <div class="sh-card p-10 text-center max-w-xl mx-auto space-y-4">
+          <div class="w-12 h-12 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center mx-auto">
+            <app-icon name="navigation" [size]="24" />
+          </div>
+          <div class="space-y-1">
+            <h1 class="text-lg font-bold text-zinc-900">No tienes servicios en ejecución</h1>
+            <p class="text-xs text-zinc-600 leading-relaxed">
+              Las solicitudes pendientes o en negociación solo aparecen aquí una vez que las aceptas desde tu panel de técnico.
+            </p>
+          </div>
+          <div class="pt-1">
+            <a
+              routerLink="/profesional"
+              class="min-h-[42px] px-5 sh-btn-primary text-xs inline-flex items-center gap-1.5"
+            >
+              <app-icon name="arrow-left" [size]="15" />
+              <span>Ver solicitudes pendientes</span>
+            </a>
+          </div>
+        </div>
       }
     </section>
   `,
 })
 export class ProExecution {
   readonly store = inject(ServiceHubStore);
+  private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
 
   readonly arrivalCode = signal('');
   readonly chatOpen = signal(false);
+  readonly showReportForm = signal(false);
+  readonly uploadingBefore = signal(false);
+  readonly uploadingAfter = signal(false);
   readonly attachedEvidence = signal<string[]>(['captura_chat_evidencia.png', 'audio_respaldo.mp3']);
+  private lastLoadedContractId = '';
+
+  readonly executionSteps = [
+    { label: 'Aceptada' },
+    { label: 'En camino' },
+    { label: 'En domicilio' },
+    { label: 'En ejecución' },
+    { label: 'Finalizado' },
+  ];
 
   readonly contract = computed(() => {
+    const allowedStatuses = [
+      'aceptada',
+      'en_camino',
+      'en_ejecucion',
+      'completada',
+      'pagada',
+      'calificada',
+    ];
+    const accepted = this.store
+      .proContracts()
+      .filter((c) => allowedStatuses.includes(c.status));
     const id = this.route.snapshot.paramMap.get('id');
-    return this.store.proContracts().find((c) => c.id === id) ?? this.store.proContracts()[0] ?? null;
+    if (id && id !== 'sin-servicio') {
+      return accepted.find((c) => c.id === id) ?? null;
+    }
+    return (
+      accepted.find((c) => ['aceptada', 'en_camino', 'en_ejecucion'].includes(c.status)) ?? null
+    );
   });
 
-  readonly evidenceForm = this.fb.nonNullable.group({
-    materialName: [''],
-    materialCost: [0],
-    adjustmentAmount: [0],
-    adjustmentReason: [''],
+  readonly detailForm = this.fb.nonNullable.group({
+    diagnosis: [''],
     notes: [''],
+  });
+
+  readonly materialForm = this.fb.nonNullable.group({
+    name: ['', [Validators.required, Validators.minLength(2)]],
+    cost: [0, [Validators.required, Validators.min(1)]],
   });
 
   readonly rateClientForm = this.fb.nonNullable.group({
@@ -389,6 +713,96 @@ export class ProExecution {
     description: ['', [Validators.required, Validators.minLength(10)]],
   });
 
+  constructor() {
+    effect(() => {
+      const c = this.contract();
+      if (c && c.id !== this.lastLoadedContractId) {
+        this.lastLoadedContractId = c.id;
+        this.store.loadContractDetail(c.id);
+        this.detailForm.patchValue({
+          diagnosis: c.diagnosis ?? '',
+          notes: c.executionNotes ?? '',
+        });
+      }
+    });
+  }
+
+  executionStepIndex(c: ServiceContract): number {
+    switch (c.status) {
+      case 'aceptada':
+        return 0;
+      case 'en_camino':
+        return c.routeProgress >= 100 ? 2 : 1;
+      case 'en_ejecucion':
+        return 3;
+      case 'completada':
+      case 'pagada':
+      case 'calificada':
+        return 4;
+      default:
+        return 0;
+    }
+  }
+
+  onCodeInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digitsOnly = input.value.replace(/\D/g, '').slice(0, 4);
+    input.value = digitsOnly;
+    this.arrivalCode.set(digitsOnly);
+  }
+
+  tryStartWork(contractId: string): void {
+    const code = this.arrivalCode().trim();
+    if (code.length !== 4) return;
+    const started = this.store.startExecution(contractId, code);
+    if (started) {
+      this.arrivalCode.set('');
+    }
+  }
+
+  blockInvalidKeys(event: KeyboardEvent): void {
+    if (['-', '+', 'e', 'E'].includes(event.key)) {
+      event.preventDefault();
+    }
+  }
+
+  adjustMaterialCost(delta: number): void {
+    const current = Number(this.materialForm.controls.cost.value) || 0;
+    const next = Math.max(1, Math.round(current + delta));
+    this.materialForm.controls.cost.setValue(next);
+  }
+
+  resolveAssetUrl(url: string): string {
+    if (!url) return '';
+    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/assets/')) {
+      return url;
+    }
+    return `http://localhost:8080${url.startsWith('/') ? '' : '/'}${url}`;
+  }
+
+  onEvidencePhotoSelected(event: Event, contractId: string, kind: 'before' | 'after'): void {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    if (kind === 'before') this.uploadingBefore.set(true);
+    else this.uploadingAfter.set(true);
+
+    this.api.uploadVerificationDocument(file).subscribe({
+      next: (resp) => {
+        if (kind === 'before') this.uploadingBefore.set(false);
+        else this.uploadingAfter.set(false);
+        this.store.addExecutionEvidence(
+          contractId,
+          kind === 'before' ? { beforePhoto: resp.url } : { afterPhoto: resp.url },
+        );
+      },
+      error: (err) => {
+        if (kind === 'before') this.uploadingBefore.set(false);
+        else this.uploadingAfter.set(false);
+        this.store.pushToast('error', err?.error?.error || 'No se pudo subir la fotografía.');
+      },
+    });
+  }
+
   addSamplePhoto(contractId: string, kind: 'before' | 'after'): void {
     this.store.addExecutionEvidence(
       contractId,
@@ -398,15 +812,30 @@ export class ProExecution {
     );
   }
 
-  saveEvidence(contractId: string): void {
-    const v = this.evidenceForm.getRawValue();
-    this.store.addExecutionEvidence(contractId, {
-      materialName: v.materialName || undefined,
-      materialCost: Number(v.materialCost) || undefined,
-      adjustmentAmount: Number(v.adjustmentAmount) || undefined,
-      adjustmentReason: v.adjustmentReason || undefined,
-      notes: v.notes || undefined,
+  addMaterial(contractId: string): void {
+    if (this.materialForm.invalid) return;
+    const v = this.materialForm.getRawValue();
+    this.store.addContractMaterial(contractId, v.name, Number(v.cost));
+    this.materialForm.reset({ name: '', cost: 0 });
+  }
+
+  saveDiagnosisAndNotes(contractId: string): void {
+    const v = this.detailForm.getRawValue();
+    this.store.saveExecutionDetail(contractId, {
+      diagnosis: v.diagnosis.trim(),
+      notes: v.notes.trim(),
     });
+  }
+
+  completeService(contractId: string): void {
+    const v = this.detailForm.getRawValue();
+    if (v.diagnosis.trim() || v.notes.trim()) {
+      this.store.saveExecutionDetail(contractId, {
+        diagnosis: v.diagnosis.trim(),
+        notes: v.notes.trim(),
+      });
+    }
+    this.store.completeWork(contractId);
   }
 
   submitClientRating(contractId: string): void {
@@ -436,5 +865,6 @@ export class ProExecution {
       evidenceFiles: this.attachedEvidence(),
     });
     this.reportForm.reset({ reason: 'Trato agresivo o falta de respeto', description: '' });
+    this.showReportForm.set(false);
   }
 }

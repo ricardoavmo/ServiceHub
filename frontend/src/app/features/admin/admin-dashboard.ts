@@ -12,7 +12,7 @@ import { AppIcon } from '../../shared/icon/icon';
     <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p class="text-xs font-semibold text-fuchsia-700">Panel de Control Administrativo</p>
+          <p class="text-xs font-semibold text-orange-700">Panel de Control Administrativo</p>
           <h1 class="text-2xl font-bold text-zinc-900 mt-0.5">Resumen operativo de ServiceHub</h1>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -25,7 +25,7 @@ import { AppIcon } from '../../shared/icon/icon';
           </a>
           <a
             routerLink="/admin/reportes"
-            class="min-h-[40px] px-3.5 rounded-xl border border-fuchsia-200 bg-fuchsia-50 text-fuchsia-800 text-xs font-semibold inline-flex items-center gap-1.5"
+            class="min-h-[40px] px-3.5 rounded-xl border border-orange-200 bg-orange-50 text-orange-800 text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <app-icon name="shield-alert" [size]="15" />
             <span>Reportes ({{ store.adminStats().pendingReports }}) · Disputas ({{ store.adminStats().openDisputes }})</span>
@@ -40,7 +40,7 @@ import { AppIcon } from '../../shared/icon/icon';
           <p class="text-2xl font-extrabold font-mono-tabular text-zinc-900 mt-1">
             {{ store.adminStats().totalClients }} / {{ store.adminStats().totalPros }}
           </p>
-          <p class="text-[11px] text-emerald-700 font-medium mt-1">
+          <p class="text-[11px] text-orange-700 font-medium mt-1">
             {{ store.adminStats().activeTodayPros }} técnicos activos hoy
           </p>
         </div>
@@ -60,14 +60,14 @@ import { AppIcon } from '../../shared/icon/icon';
           <p class="text-2xl font-extrabold font-mono-tabular text-zinc-900 mt-1">
             S/ {{ store.adminStats().grossRevenue.toFixed(0) }}
           </p>
-          <p class="text-[11px] text-fuchsia-700 font-semibold font-mono-tabular mt-1">
+          <p class="text-[11px] text-orange-700 font-semibold font-mono-tabular mt-1">
             Comisión neta: S/ {{ store.adminStats().totalCommissions.toFixed(2) }}
           </p>
         </div>
 
         <div class="sh-card p-4">
           <p class="text-xs text-zinc-500">Calificación plataforma</p>
-          <p class="text-2xl font-extrabold font-mono-tabular text-fuchsia-700 mt-1 flex items-center gap-1.5">
+          <p class="text-2xl font-extrabold font-mono-tabular text-orange-700 mt-1 flex items-center gap-1.5">
             <app-icon name="star-fill" [size]="20" />
             {{ store.adminStats().avgPlatformRating.toFixed(1) }}
           </p>
@@ -118,7 +118,7 @@ import { AppIcon } from '../../shared/icon/icon';
                   class="w-full max-w-[44px] rounded-t-lg chart-bar"
                   [style.height.%]="bar.percent"
                   [class.bg-orange-600]="bar.highlight"
-                  [class.bg-fuchsia-700]="!bar.highlight"
+                  [class.bg-orange-700]="!bar.highlight"
                 ></div>
                 <span class="text-[11px] text-zinc-500 pb-2">{{ bar.label }}</span>
               </div>

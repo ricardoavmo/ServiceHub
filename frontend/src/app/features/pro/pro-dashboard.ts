@@ -26,7 +26,7 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <h1 class="text-xl font-bold text-zinc-900">{{ pro.name }}</h1>
-                <span class="text-xs font-semibold text-fuchsia-700">{{ pro.primarySpecialty }}</span>
+                <span class="text-xs font-semibold text-orange-700">{{ pro.primarySpecialty }}</span>
               </div>
               <p class="text-xs text-zinc-600 mt-0.5">
                 {{ pro.primaryDistrict }} · {{ pro.schedule }} · Estado: {{ pro.approvalStatus }}
@@ -35,20 +35,22 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
           </div>
 
           <div class="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              (click)="store.toggleProAvailability()"
-              class="pro-toggle-btn min-h-[46px] px-4 rounded-xl border text-xs font-bold inline-flex items-center gap-2"
-              [class.bg-emerald-600]="pro.availableNow"
-              [class.border-emerald-600]="pro.availableNow"
-              [class.text-white]="pro.availableNow"
-              [class.bg-zinc-100]="!pro.availableNow"
-              [class.border-zinc-300]="!pro.availableNow"
-              [class.text-zinc-700]="!pro.availableNow"
+            <div
+              role="status"
+              aria-live="polite"
+              class="min-h-[44px] px-4 rounded-xl border text-xs font-bold inline-flex items-center gap-2 select-none"
+              [class.bg-orange-50]="activeJobs().length === 0"
+              [class.border-orange-200]="activeJobs().length === 0"
+              [class.text-orange-800]="activeJobs().length === 0"
+              [class.bg-orange-50]="activeJobs().length > 0"
+              [class.border-orange-200]="activeJobs().length > 0"
+              [class.text-orange-800]="activeJobs().length > 0"
             >
-              <app-icon [name]="pro.availableNow ? 'check-circle' : 'x-circle'" [size]="16" />
-              <span>{{ pro.availableNow ? 'Disponible ahora' : 'No disponible' }}</span>
-            </button>
+              <app-icon [name]="activeJobs().length === 0 ? 'check-circle' : 'clock'" [size]="16" />
+              <span>
+                {{ activeJobs().length === 0 ? 'Disponible' : 'En servicio' }}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -74,7 +76,7 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
           </div>
           <div class="sh-card p-4">
             <p class="text-xs text-zinc-500">Calificación actual</p>
-            <p class="text-2xl font-extrabold font-mono-tabular text-fuchsia-700 mt-1 flex items-center gap-1.5">
+            <p class="text-2xl font-extrabold font-mono-tabular text-orange-700 mt-1 flex items-center gap-1.5">
               <app-icon name="star-fill" [size]="20" />
               {{ pro.rating.toFixed(1) }}
             </p>
@@ -155,18 +157,18 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
                     <button
                       type="button"
                       (click)="openNegotiate(offer.id, offer.agreedAmount)"
-                      class="min-h-[44px] px-4 rounded-xl border border-fuchsia-200 bg-fuchsia-50 text-fuchsia-800 text-xs font-semibold hover:bg-fuchsia-100 inline-flex items-center gap-1.5"
+                      class="min-h-[44px] px-4 rounded-xl border border-orange-200 bg-orange-50 text-orange-800 text-xs font-semibold hover:bg-orange-100 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <app-icon name="message-square" [size]="15" />
+                      <app-icon name="handshake" [size]="16" />
                       <span>Negociar</span>
                     </button>
 
                     <button
                       type="button"
                       (click)="store.rejectOrCancelContract(offer.id, pro.name, 'Rechazado por técnico')"
-                      class="min-h-[44px] px-4 rounded-xl border border-zinc-200 text-zinc-700 text-xs font-semibold hover:bg-zinc-50 inline-flex items-center gap-1.5"
+                      class="min-h-[44px] px-4 rounded-xl border border-rose-200 bg-white text-rose-700 text-xs font-semibold hover:bg-rose-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <app-icon name="x" [size]="15" />
+                      <app-icon name="trash" [size]="15" />
                       <span>Rechazar</span>
                     </button>
                   </div>
@@ -175,41 +177,91 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
                     <form
                       [formGroup]="negotiateForm"
                       (ngSubmit)="submitNegotiation(offer.id)"
-                      class="p-4 rounded-xl bg-fuchsia-50/70 border border-fuchsia-200 space-y-3"
+                      class="p-4 sm:p-5 rounded-2xl bg-orange-50/60 border border-orange-200 space-y-4"
                     >
-                      <p class="text-xs font-bold text-fuchsia-900">Enviar contraoferta al cliente</p>
-                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                          <span class="w-8 h-8 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center shrink-0">
+                            <app-icon name="handshake" [size]="17" />
+                          </span>
+                          <div>
+                            <p class="text-xs font-bold text-zinc-900">Proponer contraoferta al cliente</p>
+                            <p class="text-[11px] text-zinc-600">
+                              Presupuesto actual del cliente: <strong class="font-mono-tabular">S/ {{ offer.agreedAmount.toFixed(2) }}</strong>
+                            </p>
+                          </div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            (click)="adjustNegotiateAmount(offer.agreedAmount, 10)"
+                            class="px-2.5 py-1 rounded-lg bg-white border border-orange-200 text-[11px] font-semibold text-orange-800 hover:bg-orange-100"
+                          >
+                            +S/ 10
+                          </button>
+                          <button
+                            type="button"
+                            (click)="adjustNegotiateAmount(offer.agreedAmount, 20)"
+                            class="px-2.5 py-1 rounded-lg bg-white border border-orange-200 text-[11px] font-semibold text-orange-800 hover:bg-orange-100"
+                          >
+                            +S/ 20
+                          </button>
+                          <button
+                            type="button"
+                            (click)="adjustNegotiateAmount(offer.agreedAmount, 50)"
+                            class="px-2.5 py-1 rounded-lg bg-white border border-orange-200 text-[11px] font-semibold text-orange-800 hover:bg-orange-100"
+                          >
+                            +S/ 50
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                          <label for="neg-amount" class="sr-only">Monto contraoferta</label>
+                          <label for="neg-amount" class="block text-[11px] font-semibold text-zinc-700 mb-1">
+                            Tu contraoferta (S/)
+                          </label>
                           <input
                             id="neg-amount"
                             type="number"
+                            min="30"
+                            step="1"
                             formControlName="amount"
+                            (keydown)="blockInvalidKeys($event)"
                             placeholder="Monto S/"
-                            class="w-full min-h-[42px] px-3 rounded-lg border border-fuchsia-200 bg-white text-sm font-mono-tabular"
+                            class="w-full min-h-[42px] px-3 rounded-xl border border-orange-200 bg-white text-sm font-bold font-mono-tabular focus:outline-none focus:border-orange-500"
                           />
                         </div>
                         <div class="sm:col-span-2">
-                          <label for="neg-comment" class="sr-only">Comentario técnico</label>
+                          <label for="neg-comment" class="block text-[11px] font-semibold text-zinc-700 mb-1">
+                            Motivo o detalle incluido
+                          </label>
                           <input
                             id="neg-comment"
                             type="text"
+                            maxlength="200"
                             formControlName="comment"
-                            placeholder="Explica qué incluye el monto (ej. materiales o garantía)"
-                            class="w-full min-h-[42px] px-3 rounded-lg border border-fuchsia-200 bg-white text-xs"
+                            placeholder="Ej. Incluye repuestos originales y garantía de 3 meses"
+                            class="w-full min-h-[42px] px-3 rounded-xl border border-orange-200 bg-white text-xs focus:outline-none focus:border-orange-500"
                           />
                         </div>
                       </div>
-                      <div class="flex items-center gap-2">
-                        <button type="submit" class="min-h-[40px] px-4 sh-btn-accent text-xs">
-                          Enviar contraoferta
-                        </button>
+
+                      <div class="flex items-center justify-end gap-2 pt-1">
                         <button
                           type="button"
                           (click)="negotiatingId.set(null)"
-                          class="min-h-[40px] px-3 rounded-lg border border-zinc-200 bg-white text-xs"
+                          class="min-h-[40px] px-3.5 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
                         >
                           Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          [disabled]="negotiateForm.invalid"
+                          class="min-h-[40px] px-4 sh-btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <app-icon name="send" [size]="14" />
+                          <span>Enviar contraoferta</span>
                         </button>
                       </div>
                     </form>
@@ -230,7 +282,7 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
                 <app-icon name="navigation" [size]="24" customClass="mx-auto text-zinc-400" />
                 <p class="text-sm font-semibold text-zinc-800">Sin rutas o trabajos en ejecución</p>
                 <p class="text-xs text-zinc-500">
-                  Acepta una oferta entrante o cambia al técnico Carlos Quispe para probar el seguimiento en vivo.
+                  Acepta una oferta entrante para iniciar el traslado y seguimiento del servicio.
                 </p>
               </div>
             } @else {
@@ -269,7 +321,7 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
                     </div>
                     <a
                       [routerLink]="['/profesional/ejecucion', job.id]"
-                      class="text-xs font-semibold text-fuchsia-700 hover:underline shrink-0"
+                      class="text-xs font-semibold text-orange-700 hover:underline shrink-0"
                     >
                       Ver / Calificar
                     </a>
@@ -325,6 +377,16 @@ export class ProDashboard implements OnInit {
   openNegotiate(contractId: string, currentAmount: number): void {
     this.negotiatingId.set(contractId);
     this.negotiateForm.patchValue({ amount: currentAmount + 20 });
+  }
+
+  adjustNegotiateAmount(baseAmount: number, delta: number): void {
+    this.negotiateForm.controls.amount.setValue(Math.max(30, baseAmount + delta));
+  }
+
+  blockInvalidKeys(event: KeyboardEvent): void {
+    if (['-', '+', 'e', 'E'].includes(event.key)) {
+      event.preventDefault();
+    }
   }
 
   submitNegotiation(contractId: string): void {
