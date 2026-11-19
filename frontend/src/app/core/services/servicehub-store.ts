@@ -124,7 +124,33 @@ export class ServiceHubStore {
   readonly walletTransactions = signal<WalletTransaction[]>([]);
   readonly auditLogs = signal<AuditLogEntry[]>([]);
   readonly specialtiesList = signal<{ id: number; nombre: string }[]>([]);
+  readonly districtsList = signal<{ id: number; nombre: string; zona: string }[]>([]);
   readonly toasts = signal<ToastMessage[]>([]);
+
+  readonly citiesList = computed(() => {
+    const cities = Array.from(
+      new Set(this.districtsList().map((d) => (d.zona || 'Lima').trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b));
+    return cities.length > 0 ? cities : ['Lima', 'Piura', 'Arequipa', 'Trujillo', 'Cusco', 'Chiclayo'];
+  });
+
+  getDistrictsByCity(city: string): string[] {
+    const clean = city?.trim().toLowerCase();
+    const list = this.districtsList();
+    if (!clean || clean === 'todas') {
+      return list.length > 0 ? list.map((d) => d.nombre) : this.config().coverageZones;
+    }
+    const filtered = list
+      .filter((d) => (d.zona || 'Lima').trim().toLowerCase() === clean)
+      .map((d) => d.nombre);
+    return filtered.length > 0 ? filtered : this.config().coverageZones;
+  }
+
+  getCityForDistrict(district: string): string {
+    const clean = district?.trim().toLowerCase();
+    const found = this.districtsList().find((d) => d.nombre.trim().toLowerCase() === clean);
+    return found?.zona || 'Lima';
+  }
 
   readonly catalogFilters = signal<CatalogFilterState>({
     searchQuery: '',
@@ -301,7 +327,7 @@ export class ServiceHubStore {
         onSuccess?.(role);
       },
       error: (err) => {
-        const msg = err?.error?.message || 'Credenciales inválidas o servidor backend no disponible.';
+        const msg = err?.error?.message || 'Credenciales inválidas o no se pudo conectar. Inténtalo nuevamente.';
         this.pushToast('error', msg);
       },
     });
@@ -476,6 +502,9 @@ export class ServiceHubStore {
     this.api.getDistricts().subscribe({
       next: (list) => {
         if (list.length > 0) {
+          this.districtsList.set(
+            list.map((d) => ({ id: d.id, nombre: d.nombre, zona: d.zona || 'Lima' })),
+          );
           this.config.update((c) => ({ ...c, coverageZones: list.map((d) => d.nombre) }));
         }
       },
@@ -1427,7 +1456,7 @@ export class ServiceHubStore {
     if (numericId !== null) {
       this.api.cancelContract(numericId, reason).subscribe({
         error: (err) => {
-          const msg = err?.error?.message || 'No se pudo cancelar la solicitud en el servidor.';
+          const msg = err?.error?.message || 'No se pudo cancelar la solicitud. Inténtalo nuevamente.';
           this.pushToast('error', msg);
           this.syncContractsFromBackend();
         },
@@ -1767,7 +1796,7 @@ export class ServiceHubStore {
             });
         },
         error: (err) => {
-          const msg = err?.error?.message || 'No se pudo registrar el pago en el servidor.';
+          const msg = err?.error?.message || 'No se pudo registrar el pago. Inténtalo nuevamente.';
           this.pushToast('error', msg);
           this.syncContractsFromBackend();
         },
@@ -2167,7 +2196,41 @@ export class ServiceHubStore {
   }
 
   // Admin actions
+  syncPendingProsFromBackend(): void {
+    if (!isPlatformBrowser(this.platformId) || !localStorage.getItem(TOKEN_STORAGE_KEY)) return;
+    if (this.activeRole() !== 'admin') return;
+    this.api.getPendingPros().subscribe({
+      next: (list) => {
+        const mapped = list.map((t) => ({
+          ...this.mapBackendPro(t),
+          approvalStatus: (t.approvalStatus as ProApprovalStatus) || 'pendiente',
+        }));
+        this.professionals.update((existing) => {
+          const pendingIds = new Set(mapped.map((m) => m.id));
+          return [...mapped, ...existing.filter((p) => !pendingIds.has(p.id))];
+        });
+      },
+      error: () => {},
+    });
+  }
+
   reviewProfessional(proId: string, decision: ProApprovalStatus, note: string): void {
+    const numericId = this.hasBackendAuth(proId);
+    if (numericId !== null) {
+      this.api.validatePro(numericId, decision, note).subscribe({
+        next: (updated) => {
+          const mapped = this.mapBackendPro(updated);
+          this.professionals.update((list) =>
+            list.map((p) => (p.id === mapped.id ? mapped : p)),
+          );
+          this.syncPendingProsFromBackend();
+        },
+        error: (err) => {
+          this.pushToast('error', err?.error?.message || 'No se pudo actualizar la validación del técnico.');
+        },
+      });
+    }
+
     this.professionals.update((list) =>
       list.map((p) => {
         if (p.id !== proId) return p;

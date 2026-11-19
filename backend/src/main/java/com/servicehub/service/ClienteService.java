@@ -174,6 +174,7 @@ public class ClienteService {
                 .id(c.getId()).nombre(c.getNombre()).apellido(c.getApellido())
                 .dni(c.getDni()).email(c.getEmail()).telefono(c.getTelefono())
                 .direccion(c.getDireccion()).distrito(c.getDistrito() != null ? c.getDistrito().getNombre() : null)
+                .ciudad(c.getDistrito() != null ? c.getDistrito().getZona() : null)
                 .activo(c.isActivo())
                 .accountStatus(c.getAccountStatus())
                 .calificacion(c.getCalificacion())

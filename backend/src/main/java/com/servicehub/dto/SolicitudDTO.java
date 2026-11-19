@@ -61,6 +61,7 @@ public class SolicitudDTO {
         private String descripcion;
         private String direccionServicio;
         private String distrito;
+        private String ciudad;
         private Prioridad prioridad;
         private EstadoSolicitud estado;
         private LocalDateTime fechaSolicitud;

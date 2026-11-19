@@ -517,6 +517,7 @@ public class SolicitudService {
                 .id(s.getId()).titulo(s.getTitulo()).descripcion(s.getDescripcion())
                 .direccionServicio(s.getDireccionServicio())
                 .distrito(s.getDistrito() != null ? s.getDistrito().getNombre() : null)
+                .ciudad(s.getDistrito() != null ? s.getDistrito().getZona() : null)
                 .prioridad(s.getPrioridad()).estado(s.getEstado())
                 .fechaSolicitud(s.getFechaSolicitud()).fechaAsignacion(s.getFechaAsignacion())
                 .fechaCompletada(s.getFechaCompletada())

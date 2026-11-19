@@ -43,6 +43,7 @@ public class TecnicoDTO {
 
     @NotBlank
     private String distrito;
+    private String ciudad;
     private Double calificacion;
     private Integer serviciosCompletados;
 

@@ -42,6 +42,8 @@ public class ClienteDTO {
     @NotBlank(message = "Distrito es obligatorio")
     private String distrito;
 
+    private String ciudad;
+
     @Builder.Default
     private Boolean activo = true;
 

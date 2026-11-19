@@ -54,6 +54,7 @@ public class SecurityConfig {
                                 "/api/tecnicos/*/portafolio",
                                 "/api/especialidades",
                                 "/api/distritos",
+                                "/api/distritos/**",
                                 "/api/config/public").permitAll()
                         // Cualquier otra ruta requiere autenticación mediante Token JWT válido
                         .anyRequest().authenticated()

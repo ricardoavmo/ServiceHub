@@ -135,8 +135,23 @@ const MAX_BUDGET = 50000;
             }
           </div>
 
-          <!-- Address & Pin -->
+          <!-- City, District & Address -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="req-city" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+                Ciudad
+              </label>
+              <select
+                id="req-city"
+                formControlName="city"
+                (change)="onCityChange()"
+                class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm bg-white focus:outline-none focus:border-orange-500"
+              >
+                @for (c of store.citiesList(); track c) {
+                  <option [value]="c">{{ c }}</option>
+                }
+              </select>
+            </div>
             <div>
               <label for="req-district" class="block text-xs font-semibold text-zinc-700 mb-1.5">
                 Distrito
@@ -146,26 +161,27 @@ const MAX_BUDGET = 50000;
                 formControlName="district"
                 class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm bg-white focus:outline-none focus:border-orange-500"
               >
-                @for (dist of store.config().coverageZones; track dist) {
+                @for (dist of store.getDistrictsByCity(form.controls.city.value); track dist) {
                   <option [value]="dist">{{ dist }}</option>
                 }
               </select>
             </div>
-            <div>
-              <label for="req-address" class="block text-xs font-semibold text-zinc-700 mb-1.5">
-                Dirección exacta (calle, número, dpto)
-              </label>
-              <input
-                id="req-address"
-                type="text"
-                formControlName="address"
-                [attr.maxlength]="maxAddressLength"
-                class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
-              />
-              @if (form.controls.address.touched && form.controls.address.errors) {
-                <p class="text-xs text-rose-600 mt-1">La dirección es obligatoria (mínimo 6 caracteres).</p>
-              }
-            </div>
+          </div>
+
+          <div>
+            <label for="req-address" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+              Dirección exacta (calle, número, dpto)
+            </label>
+            <input
+              id="req-address"
+              type="text"
+              formControlName="address"
+              [attr.maxlength]="maxAddressLength"
+              class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
+            />
+            @if (form.controls.address.touched && form.controls.address.errors) {
+              <p class="text-xs text-rose-600 mt-1">La dirección es obligatoria (mínimo 6 caracteres).</p>
+            }
           </div>
 
           <app-map-view
@@ -322,6 +338,10 @@ export class RequestServiceModal {
         '',
         [Validators.required, Validators.minLength(15), Validators.maxLength(MAX_DESCRIPTION_LENGTH)],
       ],
+      city: [
+        this.store.getCityForDistrict(this.store.activeClient()?.district ?? 'Miraflores'),
+        [Validators.required],
+      ],
       district: [
         this.store.activeClient()?.district ?? this.store.config().coverageZones[0] ?? 'Miraflores',
         [Validators.required],
@@ -340,6 +360,14 @@ export class RequestServiceModal {
     },
     { validators: [futureDateTimeValidator] },
   );
+
+  onCityChange(): void {
+    const city = this.form.controls.city.value;
+    const districts = this.store.getDistrictsByCity(city);
+    if (districts.length > 0 && !districts.includes(this.form.controls.district.value)) {
+      this.form.controls.district.setValue(districts[0]);
+    }
+  }
 
   blockInvalidNumberKeys(event: KeyboardEvent): void {
     if (['-', '+', 'e', 'E'].includes(event.key)) {
