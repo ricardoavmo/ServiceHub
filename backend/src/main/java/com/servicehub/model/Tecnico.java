@@ -67,6 +67,9 @@ public class Tecnico {
         @Column(length = 150)
         private String email;
 
+        @Column(length = 255)
+        private String direccion;
+
         @ManyToOne(fetch = FetchType.LAZY)
         @JoinColumn(name = "especialidad_id", nullable = false)
         private Especialidad especialidad;

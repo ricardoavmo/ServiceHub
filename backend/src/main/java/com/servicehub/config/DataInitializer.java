@@ -27,6 +27,8 @@ public class DataInitializer implements CommandLineRunner {
         private final ClienteRepository clienteRepository;
         private final TecnicoRepository tecnicoRepository;
         private final SolicitudRepository solicitudRepository;
+        private final ResenaRepository resenaRepository;
+        private final PortfolioWorkRepository portfolioWorkRepository;
         private final ConfiguracionPlataformaRepository configuracionRepository;
         private final PasswordEncoder passwordEncoder;
 
@@ -249,6 +251,98 @@ public class DataInitializer implements CommandLineRunner {
                         sol.setTracking(TrackingServicio.builder().solicitud(sol).build());
                         sol.setPago(PagoServicio.builder().solicitud(sol).build());
                         solicitudRepository.save(sol);
+                }
+
+                if (resenaRepository.count() == 0 && clienteSemilla != null) {
+                        Tecnico carlosQuispe = tecnicoRepository.findByDni("44223311").orElse(null);
+                        if (carlosQuispe != null && espGasfiteria != null) {
+                                SolicitudServicio solCompletada = SolicitudServicio.builder()
+                                                .codigo("SH-2026-002")
+                                                .titulo("Reparación de fuga y mantenimiento de terma")
+                                                .descripcion("Cambio de válvula de seguridad y sellado de tubería en baño principal.")
+                                                .direccionServicio("Calle Schell 345, Miraflores")
+                                                .distrito(distMiraflores)
+                                                .prioridad(Prioridad.ALTA)
+                                                .estado(EstadoSolicitud.CALIFICADA)
+                                                .cliente(clienteSemilla)
+                                                .especialidadRequerida(espGasfiteria)
+                                                .tecnicoAsignado(carlosQuispe)
+                                                .presupuestoPropuesto(110.0)
+                                                .montoAcordado(110.0)
+                                                .fechaProgramada("2026-11-15")
+                                                .horaProgramada("11:00")
+                                                .build();
+                                solCompletada.setTracking(TrackingServicio.builder().solicitud(solCompletada).progresoRuta(100).etaMinutos(0).build());
+                                solCompletada.setPago(PagoServicio.builder().solicitud(solCompletada).metodoPago("Yape / Plin").numeroRecibo("REC-202601").build());
+                                solCompletada = solicitudRepository.save(solCompletada);
+
+                                resenaRepository.save(Resena.builder()
+                                                .solicitud(solCompletada)
+                                                .tecnico(carlosQuispe)
+                                                .cliente(clienteSemilla)
+                                                .authorName(clienteSemilla.getNombre() + " " + clienteSemilla.getApellido())
+                                                .authorRole("cliente")
+                                                .rating(5)
+                                                .comment("Excelente servicio, llegó puntual con el código de verificación, detectó la fuga rápido y dejó todo limpio.")
+                                                .tags("Puntual,Limpio,Transparente")
+                                                .recommended(true)
+                                                .build());
+                        }
+                }
+
+                if (portfolioWorkRepository.count() == 0) {
+                        if (tecnicoSemilla != null) {
+                                portfolioWorkRepository.save(PortfolioWork.builder()
+                                                .tecnico(tecnicoSemilla)
+                                                .title("Mantenimiento completo y cambio de pasta térmica")
+                                                .description("Limpieza profunda de estación de trabajo, optimización de flujo de aire y actualización de SSD NVMe.")
+                                                .imageUrl("/assets/images/hero_home_service_1794952087666.jpg")
+                                                .completedDate("2026-11-12")
+                                                .distrito(distLima)
+                                                .build());
+                                portfolioWorkRepository.save(PortfolioWork.builder()
+                                                .tecnico(tecnicoSemilla)
+                                                .title("Configuración de red doméstica Wi-Fi Mesh")
+                                                .description("Instalación de nodos de alta velocidad, cableado estructurado Cat6 y pruebas de cobertura en 2 pisos.")
+                                                .imageUrl("/assets/images/work_plumbing_repair_1794952089375.jpg")
+                                                .completedDate("2026-11-05")
+                                                .distrito(distMiraflores)
+                                                .build());
+                        }
+                        tecnicoRepository.findByDni("44223311").ifPresent(t -> {
+                                portfolioWorkRepository.save(PortfolioWork.builder()
+                                                .tecnico(t)
+                                                .title("Detección y sellado de fuga en cocina")
+                                                .description("Reemplazo de válvula de paso, sifón cromado y prueba hidrostática sin rotura de mayólica.")
+                                                .imageUrl("/assets/images/work_plumbing_repair_1794952089375.jpg")
+                                                .completedDate("2026-11-14")
+                                                .distrito(distMiraflores)
+                                                .build());
+                                portfolioWorkRepository.save(PortfolioWork.builder()
+                                                .tecnico(t)
+                                                .title("Mantenimiento integral de terma a gas")
+                                                .description("Desincrustación de serpentín, calibración de presión y cambio de mangueras trenzadas.")
+                                                .imageUrl("/assets/images/hero_home_service_1794952087666.jpg")
+                                                .completedDate("2026-11-02")
+                                                .distrito(distSanIsidro)
+                                                .build());
+                        });
+                        tecnicoRepository.findByDni("45112233").ifPresent(t -> portfolioWorkRepository.save(PortfolioWork.builder()
+                                        .tecnico(t)
+                                        .title("Renovación de tablero eléctrico y llaves diferenciales")
+                                        .description("Balanceo de cargas, instalación de llaves termomagnéticas y certificación de pozo a tierra.")
+                                        .imageUrl("/assets/images/hero_home_service_1794952087666.jpg")
+                                        .completedDate("2026-11-10")
+                                        .distrito(distSanIsidro)
+                                        .build()));
+                        tecnicoRepository.findByDni("46998877").ifPresent(t -> portfolioWorkRepository.save(PortfolioWork.builder()
+                                        .tecnico(t)
+                                        .title("Fabricación y soldadura MIG de portón metálico")
+                                        .description("Refuerzo estructural, bisagras de alto tránsito y acabado anticorrosivo en esmalte negro mate.")
+                                        .imageUrl("/assets/images/work_plumbing_repair_1794952089375.jpg")
+                                        .completedDate("2026-11-08")
+                                        .distrito(distSurco)
+                                        .build()));
                 }
         }
 }

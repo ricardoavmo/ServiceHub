@@ -166,15 +166,20 @@ public class ClienteService {
     }
 
     /** Convierte entidad Cliente a DTO de transferencia. */
-    private ClienteDTO toDTO(Cliente c) {
+    public ClienteDTO toDTO(Cliente c) {
         java.util.List<Long> favIds = c.getFavoritos() != null
                 ? c.getFavoritos().stream().map(com.servicehub.model.Tecnico::getId).toList()
                 : java.util.List.of();
+        String username = usuarioRepository.findByClienteId(c.getId())
+                .map(com.servicehub.model.Usuario::getUsername)
+                .orElse(null);
         return ClienteDTO.builder()
                 .id(c.getId()).nombre(c.getNombre()).apellido(c.getApellido())
                 .dni(c.getDni()).email(c.getEmail()).telefono(c.getTelefono())
                 .direccion(c.getDireccion()).distrito(c.getDistrito() != null ? c.getDistrito().getNombre() : null)
                 .ciudad(c.getDistrito() != null ? c.getDistrito().getZona() : null)
+                .avatarUrl(c.getAvatarUrl())
+                .username(username)
                 .activo(c.isActivo())
                 .accountStatus(c.getAccountStatus())
                 .calificacion(c.getCalificacion())

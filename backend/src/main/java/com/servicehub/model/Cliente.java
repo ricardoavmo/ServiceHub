@@ -59,6 +59,9 @@ public class Cliente {
     @Column(length = 255)
     private String direccion;
 
+    @Column(length = 500)
+    private String avatarUrl;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "distrito_id")
     private Distrito distrito;

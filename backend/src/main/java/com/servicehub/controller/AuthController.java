@@ -86,4 +86,15 @@ public class AuthController {
         }
         return ResponseEntity.ok(authService.getCurrentUser(authentication.getName()));
     }
+
+    /** Actualiza el perfil del usuario autenticado (Cliente o Técnico) sin modificar DNI ni nombre. */
+    @org.springframework.web.bind.annotation.PutMapping("/mi-perfil")
+    public ResponseEntity<AuthResponse> actualizarMiPerfil(
+            Authentication authentication,
+            @RequestBody com.servicehub.dto.auth.UpdateProfileRequest request) {
+        if (authentication == null || !authentication.isAuthenticated() || "anonymousUser".equals(authentication.getPrincipal())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(authService.actualizarMiPerfil(authentication.getName(), request));
+    }
 }

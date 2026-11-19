@@ -8,4 +8,5 @@ import java.util.Optional;
 /** Repositorio JPA para la entidad Especialidad. */
 public interface EspecialidadRepository extends JpaRepository<Especialidad, Long> {
     Optional<Especialidad> findByNombre(String nombre);
+    Optional<Especialidad> findByNombreIgnoreCase(String nombre);
 }

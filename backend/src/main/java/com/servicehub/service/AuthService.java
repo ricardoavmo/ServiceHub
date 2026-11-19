@@ -47,12 +47,19 @@ public class AuthService {
         }
 
         private com.servicehub.model.Distrito resolverDistrito(String nombre) {
+                return resolverDistrito(nombre, null);
+        }
+
+        private com.servicehub.model.Distrito resolverDistrito(String nombre, String ciudad) {
                 if (isBlank(nombre))
                         return null;
                 String clean = nombre.trim();
                 return distritoRepository.findByNombreIgnoreCase(clean)
                                 .orElseGet(() -> distritoRepository
-                                                .save(com.servicehub.model.Distrito.builder().nombre(clean).build()));
+                                                .save(com.servicehub.model.Distrito.builder()
+                                                                .nombre(clean)
+                                                                .zona(!isBlank(ciudad) ? ciudad.trim() : "Lima")
+                                                                .build()));
         }
 
         /**
@@ -271,6 +278,152 @@ public class AuthService {
                 String nombreCompleto = resolverNombreCompleto(usuario, tecnicoId);
 
                 return AuthResponse.builder()
+                                .username(usuario.getUsername())
+                                .rol(usuario.getRol().name())
+                                .clienteId(clienteId)
+                                .tecnicoId(tecnicoId)
+                                .nombre(nombreCompleto)
+                                .build();
+        }
+
+        /**
+         * Actualiza el perfil del usuario autenticado (Cliente o Técnico).
+         * Nunca permite modificar DNI, nombre ni apellido. Permite cambiar username si está disponible
+         * y devuelve un nuevo token JWT para mantener activa la sesión.
+         */
+        @Transactional
+        public AuthResponse actualizarMiPerfil(String currentUsername,
+                        com.servicehub.dto.auth.UpdateProfileRequest req) {
+                Usuario usuario = usuarioRepository.findByUsername(currentUsername)
+                                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+
+                if (!isBlank(req.getUsername())) {
+                        String nuevoUsername = req.getUsername().trim().toLowerCase(java.util.Locale.ROOT);
+                        if (!nuevoUsername.matches("^[a-z0-9._-]{3,30}$")) {
+                                throw new IllegalArgumentException(
+                                                "El nombre de usuario debe tener entre 3 y 30 caracteres (letras, números, punto, guión o guión bajo)");
+                        }
+                        if (!nuevoUsername.equalsIgnoreCase(usuario.getUsername())) {
+                                if (RESERVADOS.contains(nuevoUsername)) {
+                                        throw new IllegalArgumentException("Ese nombre de usuario no está disponible");
+                                }
+                                if (usuarioRepository.existsByUsername(nuevoUsername)) {
+                                        throw new IllegalStateException(
+                                                        "El nombre de usuario '" + nuevoUsername + "' ya está en uso");
+                                }
+                                usuario.setUsername(nuevoUsername);
+                                usuarioRepository.save(usuario);
+                        }
+                }
+
+                if (!isBlank(req.getEmail())) {
+                        String email = req.getEmail().trim();
+                        if (!email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+                                throw new IllegalArgumentException("El correo electrónico tiene un formato inválido");
+                        }
+                }
+
+                if (!isBlank(req.getTelefono())) {
+                        String tel = req.getTelefono().trim();
+                        if (!tel.matches("^(\\+51[\\s-]?)?\\d{3}[\\s-]?\\d{3}[\\s-]?\\d{3}$")) {
+                                throw new IllegalArgumentException(
+                                                "El teléfono celular debe tener 9 dígitos válidos (opcionalmente con +51)");
+                        }
+                }
+
+                if (usuario.getRol() == Rol.CLIENTE && usuario.getCliente() != null) {
+                        Cliente cli = usuario.getCliente();
+                        if (!isBlank(req.getEmail())) {
+                                String email = req.getEmail().trim();
+                                if (!email.equalsIgnoreCase(cli.getEmail()) && clienteRepository.existsByEmail(email)) {
+                                        throw new IllegalStateException("Ya existe otro cliente con ese correo electrónico");
+                                }
+                                cli.setEmail(email);
+                        }
+                        if (req.getTelefono() != null) {
+                                cli.setTelefono(req.getTelefono().trim());
+                        }
+                        if (!isBlank(req.getDireccion())) {
+                                cli.setDireccion(req.getDireccion().trim());
+                        }
+                        if (!isBlank(req.getDistrito())) {
+                                cli.setDistrito(resolverDistrito(req.getDistrito(), req.getCiudad()));
+                        }
+                        if (req.getAvatarUrl() != null && !req.getAvatarUrl().isBlank()) {
+                                cli.setAvatarUrl(req.getAvatarUrl().trim());
+                        }
+                        clienteRepository.save(cli);
+                } else if (usuario.getRol() == Rol.TECNICO && usuario.getTecnico() != null) {
+                        Tecnico tec = usuario.getTecnico();
+                        if (!isBlank(req.getEmail())) {
+                                tec.setEmail(req.getEmail().trim());
+                        }
+                        if (req.getTelefono() != null) {
+                                tec.setTelefono(req.getTelefono().trim());
+                        }
+                        if (req.getDireccion() != null) {
+                                tec.setDireccion(req.getDireccion().trim());
+                        }
+                        if (!isBlank(req.getDistrito())) {
+                                tec.setDistrito(resolverDistrito(req.getDistrito(), req.getCiudad()));
+                        }
+                        if (req.getAvatarUrl() != null && !req.getAvatarUrl().isBlank()) {
+                                tec.setAvatarUrl(req.getAvatarUrl().trim());
+                        }
+                        if (!isBlank(req.getBio())) {
+                                tec.setBio(req.getBio().trim());
+                        }
+                        if (req.getTarifaBase() != null) {
+                                if (req.getTarifaBase() < 30 || req.getTarifaBase() > 50000) {
+                                        throw new IllegalArgumentException("La tarifa referencial debe estar entre S/ 30 y S/ 50,000");
+                                }
+                                tec.setTarifaBase(req.getTarifaBase());
+                        }
+                        if (!isBlank(req.getHorario())) {
+                                tec.setHorario(req.getHorario().trim());
+                        }
+                        if (req.getAniosExperiencia() != null) {
+                                if (req.getAniosExperiencia() < 1 || req.getAniosExperiencia() > 50) {
+                                        throw new IllegalArgumentException("Los años de experiencia deben estar entre 1 y 50");
+                                }
+                                tec.setAniosExperiencia(req.getAniosExperiencia());
+                        }
+                        if (req.getCoverageDistricts() != null && !req.getCoverageDistricts().isEmpty()) {
+                                java.util.Set<com.servicehub.model.Distrito> set = new java.util.HashSet<>();
+                                for (String dName : req.getCoverageDistricts()) {
+                                        com.servicehub.model.Distrito d = resolverDistrito(dName, req.getCiudad());
+                                        if (d != null) set.add(d);
+                                }
+                                if (tec.getDistrito() != null) {
+                                        set.add(tec.getDistrito());
+                                }
+                                tec.setDistritosCobertura(set);
+                        }
+                        if (req.getSpecialties() != null && !req.getSpecialties().isEmpty()) {
+                                java.util.List<Especialidad> encontradas = new java.util.ArrayList<>();
+                                for (String espName : req.getSpecialties()) {
+                                        especialidadRepository.findByNombreIgnoreCase(espName.trim())
+                                                        .ifPresent(encontradas::add);
+                                }
+                                if (!encontradas.isEmpty()) {
+                                        tec.setEspecialidad(encontradas.get(0));
+                                        java.util.Set<Especialidad> extras = new java.util.HashSet<>();
+                                        for (int i = 1; i < encontradas.size(); i++) {
+                                                extras.add(encontradas.get(i));
+                                        }
+                                        tec.setEspecialidadesAdicionales(extras);
+                                }
+                        }
+                        tecnicoRepository.save(tec);
+                }
+
+                String newToken = jwtService.generateToken(usuario);
+                Long clienteId = usuario.getCliente() != null ? usuario.getCliente().getId() : null;
+                Long tecnicoId = resolverTecnicoId(usuario);
+                String nombreCompleto = resolverNombreCompleto(usuario, tecnicoId);
+
+                return AuthResponse.builder()
+                                .token(newToken)
                                 .username(usuario.getUsername())
                                 .rol(usuario.getRol().name())
                                 .clienteId(clienteId)

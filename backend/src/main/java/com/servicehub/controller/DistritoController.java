@@ -39,6 +39,47 @@ public class DistritoController {
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Distrito> crear(@RequestBody Distrito distrito) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(distritoRepository.save(distrito));
+        String nombre = distrito.getNombre() != null ? distrito.getNombre().trim() : "";
+        if (nombre.isBlank()) {
+            throw new IllegalArgumentException("El nombre del distrito es obligatorio");
+        }
+        String zona = distrito.getZona() != null && !distrito.getZona().isBlank()
+                ? distrito.getZona().trim()
+                : "Lima";
+        return distritoRepository.findByNombreIgnoreCase(nombre)
+                .map(existing -> {
+                    existing.setZona(zona);
+                    existing.setActivo(true);
+                    return ResponseEntity.ok(distritoRepository.save(existing));
+                })
+                .orElseGet(() -> {
+                    Distrito nuevo = Distrito.builder()
+                            .nombre(nombre)
+                            .zona(zona)
+                            .activo(true)
+                            .build();
+                    return ResponseEntity.status(HttpStatus.CREATED).body(distritoRepository.save(nuevo));
+                });
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> eliminar(@org.springframework.web.bind.annotation.PathVariable Long id) {
+        Distrito d = distritoRepository.findById(id)
+                .orElseThrow(() -> new com.servicehub.exception.ResourceNotFoundException("Distrito no encontrado id: " + id));
+        d.setActivo(false);
+        distritoRepository.save(d);
+        return ResponseEntity.noContent().build();
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/ciudad/{ciudad}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> eliminarCiudad(@org.springframework.web.bind.annotation.PathVariable String ciudad) {
+        List<Distrito> lista = distritoRepository.findByActivoTrueAndZonaIgnoreCaseOrderByNombreAsc(ciudad.trim());
+        for (Distrito d : lista) {
+            d.setActivo(false);
+        }
+        distritoRepository.saveAll(lista);
+        return ResponseEntity.noContent().build();
     }
 }

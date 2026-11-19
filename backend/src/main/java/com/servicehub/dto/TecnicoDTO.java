@@ -34,6 +34,8 @@ public class TecnicoDTO {
     private String telefono;
     @Email
     private String email;
+    private String direccion;
+    private String username;
 
     @NotNull(message = "Especialidad es obligatoria")
     private Long especialidadId;

@@ -43,6 +43,8 @@ public class ClienteDTO {
     private String distrito;
 
     private String ciudad;
+    private String avatarUrl;
+    private String username;
 
     @Builder.Default
     private Boolean activo = true;

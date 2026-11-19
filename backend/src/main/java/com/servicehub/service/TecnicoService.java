@@ -251,9 +251,13 @@ public class TecnicoService {
                 ? t.getEspecialidadesAdicionales().stream().map(Especialidad::getNombre).toList()
                 : List.of();
         com.servicehub.model.TecnicoVerificacion v = t.getVerificacion();
+        String username = usuarioRepository.findByTecnicoId(t.getId())
+                .map(com.servicehub.model.Usuario::getUsername)
+                .orElse(null);
         return TecnicoDTO.builder()
                 .id(t.getId()).nombre(t.getNombre()).apellido(t.getApellido()).dni(t.getDni())
-                .telefono(t.getTelefono()).email(t.getEmail())
+                .telefono(t.getTelefono()).email(t.getEmail()).direccion(t.getDireccion())
+                .username(username)
                 .especialidadId(t.getEspecialidad().getId()).especialidadNombre(t.getEspecialidad().getNombre())
                 .estado(t.getEstado().name()).distrito(distNombre)
                 .ciudad(t.getDistrito() != null ? t.getDistrito().getZona() : null)

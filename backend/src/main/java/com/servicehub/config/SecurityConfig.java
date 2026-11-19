@@ -52,6 +52,7 @@ public class SecurityConfig {
                                 "/api/tecnicos/calificacion-minima",
                                 "/api/tecnicos/*",
                                 "/api/tecnicos/*/portafolio",
+                                "/api/tecnicos/*/resenas",
                                 "/api/especialidades",
                                 "/api/distritos",
                                 "/api/distritos/**",

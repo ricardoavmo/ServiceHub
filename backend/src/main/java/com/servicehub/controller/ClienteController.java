@@ -27,6 +27,19 @@ import java.util.List;
 public class ClienteController {
 
     private final ClienteService clienteService;
+    private final com.servicehub.repository.UsuarioRepository usuarioRepository;
+
+    /** GET /api/clientes/mi-perfil → devuelve el perfil del cliente autenticado. */
+    @GetMapping("/mi-perfil")
+    @PreAuthorize("hasRole('CLIENTE')")
+    public ResponseEntity<ClienteDTO> miPerfil(org.springframework.security.core.Authentication auth) {
+        com.servicehub.model.Usuario user = usuarioRepository.findByUsername(auth.getName())
+                .orElseThrow(() -> new com.servicehub.exception.ResourceNotFoundException("Usuario no encontrado"));
+        if (user.getCliente() == null) {
+            throw new com.servicehub.exception.ResourceNotFoundException("El usuario no tiene perfil de cliente asociado");
+        }
+        return ResponseEntity.ok(clienteService.obtenerPorId(user.getCliente().getId()));
+    }
 
     /** GET /api/clientes → lista clientes activos (solo ADMIN). */
     @GetMapping

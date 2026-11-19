@@ -37,6 +37,7 @@ public class TecnicoController {
 
     private final TecnicoService tecnicoService;
     private final UsuarioRepository usuarioRepository;
+    private final com.servicehub.repository.ResenaRepository resenaRepository;
     private final AuthorizationService authorizationService;
 
     /**
@@ -92,6 +93,15 @@ public class TecnicoController {
     @GetMapping("/{id}")
     public ResponseEntity<TecnicoDTO> obtener(@PathVariable Long id) {
         return ResponseEntity.ok(tecnicoService.obtenerPorId(id));
+    }
+
+    /**
+     * GET /api/tecnicos/{id}/resenas → lista las reseñas verificadas de clientes que
+     * completaron un servicio con este técnico (público).
+     */
+    @GetMapping("/{id}/resenas")
+    public ResponseEntity<List<com.servicehub.model.Resena>> resenas(@PathVariable Long id) {
+        return ResponseEntity.ok(resenaRepository.findByTecnicoIdAndAuthorRoleOrderByCreatedAtDesc(id, "cliente"));
     }
 
     /** POST /api/tecnicos → registra un nuevo técnico (solo administradores). */
