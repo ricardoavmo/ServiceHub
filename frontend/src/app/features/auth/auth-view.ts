@@ -1,9 +1,24 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
 import { Router } from '@angular/router';
 import { UserRole } from '../../core/models/servicehub.models';
+import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
+
+const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
+  const pass = group.get('password')?.value as string | undefined;
+  const confirm = group.get('confirmPassword')?.value as string | undefined;
+  if (!pass || !confirm) return null;
+  return pass === confirm ? null : { passwordMismatch: true };
+};
 
 @Component({
   selector: 'app-auth-view',
@@ -57,8 +72,8 @@ import { AppIcon } from '../../shared/icon/icon';
         <!-- Minimal trust footer -->
         <div class="grid grid-cols-3 gap-3 max-w-lg mx-auto w-full">
           <div class="rounded-2xl bg-white/80 backdrop-blur-xs border border-white px-3.5 py-2.5">
-            <p class="text-xs font-extrabold text-zinc-900">100% JWT</p>
-            <p class="text-[11px] text-zinc-500 mt-0.5 leading-snug">Roles protegidos</p>
+            <p class="text-xs font-extrabold text-zinc-900">100% Seguro</p>
+            <p class="text-[11px] text-zinc-500 mt-0.5 leading-snug">Cuentas verificadas</p>
           </div>
           <div class="rounded-2xl bg-white/80 backdrop-blur-xs border border-white px-3.5 py-2.5">
             <p class="text-xs font-extrabold text-zinc-900">En vivo</p>
@@ -74,11 +89,8 @@ import { AppIcon } from '../../shared/icon/icon';
       <!-- Right half: Full-height clean interactive auth form -->
       <div class="lg:col-span-6 bg-white px-6 py-10 sm:px-10 lg:px-14 xl:px-20 flex flex-col justify-center min-h-screen">
         <div class="w-full max-w-[480px] mx-auto">
-          <div class="mb-7">
-            <p class="text-xs font-bold uppercase tracking-wider text-fuchsia-700">
-              Acceso unificado
-            </p>
-            <h2 class="text-2xl sm:text-3xl font-extrabold font-display tracking-tight text-zinc-900 mt-1">
+          <div class="mb-7 text-center">
+            <h2 class="text-2xl sm:text-3xl font-extrabold font-display tracking-tight text-zinc-900">
               {{
                 mode() === 'login'
                   ? 'Bienvenido de vuelta'
@@ -99,41 +111,32 @@ import { AppIcon } from '../../shared/icon/icon';
           </div>
 
           <!-- Mode tabs -->
-          <div class="flex items-center gap-1 p-1 bg-zinc-100 rounded-xl mb-6">
-            <button
-              type="button"
-              (click)="mode.set('login')"
-              class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap"
-              [class.bg-white]="mode() === 'login'"
-              [class.text-zinc-900]="mode() === 'login'"
-              [class.shadow-sm]="mode() === 'login'"
-              [class.text-zinc-600]="mode() !== 'login'"
-            >
-              Iniciar sesión
-            </button>
-            <button
-              type="button"
-              (click)="mode.set('register')"
-              class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap"
-              [class.bg-white]="mode() === 'register'"
-              [class.text-zinc-900]="mode() === 'register'"
-              [class.shadow-sm]="mode() === 'register'"
-              [class.text-zinc-600]="mode() !== 'register'"
-            >
-              Crear cuenta
-            </button>
-            <button
-              type="button"
-              (click)="mode.set('recover')"
-              class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap"
-              [class.bg-white]="mode() === 'recover'"
-              [class.text-zinc-900]="mode() === 'recover'"
-              [class.shadow-sm]="mode() === 'recover'"
-              [class.text-zinc-600]="mode() !== 'recover'"
-            >
-              Recuperar clave
-            </button>
-          </div>
+          @if (mode() !== 'recover') {
+            <div class="flex items-center gap-1 p-1 bg-zinc-100 rounded-xl mb-6">
+              <button
+                type="button"
+                (click)="mode.set('login')"
+                class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap"
+                [class.bg-white]="mode() === 'login'"
+                [class.text-zinc-900]="mode() === 'login'"
+                [class.shadow-sm]="mode() === 'login'"
+                [class.text-zinc-600]="mode() !== 'login'"
+              >
+                Iniciar sesión
+              </button>
+              <button
+                type="button"
+                (click)="mode.set('register')"
+                class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap"
+                [class.bg-white]="mode() === 'register'"
+                [class.text-zinc-900]="mode() === 'register'"
+                [class.shadow-sm]="mode() === 'register'"
+                [class.text-zinc-600]="mode() !== 'register'"
+              >
+                Crear cuenta
+              </button>
+            </div>
+          }
 
           <!-- Role selector (registration only) -->
           @if (mode() === 'register') {
@@ -228,10 +231,10 @@ import { AppIcon } from '../../shared/icon/icon';
                   </label>
                   <button
                     type="button"
-                    (click)="showPassword.set(!showPassword())"
+                    (click)="mode.set('recover')"
                     class="text-[11px] font-semibold text-orange-700 hover:underline"
                   >
-                    {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+                    ¿Olvidaste tu contraseña?
                   </button>
                 </div>
                 <div class="relative">
@@ -243,8 +246,17 @@ import { AppIcon } from '../../shared/icon/icon';
                     [type]="showPassword() ? 'text' : 'password'"
                     formControlName="password"
                     placeholder="Mínimo 6 caracteres"
-                    class="w-full min-h-[46px] pl-10 pr-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
+                    class="w-full min-h-[46px] pl-10 pr-11 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
                   />
+                  <button
+                    type="button"
+                    (click)="showPassword.set(!showPassword())"
+                    [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                    [title]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors"
+                  >
+                    <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="17" />
+                  </button>
                 </div>
                 @if (loginForm.controls.password.touched && loginForm.controls.password.errors) {
                   <p class="text-xs text-rose-600 mt-1">La contraseña debe tener al menos 6 caracteres.</p>
@@ -311,6 +323,7 @@ import { AppIcon } from '../../shared/icon/icon';
                     id="reg-username"
                     type="text"
                     formControlName="username"
+                    maxlength="30"
                     placeholder="ej. luis.paredes"
                     class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
                   />
@@ -326,12 +339,15 @@ import { AppIcon } from '../../shared/icon/icon';
                   <input
                     id="reg-dni"
                     type="text"
+                    inputmode="numeric"
+                    maxlength="8"
                     formControlName="dni"
+                    (input)="onDniInput($event)"
                     placeholder="8 dígitos"
                     class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
                   />
                   @if (registerForm.controls.dni.touched && registerForm.controls.dni.errors) {
-                    <p class="text-xs text-rose-600 mt-1">DNI obligatorio (mínimo 8 dígitos).</p>
+                    <p class="text-xs text-rose-600 mt-1">DNI obligatorio (exactamente 8 dígitos numéricos).</p>
                   }
                 </div>
               </div>
@@ -344,12 +360,13 @@ import { AppIcon } from '../../shared/icon/icon';
                   <input
                     id="reg-name"
                     type="text"
+                    maxlength="100"
                     formControlName="name"
                     placeholder="Ej. Luis Paredes Quispe"
                     class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
                   />
                   @if (registerForm.controls.name.touched && registerForm.controls.name.errors) {
-                    <p class="text-xs text-rose-600 mt-1">Nombre requerido (mínimo 3 letras).</p>
+                    <p class="text-xs text-rose-600 mt-1">Nombre requerido (solo letras, mínimo 3 caracteres).</p>
                   }
                 </div>
 
@@ -360,43 +377,60 @@ import { AppIcon } from '../../shared/icon/icon';
                   <input
                     id="reg-phone"
                     type="tel"
+                    maxlength="18"
                     formControlName="phone"
                     placeholder="+51 987 654 321"
                     class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
                   />
                   @if (registerForm.controls.phone.touched && registerForm.controls.phone.errors) {
-                    <p class="text-xs text-rose-600 mt-1">Teléfono válido requerido (mínimo 9 dígitos).</p>
+                    <p class="text-xs text-rose-600 mt-1">Teléfono válido requerido (9 dígitos, opcional +51).</p>
                   }
                 </div>
               </div>
 
+              <div>
+                <label for="reg-email" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+                  Correo electrónico
+                </label>
+                <input
+                  id="reg-email"
+                  type="email"
+                  formControlName="email"
+                  placeholder="usuario@correo.pe"
+                  class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
+                />
+                @if (registerForm.controls.email.touched && registerForm.controls.email.errors) {
+                  <p class="text-xs text-rose-600 mt-1">Formato de correo inválido.</p>
+                }
+              </div>
+
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label for="reg-email" class="block text-xs font-semibold text-zinc-700 mb-1.5">
-                    Correo electrónico
+                  <label for="reg-city" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+                    Ciudad
                   </label>
-                  <input
-                    id="reg-email"
-                    type="email"
-                    formControlName="email"
-                    placeholder="usuario@correo.pe"
-                    class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
-                  />
-                  @if (registerForm.controls.email.touched && registerForm.controls.email.errors) {
-                    <p class="text-xs text-rose-600 mt-1">Formato de correo inválido.</p>
-                  }
+                  <select
+                    id="reg-city"
+                    formControlName="city"
+                    (change)="onRegCityChange()"
+                    class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm bg-white focus:outline-none focus:border-orange-500"
+                  >
+                    @for (c of store.citiesList(); track c) {
+                      <option [value]="c">{{ c }}</option>
+                    }
+                  </select>
                 </div>
 
                 <div>
                   <label for="reg-district" class="block text-xs font-semibold text-zinc-700 mb-1.5">
-                    Distrito base
+                    Distrito
                   </label>
                   <select
                     id="reg-district"
                     formControlName="district"
                     class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm bg-white focus:outline-none focus:border-orange-500"
                   >
-                    @for (dist of store.config().coverageZones; track dist) {
+                    @for (dist of store.getDistrictsByCity(registerForm.controls.city.value); track dist) {
                       <option [value]="dist">{{ dist }}</option>
                     }
                   </select>
@@ -411,18 +445,24 @@ import { AppIcon } from '../../shared/icon/icon';
                   <input
                     id="reg-address"
                     type="text"
+                    maxlength="200"
                     formControlName="address"
                     placeholder="Av. Larco 450, Dpto 301"
                     class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
                   />
+                  @if (registerForm.controls.address.touched && registerForm.controls.address.errors) {
+                    <p class="text-xs text-rose-600 mt-1">La dirección es obligatoria (mínimo 6 caracteres).</p>
+                  }
                 </div>
               }
 
               @if (selectedRole() === 'profesional') {
                 <div class="pt-3 border-t border-zinc-200 space-y-4">
-                  <div class="flex items-center justify-between">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-bold text-zinc-900">Perfil técnico y documentación</span>
-                    <span class="text-[11px] text-emerald-700 font-semibold">Activación inmediata</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-[11px] text-orange-800 font-semibold">
+                      Sujeto a revisión del administrador
+                    </span>
                   </div>
 
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -485,68 +525,196 @@ import { AppIcon } from '../../shared/icon/icon';
                   </div>
 
                   <!-- Document Uploads -->
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                    <div class="p-2.5 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <p class="font-semibold text-zinc-800">DNI vigente</p>
-                        <p class="text-zinc-500 truncate text-[11px]">{{ docFiles().dni }}</p>
+                  <div class="space-y-3">
+                    <div class="p-3 rounded-xl bg-orange-50/70 border border-orange-200 text-xs space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-orange-950 flex items-center gap-1.5">
+                          <app-icon name="shield-check" [size]="15" customClass="text-orange-600" />
+                          <span>Documentación obligatoria para verificación</span>
+                        </span>
+                        <span class="font-mono-tabular font-bold text-orange-700">
+                          {{ uploadedDocsCount() }}/4 adjuntos
+                        </span>
                       </div>
-                      <label class="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
-                        Subir
-                        <input type="file" class="hidden" (change)="attachDoc('dni', $event)" />
-                      </label>
+                      <p class="text-[11px] text-orange-900/85 leading-relaxed">
+                        Un administrador revisará estos 4 documentos antes de activar tu cuenta en la plataforma. Formatos aceptados: <strong>PDF, JPG o PNG</strong>.
+                      </p>
                     </div>
 
-                    <div class="p-2.5 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <p class="font-semibold text-zinc-800">Antecedentes PNP</p>
-                        <p class="text-zinc-500 truncate text-[11px]">{{ docFiles().police }}</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                      <div
+                        class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
+                        [class.border-emerald-300]="!!docFiles().dni"
+                        [class.bg-emerald-50/40]="!!docFiles().dni"
+                        [class.border-rose-400]="docsError() && !docFiles().dni"
+                        [class.bg-rose-50/50]="docsError() && !docFiles().dni"
+                        [class.border-zinc-200]="!docFiles().dni && !docsError()"
+                        [class.bg-zinc-50]="!docFiles().dni && !docsError()"
+                      >
+                        <div class="min-w-0">
+                          <p class="font-semibold text-zinc-900">1. DNI vigente (ambas caras)</p>
+                          <p
+                            class="truncate text-[11px] mt-0.5"
+                            [class.text-emerald-700]="!!docFiles().dni"
+                            [class.text-rose-600]="docsError() && !docFiles().dni"
+                            [class.font-semibold]="docsError() && !docFiles().dni"
+                            [class.text-zinc-500]="!docFiles().dni && !docsError()"
+                          >
+                            {{ docFiles().dni || (docsError() ? 'Obligatorio · Adjunta tu DNI' : 'Sin archivo · PDF, JPG o PNG') }}
+                          </p>
+                        </div>
+                        <label class="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
+                          {{ docFiles().dni ? 'Cambiar' : 'Subir' }}
+                          <input type="file" accept=".pdf,image/*" class="hidden" (change)="attachDoc('dni', $event)" />
+                        </label>
                       </div>
-                      <label class="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
-                        Subir
-                        <input type="file" class="hidden" (change)="attachDoc('police', $event)" />
-                      </label>
+
+                      <div
+                        class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
+                        [class.border-emerald-300]="!!docFiles().police"
+                        [class.bg-emerald-50/40]="!!docFiles().police"
+                        [class.border-rose-400]="docsError() && !docFiles().police"
+                        [class.bg-rose-50/50]="docsError() && !docFiles().police"
+                        [class.border-zinc-200]="!docFiles().police && !docsError()"
+                        [class.bg-zinc-50]="!docFiles().police && !docsError()"
+                      >
+                        <div class="min-w-0">
+                          <p class="font-semibold text-zinc-900">2. Antecedentes Policiales (PNP)</p>
+                          <p
+                            class="truncate text-[11px] mt-0.5"
+                            [class.text-emerald-700]="!!docFiles().police"
+                            [class.text-rose-600]="docsError() && !docFiles().police"
+                            [class.font-semibold]="docsError() && !docFiles().police"
+                            [class.text-zinc-500]="!docFiles().police && !docsError()"
+                          >
+                            {{ docFiles().police || (docsError() ? 'Obligatorio · Adjunta antecedentes' : 'Sin archivo · PDF, JPG o PNG') }}
+                          </p>
+                        </div>
+                        <label class="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
+                          {{ docFiles().police ? 'Cambiar' : 'Subir' }}
+                          <input type="file" accept=".pdf,image/*" class="hidden" (change)="attachDoc('police', $event)" />
+                        </label>
+                      </div>
+
+                      <div
+                        class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
+                        [class.border-emerald-300]="!!docFiles().cert"
+                        [class.bg-emerald-50/40]="!!docFiles().cert"
+                        [class.border-rose-400]="docsError() && !docFiles().cert"
+                        [class.bg-rose-50/50]="docsError() && !docFiles().cert"
+                        [class.border-zinc-200]="!docFiles().cert && !docsError()"
+                        [class.bg-zinc-50]="!docFiles().cert && !docsError()"
+                      >
+                        <div class="min-w-0">
+                          <p class="font-semibold text-zinc-900">3. Certificado o título técnico</p>
+                          <p
+                            class="truncate text-[11px] mt-0.5"
+                            [class.text-emerald-700]="!!docFiles().cert"
+                            [class.text-rose-600]="docsError() && !docFiles().cert"
+                            [class.font-semibold]="docsError() && !docFiles().cert"
+                            [class.text-zinc-500]="!docFiles().cert && !docsError()"
+                          >
+                            {{ docFiles().cert || (docsError() ? 'Obligatorio · Adjunta certificado' : 'Sin archivo · PDF, JPG o PNG') }}
+                          </p>
+                        </div>
+                        <label class="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
+                          {{ docFiles().cert ? 'Cambiar' : 'Subir' }}
+                          <input type="file" accept=".pdf,image/*" class="hidden" (change)="attachDoc('cert', $event)" />
+                        </label>
+                      </div>
+
+                      <div
+                        class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
+                        [class.border-emerald-300]="!!docFiles().photo"
+                        [class.bg-emerald-50/40]="!!docFiles().photo"
+                        [class.border-rose-400]="docsError() && !docFiles().photo"
+                        [class.bg-rose-50/50]="docsError() && !docFiles().photo"
+                        [class.border-zinc-200]="!docFiles().photo && !docsError()"
+                        [class.bg-zinc-50]="!docFiles().photo && !docsError()"
+                      >
+                        <div class="min-w-0">
+                          <p class="font-semibold text-zinc-900">4. Foto de perfil (rostro claro)</p>
+                          <p
+                            class="truncate text-[11px] mt-0.5"
+                            [class.text-emerald-700]="!!docFiles().photo"
+                            [class.text-rose-600]="docsError() && !docFiles().photo"
+                            [class.font-semibold]="docsError() && !docFiles().photo"
+                            [class.text-zinc-500]="!docFiles().photo && !docsError()"
+                          >
+                            {{ docFiles().photo || (docsError() ? 'Obligatorio · Adjunta tu foto' : 'Sin archivo · JPG o PNG') }}
+                          </p>
+                        </div>
+                        <label class="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
+                          {{ docFiles().photo ? 'Cambiar' : 'Subir' }}
+                          <input type="file" accept="image/*" class="hidden" (change)="attachDoc('photo', $event)" />
+                        </label>
+                      </div>
                     </div>
 
-                    <div class="p-2.5 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <p class="font-semibold text-zinc-800">Certificado técnico</p>
-                        <p class="text-zinc-500 truncate text-[11px]">{{ docFiles().cert }}</p>
+                    @if (docsError()) {
+                      <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold flex items-center gap-2">
+                        <app-icon name="alert-triangle" [size]="15" customClass="text-rose-600 shrink-0" />
+                        <span>Faltan documentos por subir ({{ uploadedDocsCount() }}/4). Adjunta los campos marcados en rojo para continuar.</span>
                       </div>
-                      <label class="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
-                        Subir
-                        <input type="file" class="hidden" (change)="attachDoc('cert', $event)" />
-                      </label>
-                    </div>
-
-                    <div class="p-2.5 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <p class="font-semibold text-zinc-800">Foto perfil</p>
-                        <p class="text-zinc-500 truncate text-[11px]">{{ docFiles().photo }}</p>
-                      </div>
-                      <label class="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
-                        Subir
-                        <input type="file" class="hidden" (change)="attachDoc('photo', $event)" />
-                      </label>
-                    </div>
+                    }
                   </div>
                 </div>
               }
 
-              <div>
-                <label for="reg-pass" class="block text-xs font-semibold text-zinc-700 mb-1.5">
-                  Contraseña de acceso
-                </label>
-                <input
-                  id="reg-pass"
-                  type="password"
-                  formControlName="password"
-                  placeholder="Mínimo 6 caracteres"
-                  class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
-                />
-                @if (registerForm.controls.password.touched && registerForm.controls.password.errors) {
-                  <p class="text-xs text-rose-600 mt-1">La contraseña debe tener al menos 6 caracteres.</p>
-                }
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="reg-pass" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+                    Contraseña de acceso
+                  </label>
+                  <div class="relative">
+                    <input
+                      id="reg-pass"
+                      [type]="showRegPassword() ? 'text' : 'password'"
+                      formControlName="password"
+                      placeholder="Mínimo 6 caracteres"
+                      class="w-full min-h-[44px] pl-3.5 pr-11 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
+                    />
+                    <button
+                      type="button"
+                      (click)="showRegPassword.set(!showRegPassword())"
+                      [attr.aria-label]="showRegPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                      class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100"
+                    >
+                      <app-icon [name]="showRegPassword() ? 'eye-off' : 'eye'" [size]="16" />
+                    </button>
+                  </div>
+                  @if (registerForm.controls.password.touched && registerForm.controls.password.errors) {
+                    <p class="text-xs text-rose-600 mt-1">La contraseña debe tener al menos 6 caracteres.</p>
+                  }
+                </div>
+
+                <div>
+                  <label for="reg-confirm-pass" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+                    Confirmar contraseña
+                  </label>
+                  <div class="relative">
+                    <input
+                      id="reg-confirm-pass"
+                      [type]="showRegConfirmPassword() ? 'text' : 'password'"
+                      formControlName="confirmPassword"
+                      placeholder="Repite tu contraseña"
+                      class="w-full min-h-[44px] pl-3.5 pr-11 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
+                    />
+                    <button
+                      type="button"
+                      (click)="showRegConfirmPassword.set(!showRegConfirmPassword())"
+                      [attr.aria-label]="showRegConfirmPassword() ? 'Ocultar confirmación' : 'Mostrar confirmación'"
+                      class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100"
+                    >
+                      <app-icon [name]="showRegConfirmPassword() ? 'eye-off' : 'eye'" [size]="16" />
+                    </button>
+                  </div>
+                  @if (registerForm.controls.confirmPassword.touched && registerForm.controls.confirmPassword.errors) {
+                    <p class="text-xs text-rose-600 mt-1">Confirma tu contraseña.</p>
+                  } @else if (registerForm.controls.confirmPassword.touched && registerForm.errors?.['passwordMismatch']) {
+                    <p class="text-xs text-rose-600 mt-1">Las contraseñas no coinciden.</p>
+                  }
+                </div>
               </div>
 
               <button
@@ -557,7 +725,7 @@ import { AppIcon } from '../../shared/icon/icon';
                 <span>
                   {{
                     selectedRole() === 'profesional'
-                      ? 'Crear cuenta de Técnico e iniciar guía'
+                      ? 'Enviar solicitud para revisión del administrador'
                       : 'Crear cuenta de Cliente e iniciar guía'
                   }}
                 </span>
@@ -590,7 +758,7 @@ import { AppIcon } from '../../shared/icon/icon';
               @if (recoverSent()) {
                 <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
                   <app-icon name="check-circle" [size]="16" />
-                  <span>Enlace de restablecimiento enviado a {{ recoverForm.controls.email.value }} (simulado).</span>
+                  <span>Enlace de restablecimiento enviado a {{ recoverForm.controls.email.value }}.</span>
                 </div>
               }
 
@@ -600,6 +768,14 @@ import { AppIcon } from '../../shared/icon/icon';
               >
                 <app-icon name="send" [size]="16" />
                 <span>Enviar enlace de recuperación</span>
+              </button>
+
+              <button
+                type="button"
+                (click)="mode.set('login')"
+                class="w-full min-h-[40px] text-xs font-semibold text-zinc-600 hover:text-orange-700 inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <span>← Volver a iniciar sesión</span>
               </button>
             </form>
           }
@@ -614,19 +790,36 @@ import { AppIcon } from '../../shared/icon/icon';
 })
 export class AuthView {
   readonly store = inject(ServiceHubStore);
+  private readonly api = inject(ApiService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
 
   readonly mode = signal<'login' | 'register' | 'recover'>('login');
   readonly selectedRole = signal<UserRole>('cliente');
   readonly showPassword = signal<boolean>(false);
+  readonly showRegPassword = signal<boolean>(false);
+  readonly showRegConfirmPassword = signal<boolean>(false);
   readonly recoverSent = signal<boolean>(false);
 
+  readonly docsError = signal<boolean>(false);
+
   readonly docFiles = signal({
-    dni: 'DNI_escaneado_2026.pdf',
-    police: 'Certificado_Antecedentes_PNP.pdf',
-    cert: 'Certificado_Especialidad_Tecnica.pdf',
-    photo: 'Foto_rostro_verificacion.jpg',
+    dni: '',
+    police: '',
+    cert: '',
+    photo: '',
+  });
+
+  readonly docUrls = signal({
+    dni: '',
+    police: '',
+    cert: '',
+    photo: '',
+  });
+
+  readonly uploadedDocsCount = computed(() => {
+    const d = this.docFiles();
+    return [d.dni, d.police, d.cert, d.photo].filter(Boolean).length;
   });
 
   readonly loginForm = this.fb.nonNullable.group({
@@ -634,23 +827,67 @@ export class AuthView {
     password: ['cliente123', [Validators.required, Validators.minLength(6)]],
   });
 
-  readonly registerForm = this.fb.nonNullable.group({
-    username: ['', [Validators.required, Validators.minLength(3)]],
-    dni: ['', [Validators.required, Validators.minLength(8)]],
-    name: ['', [Validators.required, Validators.minLength(3)]],
-    phone: ['', [Validators.required, Validators.pattern(/^[+0-9\s-]{9,18}$/)]],
-    email: ['', [Validators.required, Validators.email]],
-    district: ['Miraflores', [Validators.required]],
-    address: ['Av. José Pardo 410, Miraflores'],
-    specialty: ['Gasfitería'],
-    yearsExperience: [4, [Validators.required, Validators.min(1)]],
-    baseRate: [85, [Validators.required, Validators.min(30)]],
-    bio: [
-      'Técnico especialista con experiencia en instalaciones domiciliarias, mantenimiento preventivo y atención rápida.',
-      [Validators.required, Validators.minLength(15)],
-    ],
-    password: ['123456', [Validators.required, Validators.minLength(6)]],
-  });
+  readonly registerForm = this.fb.nonNullable.group(
+    {
+      username: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(3),
+          Validators.maxLength(30),
+          Validators.pattern(/^(?!\.)(?!.*\.\.)(?!.*\.$)[A-Za-z0-9._]{3,30}$/),
+        ],
+      ],
+      dni: ['', [Validators.required, Validators.pattern(/^\d{8}$/)]],
+      name: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(3),
+          Validators.maxLength(100),
+          Validators.pattern(/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]{3,100}$/),
+        ],
+      ],
+      phone: [
+        '',
+        [Validators.required, Validators.pattern(/^(\+51[\s-]?)?\d{3}[\s-]?\d{3}[\s-]?\d{3}$/)],
+      ],
+      email: [
+        '',
+        [Validators.required, Validators.pattern(/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/)],
+      ],
+      city: ['Lima', [Validators.required]],
+      district: ['Miraflores', [Validators.required]],
+      address: ['Av. José Pardo 410, Miraflores', [Validators.required, Validators.minLength(6), Validators.maxLength(200)]],
+      specialty: ['Gasfitería'],
+      yearsExperience: [4, [Validators.required, Validators.min(1), Validators.max(50)]],
+      baseRate: [85, [Validators.required, Validators.min(30), Validators.max(50000)]],
+      bio: [
+        'Técnico especialista con experiencia en instalaciones domiciliarias, mantenimiento preventivo y atención rápida.',
+        [Validators.required, Validators.minLength(15), Validators.maxLength(500)],
+      ],
+      password: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(100)]],
+      confirmPassword: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(100)]],
+    },
+    { validators: [passwordsMatchValidator] },
+  );
+
+  onDniInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digitsOnly = input.value.replace(/\D/g, '').slice(0, 8);
+    if (input.value !== digitsOnly) {
+      input.value = digitsOnly;
+    }
+    this.registerForm.controls.dni.setValue(digitsOnly);
+  }
+
+  onRegCityChange(): void {
+    const city = this.registerForm.controls.city.value;
+    const districts = this.store.getDistrictsByCity(city);
+    if (districts.length > 0 && !districts.includes(this.registerForm.controls.district.value)) {
+      this.registerForm.controls.district.setValue(districts[0]);
+    }
+  }
 
   readonly recoverForm = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -661,6 +898,19 @@ export class AuthView {
     const file = input.files?.[0];
     if (!file) return;
     this.docFiles.update((prev) => ({ ...prev, [key]: file.name }));
+    this.api.uploadVerificationDocument(file).subscribe({
+      next: (res) => {
+        this.docUrls.update((prev) => ({ ...prev, [key]: res.url }));
+        if (this.uploadedDocsCount() === 4) {
+          this.docsError.set(false);
+        }
+      },
+      error: (err) => {
+        this.docFiles.update((prev) => ({ ...prev, [key]: '' }));
+        this.docUrls.update((prev) => ({ ...prev, [key]: '' }));
+        this.store.pushToast('error', err?.error?.message || 'No se pudo subir el archivo.');
+      },
+    });
   }
 
   fillDemo(username: string, password: string, role: UserRole): void {
@@ -687,12 +937,32 @@ export class AuthView {
   }
 
   submitRegister(): void {
-    if (this.registerForm.invalid) {
+    const role = this.selectedRole();
+    const missingDocs = role === 'profesional' && this.uploadedDocsCount() < 4;
+    if (missingDocs) {
+      this.docsError.set(true);
+    } else {
+      this.docsError.set(false);
+    }
+
+    if (this.registerForm.invalid || missingDocs) {
       this.registerForm.markAllAsTouched();
+      if (missingDocs && this.registerForm.valid) {
+        this.store.pushToast(
+          'error',
+          `Faltan documentos por subir (${this.uploadedDocsCount()}/4). Adjunta todos los archivos obligatorios.`,
+        );
+      } else if (this.registerForm.errors?.['passwordMismatch']) {
+        this.store.pushToast('error', 'Las contraseñas no coinciden. Verifica ambos campos.');
+      } else {
+        this.store.pushToast(
+          'error',
+          'Debes completar todos los campos obligatorios marcados en rojo antes de continuar.',
+        );
+      }
       return;
     }
     const val = this.registerForm.getRawValue();
-    const role = this.selectedRole();
     const parts = val.name.trim().split(/\s+/);
     const nombre = parts[0] || val.name.trim();
     const apellido = parts.slice(1).join(' ') || 'Usuario';
@@ -702,6 +972,7 @@ export class AuthView {
       .find((s) => s.nombre.toLowerCase() === val.specialty.toLowerCase());
 
     const docs = this.docFiles();
+    const urls = this.docUrls();
 
     this.store.registerWithBackend(
       {
@@ -719,10 +990,10 @@ export class AuthView {
         bio: role === 'profesional' ? val.bio.trim() : undefined,
         aniosExperiencia: role === 'profesional' ? Number(val.yearsExperience) : undefined,
         tarifaBase: role === 'profesional' ? Number(val.baseRate) : undefined,
-        dniUrl: role === 'profesional' ? docs.dni : undefined,
-        policeRecordUrl: role === 'profesional' ? docs.police : undefined,
-        specialtyCertUrl: role === 'profesional' ? docs.cert : undefined,
-        selfieUrl: role === 'profesional' ? docs.photo : undefined,
+        dniUrl: role === 'profesional' ? (urls.dni || docs.dni) : undefined,
+        policeRecordUrl: role === 'profesional' ? (urls.police || docs.police) : undefined,
+        specialtyCertUrl: role === 'profesional' ? (urls.cert || docs.cert) : undefined,
+        selfieUrl: role === 'profesional' ? (urls.photo || docs.photo) : undefined,
       },
       (pendingApproval, registeredRole) => {
         if (pendingApproval) {
