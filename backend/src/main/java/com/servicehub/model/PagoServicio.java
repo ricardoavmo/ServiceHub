@@ -3,6 +3,8 @@ package com.servicehub.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -55,4 +57,26 @@ public class PagoServicio {
 
     @Column(length = 50)
     private String numeroRecibo;
+
+    @Column(length = 30)
+    private String proveedor;
+
+    @Column(length = 120)
+    private String idTransaccionExterna;
+
+    @Column(unique = true, length = 100)
+    private String idempotencyKey;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    @Builder.Default
+    private EstadoPago estadoPago = EstadoPago.PENDIENTE;
+
+    @Builder.Default
+    private Double montoRetenido = 0.0;
+
+    @Builder.Default
+    private Double montoReembolsado = 0.0;
+
+    private LocalDateTime fechaLiberacion;
 }

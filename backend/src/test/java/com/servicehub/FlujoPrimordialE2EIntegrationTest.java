@@ -130,6 +130,8 @@ class FlujoPrimordialE2EIntegrationTest {
                 Map.entry("titulo", "Reparación de fuga en cocina"),
                 Map.entry("descripcion", "Tubería con filtración debajo del lavadero, requiere cambio de empaquetadura."),
                 Map.entry("direccionServicio", "Av. Larco 550, Miraflores"),
+                Map.entry("latitudServicio", -12.1211),
+                Map.entry("longitudServicio", -77.0293),
                 Map.entry("distrito", "Miraflores"),
                 Map.entry("prioridad", "ALTA"),
                 Map.entry("clienteId", clienteId),
@@ -174,27 +176,66 @@ class FlujoPrimordialE2EIntegrationTest {
                         ))))
                 .andExpect(status().isOk());
 
-        // 7. Técnico inicia ruta, actualiza ubicación e inicia ejecución con PIN
+        // 7. Técnico inicia ruta, actualiza ubicación GPS real, valida anti-salto y privacidad, e inicia ejecución con PIN
         mockMvc.perform(put("/api/contratos/" + solicitudId + "/iniciar-ruta")
                         .header("Authorization", "Bearer " + tecToken))
                 .andExpect(status().isOk());
 
+        // Coordenada fuera de rango -> 400
         mockMvc.perform(patch("/api/contratos/" + solicitudId + "/ubicacion")
                         .header("Authorization", "Bearer " + tecToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "progresoRuta", 100,
-                                "etaMinutos", 0,
-                                "coordProX", 44.5,
-                                "coordProY", 62.1
+                                "lat", 95.0,
+                                "lng", -77.0293
                         ))))
-                .andExpect(status().isOk());
+                .andExpect(status().isBadRequest());
 
-        mockMvc.perform(put("/api/contratos/" + solicitudId + "/iniciar-ejecucion")
+        // Llegada real (< 50 m del destino -12.1211, -77.0293) -> backend calcula progresoRuta=100, etaMinutos=0
+        MvcResult trackRes = mockMvc.perform(patch("/api/contratos/" + solicitudId + "/ubicacion")
+                        .header("Authorization", "Bearer " + tecToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "lat", -12.1212,
+                                "lng", -77.0293
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode trackJson = objectMapper.readTree(trackRes.getResponse().getContentAsString());
+        assertEquals(100, trackJson.get("progresoRuta").asInt());
+        assertEquals(0, trackJson.get("etaMinutos").asInt());
+        assertFalse(trackJson.get("proLat").isNull());
+
+        // Salto imposible (> 120 km/h) -> 400
+        mockMvc.perform(patch("/api/contratos/" + solicitudId + "/ubicacion")
+                        .header("Authorization", "Bearer " + tecToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "lat", -12.0000,
+                                "lng", -77.0000
+                        ))))
+                .andExpect(status().isBadRequest());
+
+        MvcResult execRes = mockMvc.perform(put("/api/contratos/" + solicitudId + "/iniciar-ejecucion")
                         .header("Authorization", "Bearer " + tecToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("codigoVerificacion", codigoPin))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode execJson = objectMapper.readTree(execRes.getResponse().getContentAsString());
+        // Privacidad: fuera de EN_CAMINO no se expone la ubicación del técnico
+        assertTrue(execJson.get("proLat").isNull());
+        assertTrue(execJson.get("proLng").isNull());
+
+        // Enviar ubicación fuera de EN_CAMINO -> rechazado
+        mockMvc.perform(patch("/api/contratos/" + solicitudId + "/ubicacion")
+                        .header("Authorization", "Bearer " + tecToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "lat", -12.1212,
+                                "lng", -77.0293
+                        ))))
+                .andExpect(status().is4xxClientError());
 
         // 8. Técnico marca primer item del checklist, agrega material y envía chat
         MvcResult detMidRes = mockMvc.perform(get("/api/contratos/" + solicitudId + "/detalle")
@@ -238,16 +279,38 @@ class FlujoPrimordialE2EIntegrationTest {
                         .header("Authorization", "Bearer " + tecToken))
                 .andExpect(status().isOk());
 
-        // 11. Cliente paga (120 + 30 = 150) y califica al técnico
+        // 11. Cliente paga con token Culqi en escrow (120 + 30 = 150) -> fondos retenidos, billetera aún en 0
         MvcResult payRes = mockMvc.perform(put("/api/contratos/" + solicitudId + "/pagar")
                         .header("Authorization", "Bearer " + cliToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("paymentMethod", "Yape / Plin"))))
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "paymentMethod", "Yape / Plin",
+                                "paymentToken", "yape_test_e2e_001",
+                                "idempotencyKey", "idem-e2e-" + solicitudId
+                        ))))
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode payJson = objectMapper.readTree(payRes.getResponse().getContentAsString());
         assertEquals("PAGADA", payJson.get("estado").asText());
+        assertEquals("AUTORIZADO", payJson.get("estadoPago").asText());
+        assertEquals(150.0, payJson.get("montoRetenido").asDouble(), 0.01);
         assertNotNull(payJson.get("numeroRecibo").asText());
+
+        // Verificar que la billetera del técnico aún está en 0.0 mientras el dinero está retenido
+        MvcResult walletBeforeRelease = mockMvc.perform(get("/api/billetera/mis-movimientos")
+                        .header("Authorization", "Bearer " + tecToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertEquals(0.0, objectMapper.readTree(walletBeforeRelease.getResponse().getContentAsString()).get("balance").asDouble(), 0.01);
+
+        // Cliente confirma conformidad y libera el pago del escrow hacia la billetera del técnico
+        MvcResult releaseRes = mockMvc.perform(put("/api/contratos/" + solicitudId + "/confirmar-liberacion")
+                        .header("Authorization", "Bearer " + cliToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode releaseJson = objectMapper.readTree(releaseRes.getResponse().getContentAsString());
+        assertEquals("LIBERADO", releaseJson.get("estadoPago").asText());
+        assertEquals(0.0, releaseJson.get("montoRetenido").asDouble(), 0.01);
 
         MvcResult revCliRes = mockMvc.perform(post("/api/contratos/" + solicitudId + "/resena-cliente")
                         .header("Authorization", "Bearer " + cliToken)

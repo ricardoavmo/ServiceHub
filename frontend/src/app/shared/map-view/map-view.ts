@@ -1,6 +1,25 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { MapCoordinate } from '../../core/models/servicehub.models';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  PLATFORM_ID,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import type * as LeafletNS from 'leaflet';
+import { environment } from '../../../environments/environment';
+import { DEFAULT_LIMA_CENTER, GeoPoint } from '../../core/models/servicehub.models';
 import { AppIcon } from '../icon/icon';
+
+type LeafletModule = typeof LeafletNS;
 
 @Component({
   selector: 'app-map-view',
@@ -8,7 +27,7 @@ import { AppIcon } from '../icon/icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="map-frame">
-      <div class="flex items-center justify-between px-3.5 py-2.5 bg-white border-b border-zinc-200 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-white border-b border-zinc-200 text-xs">
         <div class="flex items-center gap-2 font-medium text-zinc-800">
           <app-icon name="map-pin" [size]="15" customClass="text-orange-600" />
           <span>{{ title() }}</span>
@@ -24,132 +43,30 @@ import { AppIcon } from '../icon/icon';
             </span>
           } @else {
             <span class="font-medium text-zinc-500">
-              Pendiente de salida
+              Esperando señal GPS
             </span>
           }
         } @else if (interactivePin()) {
-          <span class="text-zinc-500">Haz clic en el mapa para fijar el pin</span>
+          <button
+            type="button"
+            (click)="pickMapCenter()"
+            class="px-2.5 py-1 rounded-lg border border-orange-200 bg-orange-50 text-[11px] font-semibold text-orange-800 hover:bg-orange-100 transition-colors cursor-pointer"
+          >
+            Usar centro del mapa
+          </button>
         }
       </div>
 
-      <svg
-        viewBox="0 0 100 90"
-        preserveAspectRatio="xMidYMid slice"
-        class="map-svg"
-        [class.cursor-crosshair]="interactivePin()"
-        role="img"
-        [attr.tabindex]="interactivePin() ? 0 : null"
+      <div
+        #mapContainer
+        class="leaflet-host"
+        role="region"
         [attr.aria-label]="title()"
-        (click)="onSvgClick($event)"
-        (keydown.enter)="onKeyboardCenterPick()"
-      >
-        <!-- Urban base canvas -->
-        <rect x="0" y="0" width="100" height="90" fill="#f7f6f4" />
+      ></div>
 
-        <!-- Coastal strip (warm stone, zero blue) -->
-        <path d="M 0 65 Q 25 75 55 86 L 0 90 Z" fill="#e4e4e7" />
-        <path d="M 0 68 Q 25 78 52 88" fill="none" stroke="#d4d4d8" stroke-width="0.6" />
-
-        <!-- Urban green parks -->
-        <rect x="37" y="42" width="7" height="5" rx="1.2" fill="#dcfce7" />
-        <rect x="44" y="60" width="5" height="4" rx="1" fill="#dcfce7" />
-        <rect x="57" y="48" width="6" height="4" rx="1" fill="#dcfce7" />
-
-        <!-- Arterial avenues -->
-        <g stroke="#e4e4e7" stroke-width="0.9">
-          <line x1="10" y1="22" x2="90" y2="22" />
-          <line x1="12" y1="38" x2="92" y2="38" />
-          <line x1="16" y1="54" x2="90" y2="54" />
-          <line x1="28" y1="70" x2="86" y2="70" />
-          <line x1="24" y1="12" x2="24" y2="72" />
-          <line x1="42" y1="10" x2="42" y2="82" />
-          <line x1="58" y1="12" x2="58" y2="82" />
-          <line x1="74" y1="16" x2="74" y2="78" />
-        </g>
-
-        <!-- Primary expressway -->
-        <line x1="46" y1="8" x2="52" y2="85" stroke="#d4d4d8" stroke-width="1.5" />
-        <line x1="14" y1="47" x2="88" y2="43" stroke="#d4d4d8" stroke-width="1.3" />
-
-        <!-- District labels -->
-        <g fill="#71717a" font-size="3" font-weight="600" font-family="sans-serif">
-          <text x="16" y="34">Magdalena</text>
-          <text x="31" y="29">Jesús María</text>
-          <text x="43" y="33">Lince</text>
-          <text x="38" y="47">San Isidro</text>
-          <text x="58" y="44">San Borja</text>
-          <text x="38" y="64">Miraflores</text>
-          <text x="64" y="61">Surco</text>
-          <text x="45" y="78">Barranco</text>
-        </g>
-
-        <!-- Coverage circle around pro if enabled -->
-        @if (showCoverageRadius() && proLocation()) {
-          <circle
-            [attr.cx]="proLocation()!.x"
-            [attr.cy]="proLocation()!.y"
-            r="16"
-            fill="#ea580c"
-            fill-opacity="0.07"
-            stroke="#ea580c"
-            stroke-opacity="0.35"
-            stroke-width="0.5"
-            stroke-dasharray="2 1.5"
-          />
-        }
-
-        <!-- Live route line -->
-        @if (showRoute() && proLocation() && clientLocation()) {
-          <line
-            [attr.x1]="proLocation()!.x"
-            [attr.y1]="proLocation()!.y"
-            [attr.x2]="clientLocation()!.x"
-            [attr.y2]="clientLocation()!.y"
-            stroke="#ea580c"
-            stroke-width="1.3"
-            stroke-dasharray="3 2"
-            class="route-pulse"
-          />
-        }
-
-        <!-- Client Destination Pin -->
-        @if (clientLocation()) {
-          <g [attr.transform]="'translate(' + clientLocation()!.x + ',' + clientLocation()!.y + ')'">
-            <circle cx="0" cy="0" r="4.2" fill="#27272a" fill-opacity="0.18" />
-            <circle cx="0" cy="0" r="2.5" fill="#18181b" stroke="#ffffff" stroke-width="0.8" />
-            <text
-              x="3.6"
-              y="1.2"
-              fill="#18181b"
-              font-size="3"
-              font-weight="700"
-            >
-              Domicilio
-            </text>
-          </g>
-        }
-
-        <!-- Technician Live Marker -->
-        @if (proLocation()) {
-          <g [attr.transform]="'translate(' + proLocation()!.x + ',' + proLocation()!.y + ')'">
-            <circle cx="0" cy="0" r="4.5" fill="#ea580c" fill-opacity="0.22" />
-            <circle cx="0" cy="0" r="2.8" fill="#ea580c" stroke="#ffffff" stroke-width="0.9" />
-            <text
-              x="3.8"
-              y="-2.2"
-              fill="#9a3412"
-              font-size="3"
-              font-weight="700"
-            >
-              {{ proLabel() }}
-            </text>
-          </g>
-        }
-      </svg>
-
-      @if (footerNote()) {
-        <div class="px-3.5 py-2 bg-zinc-50 border-t border-zinc-200 text-xs text-zinc-600 flex items-center justify-between">
-          <span>{{ footerNote() }}</span>
+      @if (footerNote() || clientLocation()) {
+        <div class="px-3.5 py-2 bg-zinc-50 border-t border-zinc-200 text-xs text-zinc-600 flex flex-wrap items-center justify-between gap-2">
+          <span>{{ footerNote() || 'Mapa interactivo OpenStreetMap' }}</span>
           @if (clientLocation()) {
             <span class="font-mono-tabular text-zinc-500">
               GPS {{ formattedCoords() }}
@@ -162,9 +79,14 @@ import { AppIcon } from '../icon/icon';
   styleUrl: './map-view.scss',
 })
 export class MapView {
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly mapContainer = viewChild<ElementRef<HTMLDivElement>>('mapContainer');
+
   readonly title = input<string>('Mapa de cobertura y ubicación');
-  readonly clientLocation = input<MapCoordinate | null>(null);
-  readonly proLocation = input<MapCoordinate | null>(null);
+  readonly clientLocation = input<GeoPoint | null>(null);
+  readonly proLocation = input<GeoPoint | null>(null);
   readonly proLabel = input<string>('Técnico');
   readonly showRoute = input<boolean>(false);
   readonly showCoverageRadius = input<boolean>(false);
@@ -173,28 +95,257 @@ export class MapView {
   readonly progress = input<number>(0);
   readonly footerNote = input<string>('');
 
-  readonly locationPicked = output<MapCoordinate>();
+  readonly locationPicked = output<GeoPoint>();
+
+  private readonly mapReady = signal(false);
+  private L: LeafletModule | null = null;
+  private map: LeafletNS.Map | null = null;
+  private clientMarker: LeafletNS.Marker | null = null;
+  private proMarker: LeafletNS.Marker | null = null;
+  private coverageCircle: LeafletNS.Circle | null = null;
+  private routeLayer: LeafletNS.Polyline | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private hasInitialFit = false;
+  private lastRouteKey = '';
 
   readonly formattedCoords = computed(() => {
     const loc = this.clientLocation();
     if (!loc) return '';
-    return `${(-12.08 - loc.y * 0.0012).toFixed(4)}, ${(-77.06 + loc.x * 0.0011).toFixed(4)}`;
+    return `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`;
   });
 
-  onSvgClick(event: MouseEvent): void {
-    if (!this.interactivePin()) return;
-    const svg = event.currentTarget as SVGSVGElement;
-    const rect = svg.getBoundingClientRect();
-    const x = Math.round(((event.clientX - rect.left) / rect.width) * 1000) / 10;
-    const y = Math.round(((event.clientY - rect.top) / rect.height) * 900) / 10;
-    this.locationPicked.emit({
-      x: Math.max(8, Math.min(92, x)),
-      y: Math.max(10, Math.min(82, y)),
+  constructor() {
+    afterNextRender(() => {
+      if (!isPlatformBrowser(this.platformId)) return;
+      void this.initMap();
+    });
+
+    effect(() => {
+      if (!this.mapReady()) return;
+      const clientLoc = this.clientLocation();
+      const proLoc = this.proLocation();
+      const proLbl = this.proLabel();
+      const showRt = this.showRoute();
+      const showCov = this.showCoverageRadius();
+      const interactive = this.interactivePin();
+
+      this.syncLayers(clientLoc, proLoc, proLbl, showRt, showCov, interactive);
+    });
+
+    this.destroyRef.onDestroy(() => {
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = null;
+      this.map?.remove();
+      this.map = null;
+      this.clientMarker = null;
+      this.proMarker = null;
+      this.coverageCircle = null;
+      this.routeLayer = null;
     });
   }
 
-  onKeyboardCenterPick(): void {
-    if (!this.interactivePin()) return;
-    this.locationPicked.emit({ x: 45, y: 58 });
+  private async initMap(): Promise<void> {
+    const el = this.mapContainer()?.nativeElement;
+    if (!el || this.map) return;
+
+    const leafletMod = await import('leaflet');
+    const L: LeafletModule = (leafletMod as unknown as { default?: LeafletModule }).default ?? leafletMod;
+    this.L = L;
+
+    const initialCenter = this.clientLocation() ?? this.proLocation() ?? DEFAULT_LIMA_CENTER;
+
+    this.map = L.map(el, {
+      center: [initialCenter.lat, initialCenter.lng],
+      zoom: 14,
+      scrollWheelZoom: false,
+      zoomControl: true,
+    });
+
+    L.tileLayer(environment.mapTilesUrl || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+    }).addTo(this.map);
+
+    this.map.on('click', (ev: LeafletNS.LeafletMouseEvent) => {
+      if (!this.interactivePin()) return;
+      this.emitPicked(ev.latlng.lat, ev.latlng.lng);
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.map?.invalidateSize();
+      });
+      this.resizeObserver.observe(el);
+    }
+
+    setTimeout(() => this.map?.invalidateSize(), 150);
+    this.mapReady.set(true);
+  }
+
+  private buildDivIcon(label: string, variant: 'client' | 'pro'): LeafletNS.DivIcon {
+    const safeLabel = label.replace(/[<>&"']/g, '');
+    return this.L!.divIcon({
+      className: 'sh-map-pin',
+      html: `<div class="sh-pin-badge sh-pin-${variant}"><span class="sh-pin-dot"></span><span>${safeLabel}</span></div>`,
+      iconSize: [110, 28],
+      iconAnchor: [16, 14],
+    });
+  }
+
+  private syncLayers(
+    clientLoc: GeoPoint | null,
+    proLoc: GeoPoint | null,
+    proLbl: string,
+    showRt: boolean,
+    showCov: boolean,
+    interactive: boolean,
+  ): void {
+    const L = this.L;
+    const map = this.map;
+    if (!L || !map) return;
+
+    // 1. Client pin
+    if (clientLoc) {
+      const latLng: LeafletNS.LatLngExpression = [clientLoc.lat, clientLoc.lng];
+      if (!this.clientMarker) {
+        this.clientMarker = L.marker(latLng, {
+          icon: this.buildDivIcon('Domicilio', 'client'),
+          draggable: interactive,
+        }).addTo(map);
+        this.clientMarker.on('dragend', () => {
+          const pos = this.clientMarker?.getLatLng();
+          if (pos) this.emitPicked(pos.lat, pos.lng);
+        });
+      } else {
+        this.clientMarker.setLatLng(latLng);
+        if (interactive) {
+          this.clientMarker.dragging?.enable();
+        } else {
+          this.clientMarker.dragging?.disable();
+        }
+      }
+    } else if (this.clientMarker) {
+      map.removeLayer(this.clientMarker);
+      this.clientMarker = null;
+    }
+
+    // 2. Technician marker (actualizado con setLatLng sin recrear la capa)
+    if (proLoc) {
+      const latLng: LeafletNS.LatLngExpression = [proLoc.lat, proLoc.lng];
+      if (!this.proMarker) {
+        this.proMarker = L.marker(latLng, {
+          icon: this.buildDivIcon(proLbl || 'Técnico', 'pro'),
+        }).addTo(map);
+      } else {
+        this.proMarker.setLatLng(latLng);
+      }
+    } else if (this.proMarker) {
+      map.removeLayer(this.proMarker);
+      this.proMarker = null;
+    }
+
+    // 3. Coverage circle in real meters
+    if (showCov && proLoc) {
+      const center: LeafletNS.LatLngExpression = [proLoc.lat, proLoc.lng];
+      if (!this.coverageCircle) {
+        this.coverageCircle = L.circle(center, {
+          radius: 3000,
+          color: '#ea580c',
+          weight: 1.5,
+          dashArray: '6, 4',
+          fillColor: '#ea580c',
+          fillOpacity: 0.08,
+        }).addTo(map);
+      } else {
+        this.coverageCircle.setLatLng(center);
+      }
+    } else if (this.coverageCircle) {
+      map.removeLayer(this.coverageCircle);
+      this.coverageCircle = null;
+    }
+
+    // 4. Route polyline (OSRM street route with straight dashed line fallback)
+    if (showRt && proLoc && clientLoc) {
+      const routeKey = `${proLoc.lat.toFixed(4)},${proLoc.lng.toFixed(4)}->${clientLoc.lat.toFixed(4)},${clientLoc.lng.toFixed(4)}`;
+      if (routeKey !== this.lastRouteKey) {
+        this.lastRouteKey = routeKey;
+        this.drawStraightRoute(proLoc, clientLoc);
+        void this.tryFetchOsrmRoute(proLoc, clientLoc, routeKey);
+      }
+    } else if (this.routeLayer) {
+      map.removeLayer(this.routeLayer);
+      this.routeLayer = null;
+      this.lastRouteKey = '';
+    }
+
+    // 5. Auto fitBounds (in interactivePin mode, only on first load)
+    const shouldFit = !interactive || !this.hasInitialFit;
+    if (shouldFit) {
+      const points: LeafletNS.LatLngTuple[] = [];
+      if (clientLoc) points.push([clientLoc.lat, clientLoc.lng]);
+      if (proLoc) points.push([proLoc.lat, proLoc.lng]);
+
+      if (points.length >= 2) {
+        map.fitBounds(L.latLngBounds(points), { padding: [36, 36], maxZoom: 16 });
+        this.hasInitialFit = true;
+      } else if (points.length === 1) {
+        map.setView(points[0], interactive ? 15 : 14);
+        this.hasInitialFit = true;
+      }
+    }
+  }
+
+  private drawStraightRoute(proLoc: GeoPoint, clientLoc: GeoPoint): void {
+    const L = this.L;
+    const map = this.map;
+    if (!L || !map) return;
+    const latlngs: LeafletNS.LatLngExpression[] = [
+      [proLoc.lat, proLoc.lng],
+      [clientLoc.lat, clientLoc.lng],
+    ];
+    if (!this.routeLayer) {
+      this.routeLayer = L.polyline(latlngs, {
+        color: '#ea580c',
+        weight: 3.5,
+        dashArray: '8, 6',
+        opacity: 0.9,
+      }).addTo(map);
+    } else {
+      this.routeLayer.setLatLngs(latlngs);
+    }
+  }
+
+  private async tryFetchOsrmRoute(proLoc: GeoPoint, clientLoc: GeoPoint, routeKey: string): Promise<void> {
+    try {
+      const url =
+        `https://router.project-osrm.org/route/v1/driving/` +
+        `${proLoc.lng},${proLoc.lat};${clientLoc.lng},${clientLoc.lat}?overview=full&geometries=geojson`;
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        routes?: { geometry?: { coordinates?: [number, number][] } }[];
+      };
+      const coords = data.routes?.[0]?.geometry?.coordinates;
+      if (!coords || coords.length < 2 || routeKey !== this.lastRouteKey || !this.routeLayer) {
+        return;
+      }
+      const latlngs: LeafletNS.LatLngExpression[] = coords.map(([lng, lat]) => [lat, lng]);
+      this.routeLayer.setLatLngs(latlngs);
+    } catch {
+      // Fallback silencioso: ya está dibujada la línea recta punteada
+    }
+  }
+
+  pickMapCenter(): void {
+    if (!this.interactivePin() || !this.map) return;
+    const center = this.map.getCenter();
+    this.emitPicked(center.lat, center.lng);
+  }
+
+  private emitPicked(lat: number, lng: number): void {
+    this.locationPicked.emit({
+      lat: Math.round(lat * 1_000_000) / 1_000_000,
+      lng: Math.round(lng * 1_000_000) / 1_000_000,
+    });
   }
 }

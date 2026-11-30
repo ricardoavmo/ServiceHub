@@ -101,28 +101,54 @@ cd ServiceHub
 
 ### 2. Ejecutar el Backend (`http://localhost:8080`)
 
-#### Opción A: Con MySQL local (perfil por defecto)
+El perfil por defecto es **`dev`** (MySQL local). También existen los perfiles **`h2`** (en memoria, sin instalar MySQL) y **`prod`** (producción endurecida sin valores por defecto para secretos).
+
+> [!IMPORTANT]
+> **Rotación obligatoria de `JWT_SECRET`:** La clave JWT de desarrollo anterior fue eliminada del repositorio y debe considerarse comprometida. Antes de desplegar en producción, genera una nueva clave aleatoria de al menos 256 bits:
+> ```bash
+> openssl rand -base64 32
+> ```
+
+#### Opción A: Desarrollo con MySQL local (perfil `dev`, por defecto)
 1. Asegúrate de tener MySQL corriendo en el puerto `3306`.
-2. Copia `backend/secrets.properties.example` como `backend/secrets.properties` y configura tus credenciales:
+2. Copia `backend/secrets.properties.example` como `backend/secrets.properties` (o `.env.example` como `.env`) y configura tus credenciales:
    ```properties
    DB_USERNAME=root
    DB_PASSWORD=tu_password_aqui
+   JWT_SECRET=tu_clave_base64_de_256_bits
    ```
-3. Inicia el servidor:
+3. **Migraciones de esquema con Flyway:** El esquema se gestiona con Flyway (`backend/src/main/resources/db/migration/V1__baseline.sql`, `V2__...`, etc.) y `spring.jpa.hibernate.ddl-auto=validate` en todos los entornos (`dev`, `h2` y `prod`).
+   - En una base nueva, Flyway aplica todas las migraciones automáticamente al arrancar.
+   - Si migras una base MySQL **ya existente** (con tablas creadas previamente por Hibernate), aplica primero el script [V2026_01_coords_to_lat_lng.sql](backend/docs/migrations/V2026_01_coords_to_lat_lng.sql) si aún tenía `coordX/coordY`, y arranca una vez con `FLYWAY_BASELINE_ON_MIGRATE=true` (en `dev` viene activo por defecto) para que Flyway registre la línea base `V1` en `flyway_schema_history` y aplique a partir de `V2`:
+     ```bash
+     FLYWAY_BASELINE_ON_MIGRATE=true ./mvnw spring-boot:run
+     ```
+     En producción, tras el primer arranque exitoso con línea base, vuelve a dejar `FLYWAY_BASELINE_ON_MIGRATE=false`.
+4. Inicia el servidor:
    ```powershell
    cd backend
    .\mvnw.cmd spring-boot:run
    ```
    *(En Linux/macOS usa `./mvnw spring-boot:run`. La base de datos `servicehub_db` se creará automáticamente).*
 
-#### Opción B: Con H2 en memoria (sin instalar MySQL)
+#### Opción B: Desarrollo con H2 en memoria (sin instalar MySQL)
 ```powershell
 cd backend
-$env:SPRING_PROFILES_ACTIVE="h2"
-.\mvnw.cmd spring-boot:run
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"
 ```
-- **Consola H2:** `http://localhost:8080/h2-console`
+- **Consola H2 (solo `dev`/`h2`):** `http://localhost:8080/h2-console`
 - **JDBC URL:** `jdbc:h2:mem:servicehub_db` | **Usuario:** `sa` | **Contraseña:** *(vacía)*
+
+#### Opción C: Producción (perfil `prod`)
+En `prod`, la aplicación **no arranca** si falta alguna variable crítica o si `CORS_ALLOWED_ORIGINS` contiene comodines (`*`). Variables obligatorias (ver `.env.example`):
+- `SPRING_PROFILES_ACTIVE=prod`
+- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`
+- `JWT_SECRET` (mínimo 256 bits)
+- `CORS_ALLOWED_ORIGINS` (lista separada por comas, ej. `https://app.servicehub.pe`)
+- `FRONTEND_URL` (ej. `https://app.servicehub.pe`)
+- Opcionales para correo SMTP de recuperación: `MAIL_ENABLED=true`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`
+
+> En `dev`/`h2`, el correo de recuperación de contraseña usa `LogEmailService` e imprime el enlace `${FRONTEND_URL}/restablecer?token=...` directamente en los logs del backend para probar el flujo sin SMTP.
 
 ### 3. Ejecutar el Frontend
 
@@ -134,9 +160,19 @@ npm install
 npm start
 ```
 
-- Con `npm start`, la aplicación queda disponible en **`http://localhost:4200`**.
-- También puedes usar `npm run dev` para levantarla en **`http://localhost:3000`**.
-- Por defecto, el frontend apunta a `http://localhost:8080/api` y `ws://localhost:8080/ws` (configurable en `frontend/src/environments/environment.ts`).
+- Con `npm start`, la aplicación queda disponible en **`http://localhost:4200`** (usa `src/environments/environment.ts`).
+- El build de producción (`npm run build`) reemplaza automáticamente el entorno por `src/environments/environment.prod.ts` (donde se configuran `apiUrl`, `wsUrl`, `mapTilesUrl` y `geocodingProvider`).
+- Los mapas usan **Leaflet + OpenStreetMap** con carga dinámica compatible con SSR, geocodificación con **Nominatim** (o Google Geocoding API seleccionable por entorno) y seguimiento GPS real del técnico (`watchPosition` con consentimiento explícito).
+
+---
+
+## 💰 Pagos Escrow, Retiros y Facturación
+
+- **Escrow con Culqi (`PaymentGateway`):** El pago del cliente se tokeniza en el navegador (el backend nunca recibe ni almacena números de tarjeta), crea un cargo idempotente (`idempotencyKey`) y retiene los fondos (`AUTORIZADO`). Los fondos se liberan a la billetera del técnico únicamente cuando el cliente confirma el servicio o cuando vence el plazo configurable sin disputa (`@Scheduled`), además de soportar webhook firmado (`POST /api/pagos/webhook`) y reembolsos totales/parciales por `ADMIN`.
+- **Retiros reales de billetera:** Las cuentas bancarias/CCI de los técnicos se almacenan cifradas con **AES-GCM** (`BANK_ACCOUNT_ENCRYPTION_KEY`) validando coincidencia de DNI del titular y exponiendo solo los últimos 4 dígitos. Cada solicitud reserva saldo inmediatamente bajo bloqueo pesimista (`PESSIMISTIC_WRITE`) para evitar retiros concurrentes duplicados. El panel `ADMIN` permite aprobar, rechazar (devuelve saldo), marcar como pagado con número de operación y exportar el lote a CSV.
+- **Comprobantes PDF y facturación SUNAT (`ElectronicInvoiceProvider`):**
+  - Cada servicio pagado genera un comprobante PDF correlativo (`SH01-...`) con OpenPDF, descargable por cliente y técnico, y una factura de comisión (`FC01-...`) al técnico con desglose de base imponible + IGV (18%), además del reporte mensual descargable en CSV para `ADMIN`.
+  - **Aviso legal importante:** El PDF autogenerado por ServiceHub es un comprobante interno de respaldo y **NO tiene validez tributaria ante SUNAT**. Para emitir boletas o facturas electrónicas válidas (CPE), implementa un proveedor productivo de `ElectronicInvoiceProvider` conectado a un PSE autorizado (por ejemplo **Nubefact**).
 
 ---
 

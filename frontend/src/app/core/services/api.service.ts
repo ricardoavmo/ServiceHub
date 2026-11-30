@@ -37,8 +37,8 @@ export interface BackendTecnicoDTO {
   horario?: string;
   coverageDistricts?: string[];
   especialidadesAdicionales?: string[];
-  coordX?: number;
-  coordY?: number;
+  latitud?: number;
+  longitud?: number;
   verificadoPorHub?: boolean;
   porcentajeRecomendacion?: number;
   availableNow?: boolean;
@@ -60,6 +60,8 @@ export interface BackendSolicitudResponse {
   titulo: string;
   descripcion: string;
   direccionServicio: string;
+  latitudServicio?: number;
+  longitudServicio?: number;
   distrito: string;
   prioridad: string;
   estado: string;
@@ -87,31 +89,71 @@ export interface BackendSolicitudResponse {
   tasaComision?: number;
   codigoVerificacion?: string;
   notasEjecucion?: string;
-  coordClienteX?: number;
-  coordClienteY?: number;
-  coordProX?: number;
-  coordProY?: number;
+  clienteLat?: number;
+  clienteLng?: number;
+  proLat?: number;
+  proLng?: number;
   progresoRuta?: number;
   etaMinutos?: number;
   metodoPago?: string;
   fechaPago?: string;
   numeroRecibo?: string;
+  estadoPago?: string;
+  proveedorPago?: string;
+  montoRetenido?: number;
+  montoReembolsado?: number;
+  fechaLiberacion?: string;
 }
 
 export interface BackendWalletTx {
   id: number;
-  type: 'ingreso' | 'comision' | 'retiro';
+  type: 'ingreso' | 'comision' | 'retiro' | 'retiro_pendiente' | 'reverso_retiro';
   description: string;
   grossAmount: number;
   commissionAmount: number;
   netAmount: number;
   date: string;
-  status: 'completado' | 'pendiente';
+  status: 'completado' | 'pendiente' | 'rechazado';
+}
+
+export interface BackendBankAccount {
+  id: number;
+  banco: string;
+  tipoCuenta: string;
+  ultimosCuatro: string;
+  cuentaEnmascarada: string;
+  titular: string;
+  documentoTitular: string;
+  activa: boolean;
+}
+
+export interface BackendWithdrawalRequest {
+  id: number;
+  tecnicoId: number;
+  tecnicoNombre: string;
+  tecnicoDni: string;
+  monto: number;
+  estado: 'PENDIENTE' | 'APROBADO' | 'PAGADO' | 'RECHAZADO';
+  notaAdmin?: string | null;
+  numeroOperacion?: string | null;
+  fechaSolicitud: string;
+  fechaResolucion?: string | null;
+  cuentaId?: number;
+  banco?: string;
+  tipoCuenta?: string;
+  cuentaEnmascarada?: string;
+  titular?: string;
 }
 
 export interface BackendWalletResponse {
   balance: number;
+  disponible?: number;
+  retenido?: number;
+  enRetiro?: number;
+  minWithdrawalAmount?: number;
   transactions: BackendWalletTx[];
+  bankAccounts?: BackendBankAccount[];
+  withdrawals?: BackendWithdrawalRequest[];
 }
 
 export interface BackendClienteDTO {
@@ -129,6 +171,8 @@ export interface BackendClienteDTO {
   username?: string;
   calificacion?: number;
   reviewCount?: number;
+  latitud?: number;
+  longitud?: number;
   accountStatus?: string;
   joinedAt?: string;
 }
@@ -204,6 +248,17 @@ export class ApiService {
 
   register(payload: Record<string, unknown>): Observable<BackendAuthResponse> {
     return this.http.post<BackendAuthResponse>(`${this.base}/auth/register`, payload);
+  }
+
+  forgotPassword(email: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.base}/auth/forgot-password`, { email });
+  }
+
+  resetPassword(token: string, newPassword: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.base}/auth/reset-password`, {
+      token,
+      newPassword,
+    });
   }
 
   uploadVerificationDocument(file: File): Observable<{ url: string; fileName: string }> {
@@ -377,12 +432,10 @@ export class ApiService {
     return this.http.put<BackendSolicitudResponse>(`${this.base}/contratos/${id}/iniciar-ruta`, {});
   }
 
-  updateLocation(id: number, progresoRuta: number, etaMinutos: number, coordProX: number, coordProY: number): Observable<BackendSolicitudResponse> {
+  updateLocation(id: number, lat: number, lng: number): Observable<BackendSolicitudResponse> {
     return this.http.patch<BackendSolicitudResponse>(`${this.base}/contratos/${id}/ubicacion`, {
-      progresoRuta,
-      etaMinutos,
-      coordProX,
-      coordProY,
+      lat,
+      lng,
     });
   }
 
@@ -461,8 +514,20 @@ export class ApiService {
     return this.http.put<BackendSolicitudResponse>(`${this.base}/solicitudes/${id}/completar`, {});
   }
 
-  payContract(id: number, paymentMethod: string): Observable<BackendSolicitudResponse> {
-    return this.http.put<BackendSolicitudResponse>(`${this.base}/contratos/${id}/pagar`, { paymentMethod });
+  payContract(
+    id: number,
+    payload: {
+      paymentMethod: string;
+      paymentToken?: string;
+      idempotencyKey?: string;
+      email?: string;
+    },
+  ): Observable<BackendSolicitudResponse> {
+    return this.http.put<BackendSolicitudResponse>(`${this.base}/contratos/${id}/pagar`, payload);
+  }
+
+  confirmEscrowRelease(id: number): Observable<BackendSolicitudResponse> {
+    return this.http.put<BackendSolicitudResponse>(`${this.base}/contratos/${id}/confirmar-liberacion`, {});
   }
 
   reviewFromClient(id: number, payload: { rating: number; comment: string; tags: string[]; recommended: boolean }): Observable<BackendSolicitudResponse> {
@@ -491,8 +556,73 @@ export class ApiService {
     return this.http.get<BackendWalletResponse>(`${this.base}/billetera/mis-movimientos`);
   }
 
-  withdrawWallet(amount: number, accountAlias: string): Observable<BackendWalletTx> {
-    return this.http.post<BackendWalletTx>(`${this.base}/billetera/retirar`, { amount, accountAlias });
+  registerBankAccount(payload: {
+    banco: string;
+    tipoCuenta: string;
+    numeroCuenta: string;
+    titular: string;
+    documentoTitular: string;
+  }): Observable<BackendBankAccount> {
+    return this.http.post<BackendBankAccount>(`${this.base}/billetera/cuentas`, payload);
+  }
+
+  withdrawWallet(
+    amount: number,
+    accountAlias?: string,
+    cuentaBancariaId?: number,
+  ): Observable<BackendWithdrawalRequest> {
+    return this.http.post<BackendWithdrawalRequest>(`${this.base}/billetera/retirar`, {
+      amount,
+      cuentaBancariaId: cuentaBancariaId ?? null,
+      accountAlias: accountAlias ?? null,
+    });
+  }
+
+  getAdminWithdrawals(estado?: string): Observable<BackendWithdrawalRequest[]> {
+    const query = estado && estado !== 'TODOS' ? `?estado=${encodeURIComponent(estado)}` : '';
+    return this.http.get<BackendWithdrawalRequest[]>(`${this.base}/admin/retiros${query}`);
+  }
+
+  approveWithdrawal(id: number, notaAdmin?: string): Observable<BackendWithdrawalRequest> {
+    return this.http.patch<BackendWithdrawalRequest>(`${this.base}/admin/retiros/${id}/aprobar`, {
+      notaAdmin: notaAdmin ?? '',
+    });
+  }
+
+  rejectWithdrawal(id: number, notaAdmin?: string): Observable<BackendWithdrawalRequest> {
+    return this.http.patch<BackendWithdrawalRequest>(`${this.base}/admin/retiros/${id}/rechazar`, {
+      notaAdmin: notaAdmin ?? '',
+    });
+  }
+
+  payWithdrawal(
+    id: number,
+    numeroOperacion: string,
+    notaAdmin?: string,
+  ): Observable<BackendWithdrawalRequest> {
+    return this.http.patch<BackendWithdrawalRequest>(`${this.base}/admin/retiros/${id}/pagar`, {
+      numeroOperacion,
+      notaAdmin: notaAdmin ?? '',
+    });
+  }
+
+  exportWithdrawalsCsv(estado?: string): Observable<Blob> {
+    const query = estado && estado !== 'TODOS' ? `?estado=${encodeURIComponent(estado)}` : '';
+    return this.http.get(`${this.base}/admin/retiros/export-csv${query}`, { responseType: 'blob' });
+  }
+
+  downloadServiceReceiptPdf(solicitudId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/comprobantes/solicitud/${solicitudId}/pdf`, { responseType: 'blob' });
+  }
+
+  downloadCommissionInvoicePdf(solicitudId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/comprobantes/comision/${solicitudId}/pdf`, { responseType: 'blob' });
+  }
+
+  downloadMonthlyBillingReportCsv(year: number, month: number): Observable<Blob> {
+    return this.http.get(`${this.base}/comprobantes/admin/reporte-mensual?year=${year}&month=${month}`, {
+      responseType: 'blob',
+    });
   }
 
   getNotifications(role: string): Observable<BackendNotification[]> {

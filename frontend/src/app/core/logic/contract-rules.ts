@@ -1,7 +1,7 @@
 import {
   CatalogFilterState,
   ContractStatus,
-  MapCoordinate,
+  GeoPoint,
   ProfessionalProfile,
   ReviewItem,
 } from '../models/servicehub.models';
@@ -96,36 +96,46 @@ export function recalculateRecommendRate(reviews: ReviewItem[]): number {
   return Math.round((recommendedCount / reviews.length) * 100);
 }
 
-export function calculateDistanceKm(a: MapCoordinate, b: MapCoordinate): number {
-  const dx = a.x - b.x;
-  const dy = a.y - b.y;
-  // Scale: 100 map units ~= 14 km across metropolitan Lima districts
-  const km = Math.sqrt(dx * dx + dy * dy) * 0.14;
-  return Math.max(0.4, Math.round(km * 10) / 10);
+export function calculateDistanceKm(a: GeoPoint, b: GeoPoint): number {
+  const earthRadiusKm = 6371;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const h =
+    sinLat * sinLat +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLng * sinLng;
+  const km = 2 * earthRadiusKm * Math.asin(Math.min(1, Math.sqrt(h)));
+  return Math.round(km * 100) / 100;
+}
+
+export function calculateDistanceMeters(a: GeoPoint, b: GeoPoint): number {
+  return Math.round(calculateDistanceKm(a, b) * 1000);
 }
 
 export function calculateEtaMinutes(distanceKm: number, progressPercent: number): number {
   const remainingRatio = Math.max(0, Math.min(1, (100 - progressPercent) / 100));
-  const rawMinutes = Math.round(distanceKm * 4.2 * remainingRatio);
-  return progressPercent >= 100 ? 0 : Math.max(2, rawMinutes);
+  const rawMinutes = Math.round((distanceKm / 22) * 60 * remainingRatio);
+  return progressPercent >= 100 ? 0 : Math.max(1, rawMinutes);
 }
 
 export function interpolateCoordinate(
-  start: MapCoordinate,
-  end: MapCoordinate,
+  start: GeoPoint,
+  end: GeoPoint,
   progressPercent: number,
-): MapCoordinate {
+): GeoPoint {
   const t = Math.max(0, Math.min(1, progressPercent / 100));
   return {
-    x: Math.round((start.x + (end.x - start.x) * t) * 10) / 10,
-    y: Math.round((start.y + (end.y - start.y) * t) * 10) / 10,
+    lat: Math.round((start.lat + (end.lat - start.lat) * t) * 1_000_000) / 1_000_000,
+    lng: Math.round((start.lng + (end.lng - start.lng) * t) * 1_000_000) / 1_000_000,
   };
 }
 
 export function filterAndSortProfessionals(
   pros: ProfessionalProfile[],
   filters: CatalogFilterState,
-  clientOrigin: MapCoordinate,
+  clientOrigin: GeoPoint,
   cityDistricts?: string[],
 ): ProfessionalProfile[] {
   const query = filters.searchQuery.trim().toLowerCase();

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { calculateDistanceKm } from '../../core/logic/contract-rules';
+import { GeoPoint } from '../../core/models/servicehub.models';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
 import { StatusBadge } from '../../shared/status-badge/status-badge';
@@ -370,7 +371,7 @@ export class ProDashboard implements OnInit {
     comment: ['Incluye repuestos de calidad y garantía de 3 meses.', [Validators.required]],
   });
 
-  distanceToOffer(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  distanceToOffer(a: GeoPoint, b: GeoPoint): number {
     return calculateDistanceKm(a, b);
   }
 

@@ -26,6 +26,12 @@ public class ConfiguracionPlataforma {
     @Builder.Default
     private Double commissionPercent = 12.0;
 
+    @Builder.Default
+    private Integer escrowReleaseHours = 48;
+
+    @Builder.Default
+    private Double minWithdrawalAmount = 20.0;
+
     @Column(length = 2000)
     private String cancellationPolicy;
 

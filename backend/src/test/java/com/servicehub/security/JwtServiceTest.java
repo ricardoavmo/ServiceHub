@@ -15,7 +15,7 @@ class JwtServiceTest {
 
     private JwtService jwtService;
     private UserDetails userDetails;
-    private final String testSecret = "2bJlbmQ/nkyiGAlVADZNVdc7ojIX8/ixk+oRicI5QWQ=";
+    private final String testSecret = "dGVzdC1vbmx5LWp3dC1zZWNyZXQtc2VydmljZWh1Yi0yMDI2LTMyYnl0ZXMh";
 
     @BeforeEach
     void setUp() {

@@ -180,9 +180,17 @@ public class SolicitudService {
             }
         }
 
+        Double destLat = dto.getLatitudServicio() != null ? dto.getLatitudServicio()
+                : (cliente.getLatitud() != null ? cliente.getLatitud() : -12.1244);
+        Double destLng = dto.getLongitudServicio() != null ? dto.getLongitudServicio()
+                : (cliente.getLongitud() != null ? cliente.getLongitud() : -77.0295);
+
         SolicitudServicio solicitud = SolicitudServicio.builder()
                 .titulo(dto.getTitulo()).descripcion(dto.getDescripcion())
-                .direccionServicio(dto.getDireccionServicio()).distrito(resolverDistrito(dto.getDistrito()))
+                .direccionServicio(dto.getDireccionServicio())
+                .latitudServicio(destLat)
+                .longitudServicio(destLng)
+                .distrito(resolverDistrito(dto.getDistrito()))
                 .prioridad(dto.getPrioridad()).estado(EstadoSolicitud.SOLICITADA)
                 .fechaSolicitud(LocalDateTime.now())
                 .cliente(cliente).especialidadRequerida(esp)
@@ -195,16 +203,14 @@ public class SolicitudService {
                 .build();
         solicitud.setTracking(com.servicehub.model.TrackingServicio.builder()
                 .solicitud(solicitud)
-                .coordClienteX(cliente.getCoordX() != null ? cliente.getCoordX() : 45.0)
-                .coordClienteY(cliente.getCoordY() != null ? cliente.getCoordY() : 63.0)
-                .coordProX(tecnicoPreferido != null && tecnicoPreferido.getCoordX() != null ? tecnicoPreferido.getCoordX() : 42.0)
-                .coordProY(tecnicoPreferido != null && tecnicoPreferido.getCoordY() != null ? tecnicoPreferido.getCoordY() : 58.0)
+                .clienteLat(destLat)
+                .clienteLng(destLng)
                 .build());
         solicitud.setPago(com.servicehub.model.PagoServicio.builder().solicitud(solicitud).build());
         return toResponse(solicitudRepository.save(solicitud));
     }
 
-    /** Asignación automática: prioriza distrito, luego cualquier ubicación; ordena por calificación y menor carga. */
+    /** Asignación automática: prioriza cercanía por Haversine (y luego calificación), con fallback a distrito. */
     @Transactional
     public SolicitudDTO.Response asignarAutomaticamente(Long solicitudId) {
         SolicitudServicio sol = findEntity(solicitudId);
@@ -214,6 +220,19 @@ public class SolicitudService {
         }
 
         Long espId = sol.getEspecialidadRequerida().getId();
+        Double targetLat = sol.getLatitudServicio() != null ? sol.getLatitudServicio()
+                : (sol.getCliente() != null ? sol.getCliente().getLatitud() : null);
+        Double targetLng = sol.getLongitudServicio() != null ? sol.getLongitudServicio()
+                : (sol.getCliente() != null ? sol.getCliente().getLongitud() : null);
+
+        if (targetLat != null && targetLng != null) {
+            List<Tecnico> cercanos = tecnicoRepository.findDisponiblesOrdenadosPorCercania(
+                    espId, EstadoTecnico.DISPONIBLE.name(), targetLat, targetLng);
+            if (!cercanos.isEmpty()) {
+                return asignarTecnico(sol, cercanos.get(0));
+            }
+        }
+
         String distrito = sol.getDistrito() != null ? sol.getDistrito().getNombre() : "";
 
         List<Tecnico> candidatos = tecnicoRepository.findByEspecialidadIdAndDistritoAndEstado(
@@ -304,6 +323,11 @@ public class SolicitudService {
 
         sol.setTecnicoAsignado(nuevoTecnico);
         sol.setFechaAsignacion(LocalDateTime.now());
+        if (sol.getTracking() != null) {
+            sol.getTracking().setProLat(null);
+            sol.getTracking().setProLng(null);
+            sol.getTracking().setUltimaActualizacion(null);
+        }
         return toResponse(solicitudRepository.save(sol));
     }
 
@@ -325,6 +349,11 @@ public class SolicitudService {
         }
         sol.setDiagnostico(diagnostico);
         sol.setEstado(EstadoSolicitud.EN_PROCESO);
+        if (sol.getTracking() != null) {
+            sol.getTracking().setProLat(null);
+            sol.getTracking().setProLng(null);
+            sol.getTracking().setUltimaActualizacion(null);
+        }
         return toResponse(solicitudRepository.save(sol));
     }
 
@@ -347,6 +376,11 @@ public class SolicitudService {
         tecnico.setServiciosCompletados(tecnico.getServiciosCompletados() + 1);
         tecnicoRepository.save(tecnico);
 
+        if (sol.getTracking() != null) {
+            sol.getTracking().setProLat(null);
+            sol.getTracking().setProLng(null);
+            sol.getTracking().setUltimaActualizacion(null);
+        }
         return toResponse(solicitudRepository.save(sol));
     }
 
@@ -399,6 +433,11 @@ public class SolicitudService {
             tecnico.setEstado(EstadoTecnico.DISPONIBLE);
             tecnico.setAvailableNow(true);
             tecnicoRepository.save(tecnico);
+        }
+        if (sol.getTracking() != null) {
+            sol.getTracking().setProLat(null);
+            sol.getTracking().setProLng(null);
+            sol.getTracking().setUltimaActualizacion(null);
         }
         return toResponse(solicitudRepository.save(sol));
     }
@@ -522,15 +561,23 @@ public class SolicitudService {
         sol.setFechaAsignacion(LocalDateTime.now());
         tecnico.setEstado(EstadoTecnico.OCUPADO);
         tecnicoRepository.save(tecnico);
+        if (sol.getTracking() != null) {
+            sol.getTracking().setProLat(null);
+            sol.getTracking().setProLng(null);
+            sol.getTracking().setUltimaActualizacion(null);
+        }
         return toResponse(solicitudRepository.save(sol));
     }
 
     public SolicitudDTO.Response toResponse(SolicitudServicio s) {
         com.servicehub.model.TrackingServicio tr = s.getTracking();
         com.servicehub.model.PagoServicio pg = s.getPago();
+        boolean exponerUbicacionPro = s.getEstado() == EstadoSolicitud.EN_CAMINO;
         return SolicitudDTO.Response.builder()
                 .id(s.getId()).titulo(s.getTitulo()).descripcion(s.getDescripcion())
                 .direccionServicio(s.getDireccionServicio())
+                .latitudServicio(s.getLatitudServicio())
+                .longitudServicio(s.getLongitudServicio())
                 .distrito(s.getDistrito() != null ? s.getDistrito().getNombre() : null)
                 .ciudad(s.getDistrito() != null ? s.getDistrito().getZona() : null)
                 .prioridad(s.getPrioridad()).estado(s.getEstado())
@@ -559,15 +606,22 @@ public class SolicitudService {
                 .tasaComision(pg != null ? pg.getTasaComision() : 12.0)
                 .codigoVerificacion(s.getCodigoVerificacion())
                 .notasEjecucion(s.getNotasEjecucion())
-                .coordClienteX(tr != null ? tr.getCoordClienteX() : 45.0)
-                .coordClienteY(tr != null ? tr.getCoordClienteY() : 63.0)
-                .coordProX(tr != null ? tr.getCoordProX() : 42.0)
-                .coordProY(tr != null ? tr.getCoordProY() : 58.0)
+                .clienteLat(tr != null && tr.getClienteLat() != null ? tr.getClienteLat()
+                        : (s.getLatitudServicio() != null ? s.getLatitudServicio() : -12.1244))
+                .clienteLng(tr != null && tr.getClienteLng() != null ? tr.getClienteLng()
+                        : (s.getLongitudServicio() != null ? s.getLongitudServicio() : -77.0295))
+                .proLat(exponerUbicacionPro && tr != null ? tr.getProLat() : null)
+                .proLng(exponerUbicacionPro && tr != null ? tr.getProLng() : null)
                 .progresoRuta(tr != null ? tr.getProgresoRuta() : 0)
                 .etaMinutos(tr != null ? tr.getEtaMinutos() : 0)
                 .metodoPago(pg != null ? pg.getMetodoPago() : null)
                 .fechaPago(pg != null ? pg.getFechaPago() : null)
                 .numeroRecibo(pg != null ? pg.getNumeroRecibo() : null)
+                .estadoPago(pg != null && pg.getEstadoPago() != null ? pg.getEstadoPago().name() : null)
+                .proveedorPago(pg != null ? pg.getProveedor() : null)
+                .montoRetenido(pg != null ? pg.getMontoRetenido() : 0.0)
+                .montoReembolsado(pg != null ? pg.getMontoReembolsado() : 0.0)
+                .fechaLiberacion(pg != null ? pg.getFechaLiberacion() : null)
                 .build();
     }
 

@@ -2,6 +2,8 @@ package com.servicehub.dto;
 
 import com.servicehub.model.EstadoSolicitud;
 import com.servicehub.model.Prioridad;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -32,6 +34,12 @@ public class SolicitudDTO {
         private String descripcion;
         @NotBlank
         private String direccionServicio;
+        @DecimalMin(value = "-90.0", message = "La latitud del servicio debe estar entre -90 y 90")
+        @DecimalMax(value = "90.0", message = "La latitud del servicio debe estar entre -90 y 90")
+        private Double latitudServicio;
+        @DecimalMin(value = "-180.0", message = "La longitud del servicio debe estar entre -180 y 180")
+        @DecimalMax(value = "180.0", message = "La longitud del servicio debe estar entre -180 y 180")
+        private Double longitudServicio;
         @NotBlank
         private String distrito;
         @NotNull
@@ -60,6 +68,8 @@ public class SolicitudDTO {
         private String titulo;
         private String descripcion;
         private String direccionServicio;
+        private Double latitudServicio;
+        private Double longitudServicio;
         private String distrito;
         private String ciudad;
         private Prioridad prioridad;
@@ -90,15 +100,20 @@ public class SolicitudDTO {
         private Double tasaComision;
         private String codigoVerificacion;
         private String notasEjecucion;
-        private Double coordClienteX;
-        private Double coordClienteY;
-        private Double coordProX;
-        private Double coordProY;
+        private Double clienteLat;
+        private Double clienteLng;
+        private Double proLat;
+        private Double proLng;
         private Integer progresoRuta;
         private Integer etaMinutos;
         private String metodoPago;
         private LocalDateTime fechaPago;
         private String numeroRecibo;
+        private String estadoPago;
+        private String proveedorPago;
+        private Double montoRetenido;
+        private Double montoReembolsado;
+        private LocalDateTime fechaLiberacion;
     }
 
     /** Datos para asignación manual de un técnico a una solicitud. */

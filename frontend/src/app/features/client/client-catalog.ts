@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HERO_BANNER_IMAGE } from '../../core/models/servicehub.models';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
+import { CatalogMap } from '../../shared/catalog-map/catalog-map';
 
 @Component({
   selector: 'app-client-catalog',
-  imports: [RouterLink, AppIcon],
+  imports: [RouterLink, AppIcon, CatalogMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './client-catalog.scss',
   template: `
@@ -231,21 +232,38 @@ import { AppIcon } from '../../shared/icon/icon';
         </div>
       </div>
 
-      <!-- Results count -->
-      <div class="flex items-center justify-between text-sm">
+      <!-- Results count + Map toggle -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
         <p class="text-zinc-600">
           Mostrando <span class="font-bold text-zinc-900 font-mono-tabular">{{ store.filteredProfessionals().length }}</span> profesionales disponibles
         </p>
-        @if (hasActiveFilters()) {
+        <div class="flex items-center gap-3">
           <button
             type="button"
-            (click)="store.resetCatalogFilters()"
-            class="text-xs font-semibold text-orange-700 hover:underline"
+            (click)="showCatalogMap.set(!showCatalogMap())"
+            class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50 inline-flex items-center gap-1.5 cursor-pointer"
           >
-            Restablecer filtros
+            <app-icon name="map-pin" [size]="14" customClass="text-orange-600" />
+            <span>{{ showCatalogMap() ? 'Ocultar mapa' : 'Ver mapa' }}</span>
           </button>
-        }
+          @if (hasActiveFilters()) {
+            <button
+              type="button"
+              (click)="store.resetCatalogFilters()"
+              class="text-xs font-semibold text-orange-700 hover:underline"
+            >
+              Restablecer filtros
+            </button>
+          }
+        </div>
       </div>
+
+      @if (showCatalogMap() && store.filteredProfessionals().length > 0) {
+        <app-catalog-map
+          [professionals]="store.filteredProfessionals()"
+          [clientOrigin]="store.activeClient()?.location ?? null"
+        />
+      }
 
       <!-- Loading state -->
       @if (store.isLoadingCatalog()) {
@@ -361,6 +379,7 @@ import { AppIcon } from '../../shared/icon/icon';
 export class ClientCatalog {
   readonly store = inject(ServiceHubStore);
   readonly heroImg = HERO_BANNER_IMAGE;
+  readonly showCatalogMap = signal(true);
 
   isFav(proId: string): boolean {
     return this.store.activeClient()?.favoriteProIds.includes(proId) ?? false;

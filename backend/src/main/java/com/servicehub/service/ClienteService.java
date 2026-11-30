@@ -107,6 +107,8 @@ public class ClienteService {
         cliente.setTelefono(dto.getTelefono());
         cliente.setDireccion(dto.getDireccion());
         cliente.setDistrito(resolverDistrito(dto.getDistrito()));
+        if (dto.getLatitud() != null) cliente.setLatitud(dto.getLatitud());
+        if (dto.getLongitud() != null) cliente.setLongitud(dto.getLongitud());
         return toDTO(clienteRepository.save(cliente));
     }
 
@@ -184,8 +186,8 @@ public class ClienteService {
                 .accountStatus(c.getAccountStatus())
                 .calificacion(c.getCalificacion())
                 .reviewCount(c.getReviewCount())
-                .coordX(c.getCoordX())
-                .coordY(c.getCoordY())
+                .latitud(c.getLatitud())
+                .longitud(c.getLongitud())
                 .emailVerified(c.isEmailVerified())
                 .phoneVerified(c.isPhoneVerified())
                 .joinedAt(c.getJoinedAt())
@@ -199,6 +201,7 @@ public class ClienteService {
                 .nombre(dto.getNombre()).apellido(dto.getApellido())
                 .dni(dto.getDni()).email(dto.getEmail()).telefono(dto.getTelefono())
                 .direccion(dto.getDireccion()).distrito(resolverDistrito(dto.getDistrito()))
+                .latitud(dto.getLatitud()).longitud(dto.getLongitud())
                 .activo(true)
                 .build();
     }

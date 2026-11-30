@@ -1,5 +1,7 @@
 package com.servicehub.dto;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -52,8 +54,12 @@ public class ClienteDTO {
     private String accountStatus;
     private Double calificacion;
     private Integer reviewCount;
-    private Double coordX;
-    private Double coordY;
+    @DecimalMin(value = "-90.0", message = "La latitud debe estar entre -90 y 90")
+    @DecimalMax(value = "90.0", message = "La latitud debe estar entre -90 y 90")
+    private Double latitud;
+    @DecimalMin(value = "-180.0", message = "La longitud debe estar entre -180 y 180")
+    @DecimalMax(value = "180.0", message = "La longitud debe estar entre -180 y 180")
+    private Double longitud;
     private boolean emailVerified;
     private boolean phoneVerified;
     private String joinedAt;

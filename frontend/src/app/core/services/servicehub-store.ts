@@ -1,6 +1,13 @@
 import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { ApiService, BackendClienteDTO, BackendSolicitudResponse, BackendTecnicoDTO } from './api.service';
+import {
+  ApiService,
+  BackendBankAccount,
+  BackendClienteDTO,
+  BackendSolicitudResponse,
+  BackendTecnicoDTO,
+  BackendWithdrawalRequest,
+} from './api.service';
 import { WsService } from './ws.service';
 import { TOKEN_STORAGE_KEY } from '../interceptors/auth.interceptor';
 import {
@@ -11,8 +18,9 @@ import {
   ClientProfile,
   ClientReport,
   ContractStatus,
+  DEFAULT_LIMA_CENTER,
   DisputeCase,
-  MapCoordinate,
+  GeoPoint,
   PaymentMethod,
   PlatformConfig,
   ProApprovalStatus,
@@ -32,7 +40,6 @@ import {
   canTransitionStatus,
   filterAndSortProfessionals,
   getStatusLabel,
-  interpolateCoordinate,
   recalculateAverageRating,
   recalculateRecommendRate,
 } from '../logic/contract-rules';
@@ -181,7 +188,7 @@ export class ServiceHubStore {
   );
 
   readonly filteredProfessionals = computed(() => {
-    const clientLoc = this.activeClient()?.location ?? { x: 45, y: 63 };
+    const clientLoc = this.activeClient()?.location ?? DEFAULT_LIMA_CENTER;
     const filters = this.catalogFilters();
     const cityDistricts =
       filters.city && filters.city !== 'Todas'
@@ -212,7 +219,18 @@ export class ServiceHubStore {
     );
   });
 
+  readonly proWalletAvailableBackend = signal<number | null>(null);
+  readonly proWalletHeld = signal<number>(0);
+  readonly proWalletInWithdrawal = signal<number>(0);
+  readonly proMinWithdrawal = signal<number>(20);
+  readonly proBankAccounts = signal<BackendBankAccount[]>([]);
+  readonly proWithdrawals = signal<BackendWithdrawalRequest[]>([]);
+
   readonly proWalletBalance = computed(() => {
+    const backendAvail = this.proWalletAvailableBackend();
+    if (backendAvail !== null) {
+      return Math.round(backendAvail * 100) / 100;
+    }
     const proId = this.activePro()?.id ?? this.activeProId();
     const total = this.walletTransactions()
       .filter((w) => w.proId === proId)
@@ -430,6 +448,39 @@ export class ServiceHubStore {
     });
   }
 
+  private getStoredToken(): string | null {
+    if (!isPlatformBrowser(this.platformId)) return null;
+    try {
+      return typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function'
+        ? localStorage.getItem(TOKEN_STORAGE_KEY)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private setStoredToken(token: string): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      }
+    } catch {
+      // Ignore storage access errors in restricted environments
+    }
+  }
+
+  private clearStoredToken(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      if (typeof localStorage !== 'undefined' && typeof localStorage.removeItem === 'function') {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage access errors in restricted environments
+    }
+  }
+
   private bootstrapFromBackend(): void {
     this.subscribeToRealtimeSolicitudes();
 
@@ -444,7 +495,7 @@ export class ServiceHubStore {
       });
     }
 
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    const token = this.getStoredToken();
     if (token) {
       this.api.me().subscribe({
         next: (resp) => {
@@ -572,7 +623,10 @@ export class ServiceHubStore {
       city: cli.ciudad || (cli.distrito ? this.getCityForDistrict(cli.distrito) : 'Lima'),
       district: cli.distrito ?? 'Miraflores',
       address: cli.direccion ?? '',
-      location: { x: 45, y: 63 },
+      location: {
+        lat: cli.latitud ?? DEFAULT_LIMA_CENTER.lat,
+        lng: cli.longitud ?? DEFAULT_LIMA_CENTER.lng,
+      },
       rating: cli.calificacion ?? 5.0,
       reviewCount: cli.reviewCount ?? 0,
       contractsCount: 0,
@@ -877,6 +931,16 @@ export class ServiceHubStore {
           status: tx.status,
         }));
         this.walletTransactions.set(mapped);
+        this.proWalletAvailableBackend.set(
+          Number(resp.disponible ?? resp.balance ?? 0),
+        );
+        this.proWalletHeld.set(Number(resp.retenido ?? 0));
+        this.proWalletInWithdrawal.set(Number(resp.enRetiro ?? 0));
+        if (resp.minWithdrawalAmount != null) {
+          this.proMinWithdrawal.set(Number(resp.minWithdrawalAmount));
+        }
+        this.proBankAccounts.set(resp.bankAccounts ?? []);
+        this.proWithdrawals.set(resp.withdrawals ?? []);
       },
       error: () => {
         // Ignorar si no hay sesión técnica activa
@@ -944,7 +1008,10 @@ export class ServiceHubStore {
       address: t.direccion ?? '',
       username: t.username,
       dni: t.dni,
-      location: { x: t.coordX ?? 45, y: t.coordY ?? 55 },
+      location: {
+        lat: t.latitud ?? DEFAULT_LIMA_CENTER.lat,
+        lng: t.longitud ?? DEFAULT_LIMA_CENTER.lng,
+      },
       bio: t.bio ?? 'Profesional verificado en ServiceHub.',
       schedule: t.horario ?? 'Lun a Sáb · 08:00 - 19:00',
       documents: {
@@ -1005,8 +1072,12 @@ export class ServiceHubStore {
       description: s.descripcion,
       district: s.distrito,
       address: s.direccionServicio,
-      clientLocation: { x: s.coordClienteX ?? 45, y: s.coordClienteY ?? 63 },
-      proCurrentLocation: { x: s.coordProX ?? 42, y: s.coordProY ?? 58 },
+      clientLocation: {
+        lat: s.clienteLat ?? s.latitudServicio ?? DEFAULT_LIMA_CENTER.lat,
+        lng: s.clienteLng ?? s.longitudServicio ?? DEFAULT_LIMA_CENTER.lng,
+      },
+      proCurrentLocation:
+        s.proLat != null && s.proLng != null ? { lat: s.proLat, lng: s.proLng } : null,
       routeProgress: s.progresoRuta ?? 0,
       etaMinutes: s.etaMinutos ?? 0,
       scheduledDate: s.fechaProgramada ?? '2026-11-18',
@@ -1031,6 +1102,11 @@ export class ServiceHubStore {
       paymentMethod: s.metodoPago as PaymentMethod | undefined,
       paidAt: s.fechaPago,
       receiptNumber: s.numeroRecibo,
+      paymentStatus: s.estadoPago,
+      paymentProvider: s.proveedorPago,
+      heldAmount: s.montoRetenido ?? 0,
+      refundedAmount: s.montoReembolsado ?? 0,
+      releasedAt: s.fechaLiberacion,
       timeline: [],
       createdAt: s.fechaSolicitud,
     };
@@ -1050,7 +1126,7 @@ export class ServiceHubStore {
       phone: payload.phone,
       district: payload.district,
       address: payload.address,
-      location: { x: 46, y: 58 },
+      location: { ...DEFAULT_LIMA_CENTER },
       rating: 5.0,
       reviewCount: 0,
       contractsCount: 0,
@@ -1103,7 +1179,7 @@ export class ServiceHubStore {
       baseRate: payload.baseRate,
       coverageDistricts: [payload.primaryDistrict, 'Miraflores'],
       primaryDistrict: payload.primaryDistrict,
-      location: { x: 41, y: 55 },
+      location: { ...DEFAULT_LIMA_CENTER },
       bio: payload.bio,
       schedule: 'Lun a Sáb · 08:00 - 19:00',
       documents: {
@@ -1195,7 +1271,7 @@ export class ServiceHubStore {
       description: string;
       district: string;
       address: string;
-      clientLocation: MapCoordinate;
+      clientLocation: GeoPoint;
       scheduledDate: string;
       scheduledTime: string;
       urgency: UrgencyLevel;
@@ -1268,6 +1344,8 @@ export class ServiceHubStore {
         titulo: payload.title.trim(),
         descripcion: payload.description.trim(),
         direccionServicio: payload.address.trim(),
+        latitudServicio: payload.clientLocation.lat,
+        longitudServicio: payload.clientLocation.lng,
         distrito: payload.district,
         prioridad: prioridadMap[payload.urgency] ?? 'MEDIA',
         especialidadRequeridaId: especialidadId,
@@ -1558,11 +1636,6 @@ export class ServiceHubStore {
   startTechnicianRoute(contractId: string): void {
     const contract = this.contracts().find((c) => c.id === contractId);
     if (!contract || !canTransitionStatus(contract.status, 'en_camino')) return;
-    const pro = this.professionals().find((p) => p.id === contract.proId);
-    const origin = pro?.location ?? contract.proCurrentLocation;
-    const distance = calculateDistanceKm(origin, contract.clientLocation);
-    const nextProgress = 30;
-    const nextCoord = interpolateCoordinate(origin, contract.clientLocation, nextProgress);
 
     this.contracts.update((list) =>
       list.map((c) => {
@@ -1570,9 +1643,9 @@ export class ServiceHubStore {
         return {
           ...c,
           status: 'en_camino',
-          routeProgress: nextProgress,
-          proCurrentLocation: nextCoord,
-          etaMinutes: calculateEtaMinutes(distance, nextProgress),
+          routeProgress: 0,
+          proCurrentLocation: null,
+          etaMinutes: 0,
           timeline: [
             ...c.timeline,
             {
@@ -1589,7 +1662,10 @@ export class ServiceHubStore {
 
     const numericId = this.hasBackendAuth(contractId);
     if (numericId !== null) {
-      this.api.startRoute(numericId).subscribe({ error: () => {} });
+      this.api.startRoute(numericId).subscribe({
+        next: (resp) => this.applyRealtimeSolicitudUpdate(resp),
+        error: () => {},
+      });
     }
 
     this.pushNotification(
@@ -1599,49 +1675,78 @@ export class ServiceHubStore {
       'camino',
       contractId,
     );
-    this.pushToast('success', 'Ruta iniciada. El cliente ya ve tu avance en el mapa.');
+    this.pushToast('success', 'Ruta iniciada. Activa el GPS para compartir tu avance real con el cliente.');
   }
 
-  advanceTechnicianRoute(contractId: string, progressTarget?: number): void {
+  sendTechnicianLocation(
+    contractId: string,
+    lat: number,
+    lng: number,
+    callbacks?: { onSuccess?: (resp: BackendSolicitudResponse) => void; onError?: (msg: string) => void },
+  ): void {
     const contract = this.contracts().find((c) => c.id === contractId);
     if (!contract || contract.status !== 'en_camino') return;
-    const pro = this.professionals().find((p) => p.id === contract.proId);
-    const origin = pro?.location ?? { x: 40, y: 50 };
-    const nextProgress = Math.min(100, progressTarget ?? contract.routeProgress + 35);
-    const distance = calculateDistanceKm(origin, contract.clientLocation);
-    const nextCoord = interpolateCoordinate(origin, contract.clientLocation, nextProgress);
-    const eta = calculateEtaMinutes(distance, nextProgress);
-
-    this.contracts.update((list) =>
-      list.map((c) =>
-        c.id === contractId
-          ? {
-              ...c,
-              routeProgress: nextProgress,
-              proCurrentLocation: nextCoord,
-              etaMinutes: eta,
-            }
-          : c,
-      ),
-    );
 
     const numericId = this.hasBackendAuth(contractId);
-    if (numericId !== null) {
-      this.api
-        .updateLocation(numericId, nextProgress, eta, nextCoord.x, nextCoord.y)
-        .subscribe({ error: () => {} });
-    }
+    if (numericId === null) return;
 
-    if (nextProgress >= 100) {
-      this.pushNotification(
-        'cliente',
-        'El técnico llegó a tu domicilio',
-        `${contract.proName} está en la puerta. Comparte el código ${contract.verificationCode} para iniciar.`,
-        'camino',
-        contractId,
+    const wasArrived = contract.routeProgress >= 100;
+    this.api.updateLocation(numericId, lat, lng).subscribe({
+      next: (resp) => {
+        const mapped = this.mapBackendContract(resp);
+        this.contracts.update((list) =>
+          list.map((c) =>
+            c.id === contractId
+              ? {
+                  ...c,
+                  routeProgress: mapped.routeProgress,
+                  proCurrentLocation: mapped.proCurrentLocation,
+                  etaMinutes: mapped.etaMinutes,
+                }
+              : c,
+          ),
+        );
+        if (!wasArrived && mapped.routeProgress >= 100) {
+          this.pushNotification(
+            'cliente',
+            'El técnico llegó a tu domicilio',
+            `${contract.proName} está en la puerta. Comparte el código ${contract.verificationCode} para iniciar.`,
+            'camino',
+            contractId,
+          );
+          this.pushToast('info', 'Llegada detectada (< 50 m). Solicita el código de verificación al cliente.');
+        }
+        callbacks?.onSuccess?.(resp);
+      },
+      error: (err) => {
+        const msg = err?.error?.message || 'No se pudo actualizar la ubicación GPS.';
+        callbacks?.onError?.(msg);
+      },
+    });
+  }
+
+  subscribeToContractTracking(contractId: string): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const numericId = Number(contractId);
+    if (!Number.isFinite(numericId) || numericId <= 0) return;
+    this.ws.subscribe(`/topic/contratos/${numericId}/tracking`, (payload: unknown) => {
+      const resp = payload as BackendSolicitudResponse;
+      if (!resp || !resp.id) return;
+      const mapped = this.mapBackendContract(resp);
+      this.contracts.update((list) =>
+        list.map((c) =>
+          c.id === mapped.id
+            ? {
+                ...c,
+                status: mapped.status,
+                routeProgress: mapped.routeProgress,
+                etaMinutes: mapped.etaMinutes,
+                proCurrentLocation: mapped.proCurrentLocation,
+              }
+            : c,
+        ),
       );
-      this.pushToast('info', 'Llegada registrada. Cliente notificado con código de verificación.');
-    }
+    });
   }
 
   startExecution(contractId: string, enteredCode?: string): boolean {
@@ -1666,7 +1771,7 @@ export class ServiceHubStore {
           ...c,
           status: 'en_ejecucion',
           routeProgress: 100,
-          proCurrentLocation: { ...c.clientLocation },
+          proCurrentLocation: null,
           etaMinutes: 0,
           timeline: [
             ...c.timeline,
@@ -2012,6 +2117,9 @@ export class ServiceHubStore {
     contractId: string,
     payload: {
       paymentMethod: PaymentMethod;
+      paymentToken?: string;
+      idempotencyKey?: string;
+      email?: string;
       rating: number;
       comment: string;
       tags: string[];
@@ -2048,7 +2156,14 @@ export class ServiceHubStore {
 
     const numericId = this.hasBackendAuth(contractId);
     if (numericId !== null) {
-      this.api.payContract(numericId, payload.paymentMethod).subscribe({
+      this.api
+        .payContract(numericId, {
+          paymentMethod: payload.paymentMethod,
+          paymentToken: payload.paymentToken,
+          idempotencyKey: payload.idempotencyKey,
+          email: payload.email,
+        })
+        .subscribe({
         next: (paidResp) => {
           const paidMapped = this.mapBackendContract(paidResp);
           this.contracts.update((list) =>
@@ -2072,7 +2187,7 @@ export class ServiceHubStore {
             });
         },
         error: (err) => {
-          const msg = err?.error?.message || 'No se pudo registrar el pago. Inténtalo nuevamente.';
+          const msg = err?.error?.error || err?.error?.message || 'No se pudo registrar el pago. Inténtalo nuevamente.';
           this.pushToast('error', msg);
           this.syncContractsFromBackend();
         },
@@ -2299,21 +2414,52 @@ export class ServiceHubStore {
     this.pushToast('success', 'Trabajo agregado a tu galería de portafolio.');
   }
 
-  withdrawFromWallet(amount: number, accountAlias: string): boolean {
-    if (!Number.isFinite(amount) || amount <= 0 || amount > this.proWalletBalance()) {
-      this.pushToast('error', 'Monto inválido o saldo insuficiente para retiro.');
+  registerBankAccount(
+    payload: {
+      banco: string;
+      tipoCuenta: string;
+      numeroCuenta: string;
+      titular: string;
+      documentoTitular: string;
+    },
+    onDone?: (ok: boolean, errorMessage?: string) => void,
+  ): void {
+    this.api.registerBankAccount(payload).subscribe({
+      next: () => {
+        this.syncWalletFromBackend();
+        this.pushToast('success', 'Cuenta bancaria verificada y registrada con cifrado seguro.');
+        onDone?.(true);
+      },
+      error: (err) => {
+        const msg = err?.error?.message || err?.error?.error || 'No se pudo registrar la cuenta bancaria.';
+        this.pushToast('error', msg);
+        onDone?.(false, msg);
+      },
+    });
+  }
+
+  withdrawFromWallet(amount: number, accountAlias?: string, cuentaBancariaId?: number): boolean {
+    const minAmount = this.proMinWithdrawal();
+    if (!Number.isFinite(amount) || amount < minAmount || amount > this.proWalletBalance()) {
+      this.pushToast(
+        'error',
+        `Monto inválido (mín. S/ ${minAmount.toFixed(2)}) o saldo disponible insuficiente.`,
+      );
       return false;
     }
 
     const hasToken = isPlatformBrowser(this.platformId) && !!localStorage.getItem(TOKEN_STORAGE_KEY);
     if (hasToken) {
-      this.api.withdrawWallet(amount, accountAlias).subscribe({
+      this.api.withdrawWallet(amount, accountAlias, cuentaBancariaId).subscribe({
         next: () => {
           this.syncWalletFromBackend();
-          this.pushToast('success', `Retiro de S/ ${amount.toFixed(2)} procesado.`);
+          this.pushToast(
+            'success',
+            `Solicitud de retiro de S/ ${amount.toFixed(2)} registrada. Saldo reservado mientras se procesa.`,
+          );
         },
         error: (err) => {
-          const msg = err?.error?.message || 'No se pudo procesar el retiro.';
+          const msg = err?.error?.message || err?.error?.error || 'No se pudo procesar el retiro.';
           this.pushToast('error', msg);
         },
       });
@@ -2325,17 +2471,17 @@ export class ServiceHubStore {
       {
         id: `wt-${Date.now()}`,
         proId,
-        type: 'retiro',
-        description: `Retiro a ${accountAlias}`,
+        type: 'retiro_pendiente',
+        description: `Solicitud de retiro a ${accountAlias || 'cuenta bancaria'}`,
         grossAmount: -amount,
         commissionAmount: 0,
         netAmount: -amount,
         date: new Date().toISOString().slice(0, 10),
-        status: 'completado',
+        status: 'pendiente',
       },
       ...list,
     ]);
-    this.pushToast('success', `Retiro de S/ ${amount.toFixed(2)} procesado.`);
+    this.pushToast('success', `Solicitud de retiro de S/ ${amount.toFixed(2)} registrada.`);
     return true;
   }
 
@@ -2672,12 +2818,29 @@ export class ServiceHubStore {
     );
   }
 
+  confirmEscrowRelease(contractId: string): void {
+    const numericId = this.hasBackendAuth(contractId);
+    if (numericId === null) return;
+    this.api.confirmEscrowRelease(numericId).subscribe({
+      next: (resp) => {
+        const mapped = this.mapBackendContract(resp);
+        this.contracts.update((list) =>
+          list.map((c) => (c.id === mapped.id ? { ...c, ...mapped } : c)),
+        );
+        this.pushToast('success', 'Conformidad confirmada: los fondos fueron liberados al técnico.');
+      },
+      error: (err) => {
+        this.pushToast('error', err?.error?.error || 'No se pudieron liberar los fondos.');
+      },
+    });
+  }
+
   getStatusText(status: ContractStatus): string {
     return getStatusLabel(status);
   }
 
   getDistanceForPro(pro: ProfessionalProfile): number {
-    const origin = this.activeClient()?.location ?? { x: 45, y: 63 };
+    const origin = this.activeClient()?.location ?? DEFAULT_LIMA_CENTER;
     return calculateDistanceKm(origin, pro.location);
   }
 

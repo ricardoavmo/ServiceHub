@@ -81,10 +81,10 @@ public class Cliente {
         private Integer reviewCount = 0;
 
         @Builder.Default
-        private Double coordX = 46.0;
+        private Double latitud = -12.1181;
 
         @Builder.Default
-        private Double coordY = 58.0;
+        private Double longitud = -77.0282;
 
         @Builder.Default
         private boolean emailVerified = true;

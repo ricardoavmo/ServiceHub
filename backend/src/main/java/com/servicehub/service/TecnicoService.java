@@ -122,8 +122,8 @@ public class TecnicoService {
         if (dto.getTarifaBase() != null) tecnico.setTarifaBase(dto.getTarifaBase());
         if (dto.getAniosExperiencia() != null) tecnico.setAniosExperiencia(dto.getAniosExperiencia());
         if (dto.getAvatarUrl() != null) tecnico.setAvatarUrl(dto.getAvatarUrl());
-        if (dto.getCoordX() != null) tecnico.setCoordX(dto.getCoordX());
-        if (dto.getCoordY() != null) tecnico.setCoordY(dto.getCoordY());
+        if (dto.getLatitud() != null) tecnico.setLatitud(dto.getLatitud());
+        if (dto.getLongitud() != null) tecnico.setLongitud(dto.getLongitud());
         if (dto.getCoverageDistricts() != null) {
             tecnico.getDistritosCobertura().clear();
             dto.getCoverageDistricts().forEach(dName -> {
@@ -267,7 +267,7 @@ public class TecnicoService {
                 .aniosExperiencia(t.getAniosExperiencia()).tarifaBase(t.getTarifaBase())
                 .horario(t.getHorario()).coverageDistricts(distritos)
                 .especialidadesAdicionales(extraEsp)
-                .coordX(t.getCoordX()).coordY(t.getCoordY())
+                .latitud(t.getLatitud()).longitud(t.getLongitud())
                 .verificadoPorHub(t.isVerificadoPorHub())
                 .porcentajeRecomendacion(t.getPorcentajeRecomendacion())
                 .availableNow(t.isAvailableNow())

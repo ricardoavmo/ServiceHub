@@ -2,62 +2,63 @@ package com.servicehub.controller;
 
 import com.servicehub.exception.ResourceNotFoundException;
 import com.servicehub.model.Tecnico;
-import com.servicehub.model.TransaccionBilletera;
 import com.servicehub.model.Usuario;
-import com.servicehub.repository.TransaccionBilleteraRepository;
 import com.servicehub.repository.UsuarioRepository;
+import com.servicehub.service.RetiroBilleteraService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
-import java.util.List;
 import java.util.Map;
 
-/** Controlador REST para la billetera del técnico: movimientos, saldo neto y retiros. */
+/** Controlador REST para la billetera del técnico: saldos (disponible/retenido/en retiro), cuentas cifradas y retiros. */
 @RestController
 @RequestMapping("/api/billetera")
 @RequiredArgsConstructor
 public class BilleteraController {
 
-    private final TransaccionBilleteraRepository billeteraRepo;
+    private final RetiroBilleteraService retiroService;
     private final UsuarioRepository usuarioRepository;
 
     @GetMapping("/mis-movimientos")
     @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
-    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> misMovimientos(Authentication auth) {
         Tecnico tecnico = resolverTecnico(auth);
-        List<TransaccionBilletera> lista = billeteraRepo.findByTecnicoIdOrderByIdDesc(tecnico.getId());
-        double balance = Math.round(lista.stream().mapToDouble(TransaccionBilletera::getNetAmount).sum() * 100.0) / 100.0;
-        return ResponseEntity.ok(Map.of("balance", balance, "transactions", lista));
+        return ResponseEntity.ok(retiroService.obtenerResumenBilletera(tecnico.getId()));
+    }
+
+    @PostMapping("/cuentas")
+    @PreAuthorize("hasRole('TECNICO')")
+    public ResponseEntity<Map<String, Object>> registrarCuenta(
+            @RequestBody CuentaBancariaRequest req,
+            Authentication auth) {
+        Tecnico tecnico = resolverTecnico(auth);
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                retiroService.registrarCuentaBancaria(
+                        tecnico.getId(),
+                        req.getBanco(),
+                        req.getTipoCuenta(),
+                        req.getNumeroCuenta(),
+                        req.getTitular(),
+                        req.getDocumentoTitular(),
+                        auth.getName()));
     }
 
     @PostMapping("/retirar")
     @PreAuthorize("hasRole('TECNICO')")
-    @Transactional
-    public ResponseEntity<TransaccionBilletera> retirar(@RequestBody RetiroRequest req, Authentication auth) {
+    public ResponseEntity<Map<String, Object>> retirar(@RequestBody RetiroRequest req, Authentication auth) {
         Tecnico tecnico = resolverTecnico(auth);
-        List<TransaccionBilletera> lista = billeteraRepo.findByTecnicoIdOrderByIdDesc(tecnico.getId());
-        double balance = lista.stream().mapToDouble(TransaccionBilletera::getNetAmount).sum();
-        if (req.getAmount() == null || req.getAmount() <= 0 || req.getAmount() > balance) {
-            throw new IllegalArgumentException("Monto de retiro inválido o saldo insuficiente");
-        }
-        TransaccionBilletera tx = billeteraRepo.save(TransaccionBilletera.builder()
-                .tecnico(tecnico)
-                .type("retiro")
-                .description("Retiro a " + (req.getAccountAlias() != null ? req.getAccountAlias() : "Cuenta bancaria"))
-                .grossAmount(-req.getAmount())
-                .commissionAmount(0.0)
-                .netAmount(-req.getAmount())
-                .date(LocalDate.now().toString())
-                .status("completado")
-                .build());
-        return ResponseEntity.ok(tx);
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                retiroService.solicitarRetiro(
+                        tecnico.getId(),
+                        req.getAmount(),
+                        req.getCuentaBancariaId(),
+                        req.getAccountAlias(),
+                        auth.getName()));
     }
 
     private Tecnico resolverTecnico(Authentication auth) {
@@ -70,8 +71,18 @@ public class BilleteraController {
     }
 
     @Data
+    public static class CuentaBancariaRequest {
+        private String banco;
+        private String tipoCuenta;
+        private String numeroCuenta;
+        private String titular;
+        private String documentoTitular;
+    }
+
+    @Data
     public static class RetiroRequest {
         private Double amount;
+        private Long cuentaBancariaId;
         private String accountAlias;
     }
 }

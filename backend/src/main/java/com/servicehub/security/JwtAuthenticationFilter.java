@@ -1,5 +1,6 @@
 package com.servicehub.security;
 
+import com.servicehub.model.Usuario;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -16,6 +17,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.Date;
 
 /** Filtro que intercepta cada petición HTTP, extrae el token Bearer y valida la autenticación. */
 @Component
@@ -50,7 +54,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
 
-                if (jwtService.isTokenValid(jwt, userDetails) && userDetails.isEnabled()) {
+                if (jwtService.isTokenValid(jwt, userDetails) && userDetails.isEnabled()
+                        && !isIssuedBeforePasswordChange(jwt, userDetails)) {
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                             userDetails,
                             null,
@@ -67,5 +72,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isIssuedBeforePasswordChange(String jwt, UserDetails userDetails) {
+        if (!(userDetails instanceof Usuario usuario) || usuario.getPasswordChangedAt() == null) {
+            return false;
+        }
+        Date issuedAt = jwtService.extractIssuedAt(jwt);
+        if (issuedAt == null) {
+            return true;
+        }
+        Instant changedAt = usuario.getPasswordChangedAt().atZone(ZoneId.systemDefault()).toInstant();
+        return issuedAt.toInstant().isBefore(changedAt);
     }
 }

@@ -133,7 +133,7 @@ class AuthServiceTest {
     @DisplayName("Debe registrar técnico activo en estado DISPONIBLE y emitir token JWT")
     void testRegisterTecnicoQuedaPendienteSinToken() {
         when(usuarioRepository.existsByUsername("tecnico.nuevo")).thenReturn(false);
-        when(passwordEncoder.encode("pass123")).thenReturn("encoded_pass");
+        when(passwordEncoder.encode("pass1234")).thenReturn("encoded_pass");
         when(especialidadRepository.findById(1L)).thenReturn(Optional.of(
                 com.servicehub.model.Especialidad.builder().id(1L).nombre("HARDWARE").build()));
         when(tecnicoRepository.existsByDni("11223344")).thenReturn(false);
@@ -145,7 +145,7 @@ class AuthServiceTest {
 
         RegisterRequest req = RegisterRequest.builder()
                 .username("tecnico.nuevo")
-                .password("pass123")
+                .password("pass1234")
                 .rol("TECNICO")
                 .especialidadId(1L)
                 .nombre("Mario")
@@ -172,7 +172,7 @@ class AuthServiceTest {
     void testRegisterUsernameReservadoRechazado() {
         RegisterRequest req = RegisterRequest.builder()
                 .username("admin")
-                .password("pass123")
+                .password("pass1234")
                 .build();
 
         assertThrows(IllegalArgumentException.class, () -> authService.register(req));

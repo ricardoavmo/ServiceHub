@@ -1,5 +1,7 @@
 package com.servicehub.dto;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -57,8 +59,12 @@ public class TecnicoDTO {
     private String horario;
     private List<String> coverageDistricts;
     private List<String> especialidadesAdicionales;
-    private Double coordX;
-    private Double coordY;
+    @DecimalMin(value = "-90.0", message = "La latitud debe estar entre -90 y 90")
+    @DecimalMax(value = "90.0", message = "La latitud debe estar entre -90 y 90")
+    private Double latitud;
+    @DecimalMin(value = "-180.0", message = "La longitud debe estar entre -180 y 180")
+    @DecimalMax(value = "180.0", message = "La longitud debe estar entre -180 y 180")
+    private Double longitud;
     private boolean verificadoPorHub;
     private Integer porcentajeRecomendacion;
     private boolean availableNow;

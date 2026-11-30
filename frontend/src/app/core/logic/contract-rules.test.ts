@@ -80,14 +80,18 @@ test('recommend rate calculates percentage from reviews', () => {
   assert.equal(rate, 50);
 });
 
-test('distance, interpolation, and ETA calculations work deterministically', () => {
-  const start = { x: 20, y: 20 };
-  const end = { x: 50, y: 60 };
-  assert.equal(calculateDistanceKm(start, end), 7);
-  const mid = interpolateCoordinate(start, end, 50);
-  assert.deepEqual(mid, { x: 35, y: 40 });
-  assert.equal(calculateEtaMinutes(7, 0), 29);
-  assert.equal(calculateEtaMinutes(7, 100), 0);
+test('distance, interpolation, and ETA calculations work with real Lima WGS84 coordinates', () => {
+  // Parque Kennedy (Miraflores) -> Bosque El Olivar (San Isidro) ~ 2.41 km
+  const miraflores = { lat: -12.1219, lng: -77.0297 };
+  const sanIsidro = { lat: -12.1008, lng: -77.0347 };
+  const km = calculateDistanceKm(miraflores, sanIsidro);
+  assert.ok(km > 2.2 && km < 2.6, `Expected ~2.41 km between Miraflores and San Isidro, got ${km}`);
+  assert.equal(calculateDistanceKm(miraflores, miraflores), 0);
+
+  const mid = interpolateCoordinate(miraflores, sanIsidro, 50);
+  assert.deepEqual(mid, { lat: -12.11135, lng: -77.0322 });
+  assert.equal(calculateEtaMinutes(11, 0), 30);
+  assert.equal(calculateEtaMinutes(11, 100), 0);
 });
 
 test('catalog filter matches Spanish trade aliases like gasfitero and respects approval', () => {
@@ -112,7 +116,7 @@ test('catalog filter matches Spanish trade aliases like gasfitero and respects a
       baseRate: 90,
       coverageDistricts: ['Miraflores', 'Surco'],
       primaryDistrict: 'Miraflores',
-      location: { x: 40, y: 50 },
+      location: { lat: -12.1219, lng: -77.0297 },
       bio: 'Especialista en tuberías y termas',
       schedule: 'Lun-Sab 08:00-20:00',
       documents: {
@@ -148,7 +152,7 @@ test('catalog filter matches Spanish trade aliases like gasfitero and respects a
       baseRate: 70,
       coverageDistricts: ['Miraflores'],
       primaryDistrict: 'Miraflores',
-      location: { x: 42, y: 52 },
+      location: { lat: -12.1181, lng: -77.0334 },
       bio: 'En revisión',
       schedule: 'Lun-Vie',
       documents: {
@@ -171,6 +175,7 @@ test('catalog filter matches Spanish trade aliases like gasfitero and respects a
     {
       searchQuery: 'gasfitero',
       specialty: 'Todas',
+      city: 'Todas',
       district: 'Miraflores',
       minRating: 4,
       maxPrice: 150,
@@ -178,7 +183,7 @@ test('catalog filter matches Spanish trade aliases like gasfitero and respects a
       onlyVerified: true,
       sortBy: 'rating',
     },
-    { x: 40, y: 50 },
+    { lat: -12.1219, lng: -77.0297 },
   );
 
   assert.equal(results.length, 1);

@@ -27,10 +27,15 @@ export type ReportStatus = 'pendiente' | 'sancionado' | 'advertido' | 'descartad
 
 export type DisputeStatus = 'abierta' | 'resuelta_reembolso' | 'resuelta_tecnico' | 'cerrada';
 
-export interface MapCoordinate {
-  x: number; // 0..100 SVG coordinate
-  y: number; // 0..100 SVG coordinate
+export interface GeoPoint {
+  lat: number; // WGS84 latitude (-90..90)
+  lng: number; // WGS84 longitude (-180..180)
 }
+
+export const DEFAULT_LIMA_CENTER: GeoPoint = {
+  lat: -12.1244,
+  lng: -77.0295,
+};
 
 export interface PortfolioWork {
   id: string;
@@ -91,7 +96,7 @@ export interface ProfessionalProfile {
   address?: string;
   username?: string;
   dni?: string;
-  location: MapCoordinate;
+  location: GeoPoint;
   bio: string;
   schedule: string;
   documents: ProDocumentSet;
@@ -111,7 +116,7 @@ export interface ClientProfile {
   city?: string;
   district: string;
   address: string;
-  location: MapCoordinate;
+  location: GeoPoint;
   rating: number;
   reviewCount: number;
   contractsCount: number;
@@ -175,8 +180,8 @@ export interface ServiceContract {
   description: string;
   district: string;
   address: string;
-  clientLocation: MapCoordinate;
-  proCurrentLocation: MapCoordinate;
+  clientLocation: GeoPoint;
+  proCurrentLocation: GeoPoint | null;
   routeProgress: number; // 0..100
   etaMinutes: number;
   scheduledDate: string;
@@ -201,6 +206,11 @@ export interface ServiceContract {
   paymentMethod?: PaymentMethod;
   paidAt?: string;
   receiptNumber?: string;
+  paymentStatus?: string;
+  paymentProvider?: string;
+  heldAmount?: number;
+  refundedAmount?: number;
+  releasedAt?: string;
   clientRating?: number;
   clientReview?: ReviewItem;
   proRatingToClient?: number;
@@ -256,13 +266,13 @@ export interface DisputeCase {
 export interface WalletTransaction {
   id: string;
   proId: string;
-  type: 'ingreso' | 'comision' | 'retiro';
+  type: 'ingreso' | 'comision' | 'retiro' | 'retiro_pendiente' | 'reverso_retiro';
   description: string;
   grossAmount: number;
   commissionAmount: number;
   netAmount: number;
   date: string;
-  status: 'completado' | 'pendiente';
+  status: 'completado' | 'pendiente' | 'rechazado';
 }
 
 export interface AuditLogEntry {

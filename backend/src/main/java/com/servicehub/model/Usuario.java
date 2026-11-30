@@ -21,6 +21,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -52,6 +53,9 @@ public class Usuario implements UserDetails {
     @Column(nullable = false)
     @Builder.Default
     private boolean activo = true;
+
+    /** Fecha del último cambio/reseteo de contraseña para invalidar JWTs emitidos previamente. */
+    private LocalDateTime passwordChangedAt;
 
     /* Relación opcional con Cliente para vincular identidad con perfil de negocio */
     @OneToOne(fetch = FetchType.LAZY)

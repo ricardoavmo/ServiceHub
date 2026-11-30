@@ -116,10 +116,10 @@ public class Tecnico {
         private String horario = "Lun a Sáb · 08:00 - 19:00";
 
         @Builder.Default
-        private Double coordX = 45.0;
+        private Double latitud = -12.1143;
 
         @Builder.Default
-        private Double coordY = 55.0;
+        private Double longitud = -77.0295;
 
         @Builder.Default
         private boolean verificadoPorHub = false;

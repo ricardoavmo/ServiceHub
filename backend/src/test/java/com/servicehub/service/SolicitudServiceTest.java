@@ -157,6 +157,31 @@ class SolicitudServiceTest {
         }
 
         @Test
+        @DisplayName("Asignación automática debe priorizar técnico más cercano por Haversine cuando hay coordenadas")
+        void asignarAutomaticamente_debePriorizarTecnicoMasCercanoPorHaversine() {
+                SolicitudServicio solicitud = SolicitudServicio.builder().id(2L).titulo("Revisión eléctrica")
+                                .descripcion("Cortocircuito en cocina")
+                                .direccionServicio("Av. Larco 345, Miraflores")
+                                .latitudServicio(-12.1211).longitudServicio(-77.0293)
+                                .distrito(distritoLima).prioridad(Prioridad.ALTA)
+                                .estado(EstadoSolicitud.SOLICITADA).cliente(cliente).especialidadRequerida(informatica)
+                                .build();
+
+                when(solicitudRepository.findById(2L)).thenReturn(Optional.of(solicitud));
+                when(tecnicoRepository.findDisponiblesOrdenadosPorCercania(
+                                10L, EstadoTecnico.DISPONIBLE.name(), -12.1211, -77.0293))
+                                .thenReturn(List.of(tecnicoLima, tecnicoArequipa));
+                when(solicitudRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+                var result = solicitudService.asignarAutomaticamente(2L);
+
+                assertThat(result.getEstado()).isEqualTo(EstadoSolicitud.ASIGNADA);
+                assertThat(result.getTecnicoAsignadoId()).isEqualTo(100L);
+                verify(tecnicoRepository).findDisponiblesOrdenadosPorCercania(
+                                10L, EstadoTecnico.DISPONIBLE.name(), -12.1211, -77.0293);
+        }
+
+        @Test
         @DisplayName("Asignación automática sin técnicos disponibles debe lanzar IllegalStateException")
         void asignarAutomaticamente_sinTecnicosDebeFallar() {
                 SolicitudServicio solicitud = SolicitudServicio.builder().id(1L).titulo("Test")

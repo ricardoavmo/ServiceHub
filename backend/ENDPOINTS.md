@@ -90,9 +90,15 @@ El backend está implementado con **Spring Boot 4.x**, utilizando una arquitectu
 ## 3. Catálogo Completo de Endpoints REST
 
 ### Autenticación (`/api/auth`)
-- `POST /api/auth/register` → Registra un nuevo usuario con rol `CLIENTE` (201 Created) o `TECNICO` (202 Accepted, queda pendiente de aprobación).
-- `POST /api/auth/login` → Autentica credenciales y genera token JWT (403 si la cuenta está pendiente o inactiva).
+- `POST /api/auth/register` → Registra un nuevo usuario con rol `CLIENTE` (201 Created) o `TECNICO` (202 Accepted, queda pendiente de aprobación). Valida política de contraseñas (mín. 8 caracteres, letra y número) y aplica límite por IP (`429 Too Many Requests` + `Retry-After`).
+- `POST /api/auth/login` → Autentica credenciales y genera token JWT (403 si la cuenta está pendiente o inactiva). Protegido contra fuerza bruta por usuario + IP (máx. 5 fallos en 15 min → `429` + `Retry-After` + registro en `AuditLog`).
+- `POST /api/auth/forgot-password` → Solicita restablecimiento de contraseña `{ email }`. Siempre responde `200 OK` con mensaje genérico (evita enumeración), genera token de 32 bytes (guardado solo como hash SHA-256, vigencia 30 min) y envía enlace vía `EmailService` (log en dev / SMTP en prod). Protegido con rate limit por IP.
+- `POST /api/auth/reset-password` → Restablece la contraseña `{ token, newPassword }`, valida hash/vigencia/un solo uso, aplica política de contraseñas e invalida sesiones JWT emitidas previamente (`passwordChangedAt`).
 - `GET /api/auth/me` → Obtiene los datos del usuario en sesión actual para restaurar contexto en frontend.
+
+### Tracking GPS y Contratos (`/api/contratos`)
+- `PUT /api/contratos/{id}/iniciar-ruta` → Cambia estado a `EN_CAMINO` e inicializa el seguimiento.
+- `PATCH /api/contratos/{id}/ubicacion` → Recibe `{ lat, lng }` del técnico asignado (solo permitido en `EN_CAMINO`). Valida rango WGS84 y descarta saltos imposibles (> 120 km/h). El backend calcula `progresoRuta` y `etaMinutos` con Haversine (velocidad media urbana configurable `app.tracking.average-speed-kmh`, por defecto 22 km/h) y marca llegada automáticamente a < 50 m. Emite actualizaciones por WebSocket en `/topic/contratos/{id}/tracking`. Fuera de `EN_CAMINO`, `proLat`/`proLng` no se exponen por privacidad.
 
 ### Solicitudes de Servicio (`/api/solicitudes`)
 - `GET /api/solicitudes` → Lista solicitudes registradas.
@@ -100,7 +106,7 @@ El backend está implementado con **Spring Boot 4.x**, utilizando una arquitectu
 - `GET /api/solicitudes/{id}` → Obtiene solicitud por ID.
 - `POST /api/solicitudes` → Crea solicitud en estado `SOLICITADA` (valida cliente activo).
 - `POST /api/solicitudes/{id}/asignar` → Asigna un técnico manualmente (`ADMIN`).
-- `POST /api/solicitudes/{id}/asignar-auto` → Asignación automática por distrito y calificación (`ADMIN`).
+- `POST /api/solicitudes/{id}/asignar-auto` → Asignación automática por cercanía real (Haversine) al domicilio del servicio y calificación (`ADMIN`).
 - `POST /api/solicitudes/{id}/reasignar` → Reasigna técnico con garantía atómica `@Transactional` (`ADMIN`).
 - `GET /api/solicitudes/filtro/estado-distrito?estado={}&distrito={}` → **JPQL** por estado y distrito.
 - `GET /api/solicitudes/filtro/fechas?desde={}&hasta={}` → **JPQL** rango semiabierto `[desde, hasta+1)`.

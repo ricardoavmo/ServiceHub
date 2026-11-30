@@ -4,9 +4,15 @@ import com.servicehub.dto.SolicitudDTO;
 import com.servicehub.exception.ResourceNotFoundException;
 import com.servicehub.model.*;
 import com.servicehub.repository.*;
+import com.servicehub.service.PagoEscrowService;
 import com.servicehub.service.SolicitudService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -40,6 +46,13 @@ public class ContratoFlowController {
     private final ClienteRepository clienteRepo;
     private final NotificacionRepository notificacionRepo;
     private final SimpMessagingTemplate messagingTemplate;
+    private final PagoEscrowService pagoEscrowService;
+
+    @Value("${app.tracking.average-speed-kmh:22.0}")
+    private double averageSpeedKmh = 22.0;
+
+    private static final double ARRIVAL_THRESHOLD_KM = 0.05; // 50 metros
+    private static final double MAX_REALISTIC_SPEED_KMH = 120.0;
 
     private SolicitudDTO.Response broadcast(SolicitudDTO.Response resp) {
         messagingTemplate.convertAndSend("/topic/solicitudes", resp);
@@ -117,8 +130,12 @@ public class ContratoFlowController {
         SolicitudServicio sol = solicitudService.findEntity(id);
         sol.setEstado(EstadoSolicitud.EN_CAMINO);
         TrackingServicio tr = obtenerOCrearTracking(sol);
-        tr.setProgresoRuta(15);
-        tr.setEtaMinutos(18);
+        tr.setProgresoRuta(0);
+        tr.setEtaMinutos(0);
+        tr.setProLat(null);
+        tr.setProLng(null);
+        tr.setDistanciaInicialKm(null);
+        tr.setUltimaActualizacion(null);
         registrarTimeline(sol, "EN_CAMINO", "Técnico en camino",
                 sol.getTecnicoAsignado() != null ? sol.getTecnicoAsignado().getNombre() : "Técnico", null);
         SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
@@ -130,17 +147,55 @@ public class ContratoFlowController {
     @PreAuthorize("hasRole('ADMIN') or (hasRole('TECNICO') and @authz.canActAsTecnicoOnSolicitud(#id, authentication))")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<SolicitudDTO.Response> actualizarUbicacion(@PathVariable Long id,
-            @RequestBody TrackingRequest req) {
+            @Valid @RequestBody TrackingRequest req) {
         SolicitudServicio sol = solicitudService.findEntity(id);
+        if (sol.getEstado() != EstadoSolicitud.EN_CAMINO) {
+            throw new IllegalStateException("Solo se puede actualizar la ubicación mientras el contrato está EN_CAMINO.");
+        }
+
+        double lat = req.getLat();
+        double lng = req.getLng();
         TrackingServicio tr = obtenerOCrearTracking(sol);
-        if (req.getProgresoRuta() != null)
-            tr.setProgresoRuta(req.getProgresoRuta());
-        if (req.getEtaMinutos() != null)
-            tr.setEtaMinutos(req.getEtaMinutos());
-        if (req.getCoordProX() != null)
-            tr.setCoordProX(req.getCoordProX());
-        if (req.getCoordProY() != null)
-            tr.setCoordProY(req.getCoordProY());
+        LocalDateTime now = LocalDateTime.now();
+
+        // Descartar saltos imposibles (> 120 km/h respecto a la posición anterior)
+        if (tr.getProLat() != null && tr.getProLng() != null && tr.getUltimaActualizacion() != null) {
+            double jumpKm = calcularDistanciaKm(tr.getProLat(), tr.getProLng(), lat, lng);
+            long elapsedMillis = java.time.Duration.between(tr.getUltimaActualizacion(), now).toMillis();
+            double elapsedHours = Math.max(1.0, elapsedMillis / 1000.0) / 3600.0;
+            double speedKmh = jumpKm / elapsedHours;
+            if (jumpKm > ARRIVAL_THRESHOLD_KM && speedKmh > MAX_REALISTIC_SPEED_KMH) {
+                throw new IllegalArgumentException(
+                        "Coordenada descartada: salto imposible superior a 120 km/h respecto a la última posición.");
+            }
+        }
+
+        double destLat = tr.getClienteLat() != null ? tr.getClienteLat()
+                : (sol.getLatitudServicio() != null ? sol.getLatitudServicio() : -12.1244);
+        double destLng = tr.getClienteLng() != null ? tr.getClienteLng()
+                : (sol.getLongitudServicio() != null ? sol.getLongitudServicio() : -77.0295);
+
+        double distKm = calcularDistanciaKm(lat, lng, destLat, destLng);
+
+        tr.setProLat(lat);
+        tr.setProLng(lng);
+        tr.setUltimaActualizacion(now);
+
+        if (distKm < ARRIVAL_THRESHOLD_KM) {
+            tr.setProgresoRuta(100);
+            tr.setEtaMinutos(0);
+        } else {
+            if (tr.getDistanciaInicialKm() == null || tr.getDistanciaInicialKm() < distKm) {
+                tr.setDistanciaInicialKm(Math.max(distKm, 0.1));
+            }
+            double ratio = 1.0 - (distKm / tr.getDistanciaInicialKm());
+            int progreso = (int) Math.round(Math.max(0.0, Math.min(99.0, ratio * 100.0)));
+            double speed = averageSpeedKmh > 0 ? averageSpeedKmh : 22.0;
+            int eta = Math.max(1, (int) Math.round((distKm / speed) * 60.0));
+            tr.setProgresoRuta(progreso);
+            tr.setEtaMinutos(eta);
+        }
+
         SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
         messagingTemplate.convertAndSend("/topic/contratos/" + id + "/tracking", resp);
         return ResponseEntity.ok(broadcast(resp));
@@ -163,6 +218,10 @@ public class ContratoFlowController {
         sol.setEstado(EstadoSolicitud.EN_PROCESO);
         tr.setProgresoRuta(100);
         tr.setEtaMinutos(0);
+        // Privacidad: dejar de almacenar la posición GPS del técnico fuera de EN_CAMINO
+        tr.setProLat(null);
+        tr.setProLng(null);
+        tr.setUltimaActualizacion(null);
         if (checklistRepo.findBySolicitudIdOrderByIdAsc(id).isEmpty()) {
             checklistRepo.save(
                     ChecklistItem.builder().solicitud(sol).label("Inspección inicial y seguridad").done(false).build());
@@ -285,47 +344,23 @@ public class ContratoFlowController {
 
     @PutMapping("/{id}/pagar")
     @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENTE') and @authz.canActAsClienteOnSolicitud(#id, authentication))")
-    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<SolicitudDTO.Response> pagar(@PathVariable Long id,
-            @RequestBody(required = false) Map<String, String> body) {
-        SolicitudServicio sol = solicitudService.findEntity(id);
-        boolean yaPagada = sol.getEstado() == EstadoSolicitud.PAGADA || sol.getEstado() == EstadoSolicitud.CALIFICADA;
-        if (yaPagada) {
-            return ResponseEntity.ok(solicitudService.toResponse(sol));
-        }
-
-        sol.setEstado(EstadoSolicitud.PAGADA);
-        PagoServicio pg = obtenerOCrearPago(sol);
+            @RequestBody(required = false) Map<String, String> body,
+            Authentication auth) {
         String metodo = body != null ? body.getOrDefault("paymentMethod", "Yape / Plin") : "Yape / Plin";
-        pg.setMetodoPago(metodo);
-        pg.setFechaPago(LocalDateTime.now());
-        pg.setNumeroRecibo("REC-" + System.currentTimeMillis() % 1000000);
+        String token = body != null ? body.get("paymentToken") : null;
+        String idempotencyKey = body != null ? body.get("idempotencyKey") : null;
+        String email = body != null ? body.get("email") : null;
+        String actor = auth != null ? auth.getName() : "Cliente";
+        return ResponseEntity.ok(
+                pagoEscrowService.pagarConEscrow(id, metodo, token, idempotencyKey, email, actor));
+    }
 
-        double base = sol.getMontoAcordado() != null
-                ? sol.getMontoAcordado()
-                : (sol.getPresupuestoPropuesto() != null ? sol.getPresupuestoPropuesto() : 0.0);
-        double extra = pg.getAjusteExtraMonto() != null && pg.getAjusteExtraMonto() > 0 ? pg.getAjusteExtraMonto()
-                : 0.0;
-        if (extra > 0) {
-            pg.setAjusteExtraAprobado(true);
-        }
-        double gross = Math.round((base + extra) * 100.0) / 100.0;
-        double rate = pg.getTasaComision() != null ? pg.getTasaComision() : 12.0;
-        double commission = Math.round(gross * (rate / 100.0) * 100.0) / 100.0;
-        double net = Math.round((gross - commission) * 100.0) / 100.0;
-
-        if (sol.getTecnicoAsignado() != null) {
-            billeteraRepo.save(TransaccionBilletera.builder()
-                    .tecnico(sol.getTecnicoAsignado())
-                    .type("ingreso")
-                    .description("Pago servicio " + (sol.getCodigo() != null ? sol.getCodigo() : "#" + id) + " · "
-                            + sol.getTitulo())
-                    .grossAmount(gross).commissionAmount(commission).netAmount(net)
-                    .date(LocalDate.now().toString()).status("completado")
-                    .build());
-        }
-        registrarTimeline(sol, "PAGADA", "Pago confirmado vía " + pg.getMetodoPago(), "Cliente", pg.getNumeroRecibo());
-        return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
+    @PutMapping("/{id}/confirmar-liberacion")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENTE') and @authz.canActAsClienteOnSolicitud(#id, authentication))")
+    public ResponseEntity<SolicitudDTO.Response> confirmarLiberacion(@PathVariable Long id, Authentication auth) {
+        String actor = auth != null ? auth.getName() : "Cliente";
+        return ResponseEntity.ok(pagoEscrowService.liberarFondos(id, actor));
     }
 
     @PostMapping("/{id}/resena-cliente")
@@ -394,9 +429,28 @@ public class ContratoFlowController {
 
     private TrackingServicio obtenerOCrearTracking(SolicitudServicio sol) {
         if (sol.getTracking() == null) {
-            sol.setTracking(TrackingServicio.builder().solicitud(sol).build());
+            Double destLat = sol.getLatitudServicio() != null ? sol.getLatitudServicio()
+                    : (sol.getCliente() != null && sol.getCliente().getLatitud() != null ? sol.getCliente().getLatitud() : -12.1244);
+            Double destLng = sol.getLongitudServicio() != null ? sol.getLongitudServicio()
+                    : (sol.getCliente() != null && sol.getCliente().getLongitud() != null ? sol.getCliente().getLongitud() : -77.0295);
+            sol.setTracking(TrackingServicio.builder()
+                    .solicitud(sol)
+                    .clienteLat(destLat)
+                    .clienteLng(destLng)
+                    .build());
         }
         return sol.getTracking();
+    }
+
+    private double calcularDistanciaKm(double lat1, double lng1, double lat2, double lng2) {
+        double earthRadiusKm = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double sinLat = Math.sin(dLat / 2.0);
+        double sinLng = Math.sin(dLng / 2.0);
+        double h = sinLat * sinLat
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * sinLng * sinLng;
+        return 2.0 * earthRadiusKm * Math.asin(Math.min(1.0, Math.sqrt(h)));
     }
 
     private PagoServicio obtenerOCrearPago(SolicitudServicio sol) {
@@ -421,10 +475,14 @@ public class ContratoFlowController {
 
     @Data
     public static class TrackingRequest {
-        private Integer progresoRuta;
-        private Integer etaMinutos;
-        private Double coordProX;
-        private Double coordProY;
+        @NotNull(message = "La latitud es obligatoria")
+        @DecimalMin(value = "-90.0", message = "La latitud debe estar entre -90 y 90")
+        @DecimalMax(value = "90.0", message = "La latitud debe estar entre -90 y 90")
+        private Double lat;
+        @NotNull(message = "La longitud es obligatoria")
+        @DecimalMin(value = "-180.0", message = "La longitud debe estar entre -180 y 180")
+        @DecimalMax(value = "180.0", message = "La longitud debe estar entre -180 y 180")
+        private Double lng;
     }
 
     @Data

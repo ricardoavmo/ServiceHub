@@ -25,6 +25,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
     }
 
+    /** PagoRechazadoException → 409 Conflict (pago rechazado por pasarela, estado FALLIDO persistido). */
+    @ExceptionHandler(PagoRechazadoException.class)
+    public ResponseEntity<Map<String, String>> handlePagoRechazado(PagoRechazadoException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
+    }
+
     /** IllegalStateException → 409 Conflict (transiciones de estado inválidas, integridad referencial). */
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, String>> handleConflict(IllegalStateException ex) {
@@ -43,6 +49,18 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleAccessDenied(org.springframework.security.access.AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("error", "Forbidden", "message", "Acceso denegado: no cuenta con el rol o permisos necesarios"));
+    }
+
+    /** RateLimitExceededException → 429 Too Many Requests con cabecera Retry-After. */
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleRateLimit(RateLimitExceededException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(ex.getRetryAfterSeconds()))
+                .body(Map.of(
+                        "error", "Too Many Requests",
+                        "message", ex.getMessage(),
+                        "retryAfterSeconds", ex.getRetryAfterSeconds()
+                ));
     }
 
     /** CuentaNoActivaException → 403 Forbidden (técnico pendiente o usuario desactivado con credenciales válidas). */

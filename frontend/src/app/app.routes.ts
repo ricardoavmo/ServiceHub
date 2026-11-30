@@ -12,6 +12,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/auth-view').then((m) => m.AuthView),
   },
   {
+    path: 'restablecer',
+    loadComponent: () => import('./features/auth/reset-password').then((m) => m.ResetPasswordView),
+  },
+  {
     path: 'cliente',
     canActivate: [roleGuard(['cliente'])],
     loadComponent: () => import('./features/client/client-catalog').then((m) => m.ClientCatalog),

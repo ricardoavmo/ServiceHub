@@ -1,9 +1,14 @@
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+backend/secrets.properties
+secrets.properties
+
 # Backend (Spring Boot / Maven)
 backend/target/
-backend/secrets.properties
 backend/uploads/
 target/
-secrets.properties
 uploads/
 
 # Frontend (Angular / Node)

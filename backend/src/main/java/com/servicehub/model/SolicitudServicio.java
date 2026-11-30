@@ -58,6 +58,10 @@ public class SolicitudServicio {
     @Column(nullable = false, length = 255)
     private String direccionServicio;
 
+    private Double latitudServicio;
+
+    private Double longitudServicio;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "distrito_id")
     private Distrito distrito;

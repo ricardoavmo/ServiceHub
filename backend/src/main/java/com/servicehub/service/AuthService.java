@@ -67,6 +67,7 @@ public class AuthService {
          */
         @Transactional
         public AuthResponse register(RegisterRequest request) {
+                com.servicehub.security.PasswordPolicy.validate(request.getPassword());
                 String username = request.getUsername().trim().toLowerCase(java.util.Locale.ROOT);
                 if (RESERVADOS.contains(username)) {
                         throw new IllegalArgumentException("Ese nombre de usuario no está disponible");

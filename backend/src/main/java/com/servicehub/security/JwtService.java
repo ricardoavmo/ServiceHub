@@ -1,8 +1,8 @@
 package com.servicehub.security;
 
+import com.servicehub.config.EnvironmentSecurityValidator;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -18,13 +18,14 @@ import java.util.function.Function;
 @Service
 public class JwtService {
 
-    private final String secretKey;
+    private final SecretKey signingKey;
     private final long jwtExpiration;
 
     public JwtService(
             @Value("${jwt.secret}") String secretKey,
             @Value("${jwt.expiration:86400000}") long jwtExpiration) {
-        this.secretKey = secretKey;
+        byte[] keyBytes = EnvironmentSecurityValidator.decodeAndValidateJwtSecret(secretKey);
+        this.signingKey = Keys.hmacShaKeyFor(keyBytes);
         this.jwtExpiration = jwtExpiration;
     }
 
@@ -75,6 +76,11 @@ public class JwtService {
         return extractExpiration(token).before(new Date());
     }
 
+    /** Extrae la fecha de emisión (iat) del token. */
+    public Date extractIssuedAt(String token) {
+        return extractClaim(token, Claims::getIssuedAt);
+    }
+
     /** Extrae la fecha de expiración del token. */
     public Date extractExpiration(String token) {
         return extractClaim(token, claims -> claims.getExpiration());
@@ -89,9 +95,8 @@ public class JwtService {
                 .getPayload();
     }
 
-    /** Decodifica la clave secreta desde Base64 para HMAC-SHA256. */
+    /** Devuelve la clave secreta validada (>= 256 bits) para HMAC-SHA256. */
     private SecretKey getSignInKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
-        return Keys.hmacShaKeyFor(keyBytes);
+        return signingKey;
     }
 }

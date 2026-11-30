@@ -1,14 +1,19 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  PLATFORM_ID,
   computed,
   effect,
   inject,
   signal,
 } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { calculateDistanceMeters } from '../../core/logic/contract-rules';
 import {
+  GeoPoint,
   HERO_BANNER_IMAGE,
   ServiceContract,
   WORK_SAMPLE_IMAGE,
@@ -134,13 +139,15 @@ import { ContractDetailSummary } from '../../shared/contract-detail-summary/cont
                 </div>
               }
 
-              <!-- Step 2: En camino -> Route progress & Arrival -->
+              <!-- Step 2: En camino -> Real GPS Tracking & Arrival -->
               @if (c.status === 'en_camino') {
                 @if (c.routeProgress < 100) {
                   <div class="p-4 rounded-2xl bg-orange-50/60 border border-orange-200 space-y-3">
                     <div class="flex items-center justify-between text-xs">
-                      <span class="font-bold text-zinc-900">Traslado hacia el domicilio</span>
-                      <span class="font-mono-tabular font-bold text-orange-700">{{ c.routeProgress }}%</span>
+                      <span class="font-bold text-zinc-900">Traslado en tiempo real (GPS)</span>
+                      <span class="font-mono-tabular font-bold text-orange-700">
+                        {{ c.routeProgress }}% @if (c.etaMinutes > 0) { · ETA {{ c.etaMinutes }} min }
+                      </span>
                     </div>
                     <div class="h-2 rounded-full bg-orange-100 overflow-hidden">
                       <div
@@ -148,27 +155,44 @@ import { ContractDetailSummary } from '../../shared/contract-detail-summary/cont
                         [style.width.%]="c.routeProgress"
                       ></div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        (click)="store.advanceTechnicianRoute(c.id)"
-                        class="min-h-[44px] px-4 rounded-xl border border-orange-300 bg-white text-orange-800 hover:bg-orange-100/70 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <app-icon name="navigation" [size]="15" />
-                        <span>Avanzar en ruta</span>
-                      </button>
-                      <button
-                        type="button"
-                        (click)="store.advanceTechnicianRoute(c.id, 100)"
-                        class="min-h-[44px] px-5 sh-btn-primary text-xs inline-flex items-center gap-1.5"
-                      >
-                        <app-icon name="map-pin" [size]="15" />
-                        <span>Llegué al domicilio</span>
-                      </button>
+
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white border border-orange-200 text-xs text-zinc-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        class="mt-0.5 accent-orange-600"
+                        [checked]="gpsConsentGranted()"
+                        (change)="toggleGpsConsent($event, c.id)"
+                      />
+                      <span>
+                        Autorizo compartir mi ubicación GPS en tiempo real con <strong>{{ c.clientName }}</strong> únicamente mientras estoy en camino al domicilio. Al iniciar el trabajo o salir de esta pantalla, el envío se detiene automáticamente.
+                      </span>
+                    </label>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      @if (gpsActive()) {
+                        <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                          <span>GPS activo · enviando ubicación cada 5 s (&gt; 15 m)</span>
+                        </span>
+                      } @else {
+                        <span class="text-zinc-600">
+                          Marca la casilla superior para activar el seguimiento GPS real.
+                        </span>
+                      }
+                      @if (remainingDistanceMeters(); as meters) {
+                        <span class="font-mono-tabular text-zinc-600">
+                          Distancia restante: {{ meters >= 1000 ? (meters / 1000).toFixed(2) + ' km' : meters + ' m' }}
+                        </span>
+                      }
                     </div>
+
+                    @if (gpsError()) {
+                      <p class="text-xs text-rose-600 font-medium">{{ gpsError() }}</p>
+                    }
+
                     <p class="text-[11px] text-zinc-600 flex items-center gap-1.5 pt-1">
                       <app-icon name="lock" [size]="13" customClass="text-zinc-500 shrink-0" />
-                      <span>Al llegar al domicilio se habilitará el ingreso del código del cliente para iniciar el trabajo.</span>
+                      <span>La llegada se marcará automáticamente cuando tu GPS esté a menos de 50 metros del domicilio para ingresar el código del cliente.</span>
                     </p>
                   </div>
                 } @else {
@@ -655,14 +679,28 @@ export class ProExecution {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly arrivalCode = signal('');
   readonly chatOpen = signal(false);
   readonly showReportForm = signal(false);
   readonly uploadingBefore = signal(false);
   readonly uploadingAfter = signal(false);
+  readonly gpsConsentGranted = signal(false);
+  readonly gpsActive = signal(false);
+  readonly gpsError = signal('');
   readonly attachedEvidence = signal<string[]>(['captura_chat_evidencia.png', 'audio_respaldo.mp3']);
   private lastLoadedContractId = '';
+  private gpsWatchId: number | null = null;
+  private lastGpsSentAt = 0;
+  private lastGpsSentPoint: GeoPoint | null = null;
+
+  readonly remainingDistanceMeters = computed<number | null>(() => {
+    const c = this.contract();
+    if (!c || !c.proCurrentLocation) return null;
+    return calculateDistanceMeters(c.proCurrentLocation, c.clientLocation);
+  });
 
   readonly executionSteps = [
     { label: 'Aceptada' },
@@ -724,7 +762,88 @@ export class ProExecution {
           notes: c.executionNotes ?? '',
         });
       }
+      if (!c || c.status !== 'en_camino' || c.routeProgress >= 100 || !this.gpsConsentGranted()) {
+        this.stopGpsWatch();
+      } else if (this.gpsWatchId === null) {
+        this.startGpsWatch(c.id);
+      }
     });
+
+    this.destroyRef.onDestroy(() => {
+      this.stopGpsWatch();
+    });
+  }
+
+  toggleGpsConsent(event: Event, contractId: string): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.gpsConsentGranted.set(checked);
+    this.gpsError.set('');
+    if (checked) {
+      this.startGpsWatch(contractId);
+    } else {
+      this.stopGpsWatch();
+    }
+  }
+
+  private startGpsWatch(contractId: string): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      this.gpsError.set('Tu navegador no soporta geolocalización GPS.');
+      this.gpsConsentGranted.set(false);
+      return;
+    }
+    if (this.gpsWatchId !== null) return;
+
+    this.gpsActive.set(true);
+    this.gpsError.set('');
+    this.lastGpsSentAt = 0;
+    this.lastGpsSentPoint = null;
+
+    this.gpsWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const nextPoint: GeoPoint = {
+          lat: Math.round(pos.coords.latitude * 1_000_000) / 1_000_000,
+          lng: Math.round(pos.coords.longitude * 1_000_000) / 1_000_000,
+        };
+        const now = Date.now();
+        const elapsedMs = now - this.lastGpsSentAt;
+        const movedMeters = this.lastGpsSentPoint
+          ? calculateDistanceMeters(this.lastGpsSentPoint, nextPoint)
+          : Number.POSITIVE_INFINITY;
+
+        // Throttle de 5 s y solo si se movió más de 15 m (o primera lectura)
+        if (this.lastGpsSentAt === 0 || (elapsedMs >= 5000 && movedMeters > 15)) {
+          this.lastGpsSentAt = now;
+          this.lastGpsSentPoint = nextPoint;
+          this.gpsError.set('');
+          this.store.sendTechnicianLocation(contractId, nextPoint.lat, nextPoint.lng, {
+            onError: (msg) => this.gpsError.set(msg),
+          });
+        }
+      },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          this.gpsError.set(
+            'Permiso de GPS denegado. Habilita la ubicación en tu navegador para compartir tu ruta.',
+          );
+          this.gpsConsentGranted.set(false);
+          this.stopGpsWatch();
+        } else if (err.code === err.TIMEOUT) {
+          this.gpsError.set('Esperando señal GPS estable...');
+        } else {
+          this.gpsError.set('No se pudo leer tu ubicación GPS en este momento.');
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 },
+    );
+  }
+
+  private stopGpsWatch(): void {
+    if (this.gpsWatchId !== null && isPlatformBrowser(this.platformId) && navigator.geolocation) {
+      navigator.geolocation.clearWatch(this.gpsWatchId);
+    }
+    this.gpsWatchId = null;
+    this.gpsActive.set(false);
   }
 
   executionStepIndex(c: ServiceContract): number {

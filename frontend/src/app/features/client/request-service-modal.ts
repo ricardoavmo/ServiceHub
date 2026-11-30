@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, PLATFORM_ID, computed, inject, input, output, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import {
   AbstractControl,
   FormBuilder,
@@ -8,9 +9,9 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router } from '@angular/router';
-import { MapCoordinate, ProfessionalProfile, UrgencyLevel } from '../../core/models/servicehub.models';
+import { DEFAULT_LIMA_CENTER, GeoPoint, ProfessionalProfile, UrgencyLevel, WORK_SAMPLE_IMAGE } from '../../core/models/servicehub.models';
+import { GeocodingResult, GeocodingService } from '../../core/services/geocoding.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
-import { WORK_SAMPLE_IMAGE } from '../../core/models/servicehub.models';
 import { AppIcon } from '../../shared/icon/icon';
 import { MapView } from '../../shared/map-view/map-view';
 
@@ -173,19 +174,64 @@ const MAX_BUDGET = 50000;
             </p>
           </div>
 
-          <div>
-            <label for="req-address" class="block text-xs font-semibold text-zinc-700 mb-1.5">
+          <div class="space-y-2">
+            <label for="req-address" class="block text-xs font-semibold text-zinc-700">
               Dirección exacta (calle, número, dpto)
             </label>
-            <input
-              id="req-address"
-              type="text"
-              formControlName="address"
-              [attr.maxlength]="maxAddressLength"
-              class="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
-            />
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="req-address"
+                type="text"
+                formControlName="address"
+                [attr.maxlength]="maxAddressLength"
+                (blur)="onAddressBlur()"
+                (input)="onAddressInput()"
+                placeholder="Ej. Av. Larco 345, Miraflores"
+                class="flex-1 min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500"
+              />
+              <button
+                type="button"
+                (click)="searchAddressOnMap()"
+                [disabled]="isGeocoding()"
+                class="min-h-[44px] px-3.5 rounded-xl border border-orange-300 bg-orange-50 text-xs font-semibold text-orange-800 hover:bg-orange-100 inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer"
+              >
+                <app-icon name="search" [size]="14" />
+                <span>{{ isGeocoding() ? 'Buscando...' : 'Buscar en el mapa' }}</span>
+              </button>
+              <button
+                type="button"
+                (click)="useMyLocation()"
+                [disabled]="isLocating()"
+                class="min-h-[44px] px-3.5 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50 inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer"
+              >
+                <app-icon name="navigation" [size]="14" customClass="text-orange-600" />
+                <span>{{ isLocating() ? 'Ubicando...' : 'Usar mi ubicación' }}</span>
+              </button>
+            </div>
             @if (form.controls.address.touched && form.controls.address.errors) {
-              <p class="text-xs text-rose-600 mt-1">La dirección es obligatoria (mínimo 6 caracteres).</p>
+              <p class="text-xs text-rose-600">La dirección es obligatoria (mínimo 6 caracteres).</p>
+            }
+            @if (geoMessage()) {
+              <p class="text-xs" [class.text-rose-600]="geoMessageIsError()" [class.text-zinc-600]="!geoMessageIsError()">
+                {{ geoMessage() }}
+              </p>
+            }
+            @if (geocodeResults().length > 1) {
+              <div class="rounded-xl border border-zinc-200 bg-zinc-50 divide-y divide-zinc-200 overflow-hidden">
+                <p class="px-3 py-1.5 text-[11px] font-semibold text-zinc-600">
+                  Selecciona el resultado más preciso:
+                </p>
+                @for (item of geocodeResults(); track item.displayName) {
+                  <button
+                    type="button"
+                    (click)="selectGeocodeResult(item)"
+                    class="w-full text-left px-3 py-2 text-xs text-zinc-800 hover:bg-orange-50 flex items-start gap-2 cursor-pointer"
+                  >
+                    <app-icon name="map-pin" [size]="14" customClass="text-orange-600 shrink-0 mt-0.5" />
+                    <span class="line-clamp-2">{{ item.displayName }}</span>
+                  </button>
+                }
+              </div>
             }
           </div>
 
@@ -196,8 +242,8 @@ const MAX_BUDGET = 50000;
               [proLocation]="professional().location"
               [proLabel]="professional().name.split(' ')[0]"
               [interactivePin]="true"
-              footerNote="Toca en cualquier punto del distrito para mover tu pin"
-              (locationPicked)="pickedLocation.set($event)"
+              footerNote="Arrastra o toca en el mapa para ajustar el pin exacto"
+              (locationPicked)="onPinMoved($event)"
             />
           </div>
 
@@ -317,9 +363,19 @@ export class RequestServiceModal implements OnInit {
   readonly store = inject(ServiceHubStore);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly geocoding = inject(GeocodingService);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly professional = input.required<ProfessionalProfile>();
   readonly closed = output<void>();
+
+  readonly isGeocoding = signal(false);
+  readonly isLocating = signal(false);
+  readonly geocodeResults = signal<GeocodingResult[]>([]);
+  readonly geoMessage = signal('');
+  readonly geoMessageIsError = signal(false);
+  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly allowedDistricts = computed(() => {
     const pro = this.professional();
@@ -346,8 +402,8 @@ export class RequestServiceModal implements OnInit {
   readonly minTime = formatLocalTime(this.now);
 
   readonly isSubmitting = signal(false);
-  readonly pickedLocation = signal<MapCoordinate>(
-    this.store.activeClient()?.location ?? { x: 45, y: 63 },
+  readonly pickedLocation = signal<GeoPoint>(
+    this.store.activeClient()?.location ?? { ...DEFAULT_LIMA_CENTER },
   );
   readonly attachedPhotos = signal<string[]>([WORK_SAMPLE_IMAGE]);
 
@@ -390,6 +446,163 @@ export class RequestServiceModal implements OnInit {
         : (allowed[0] ?? this.professional().primaryDistrict);
     const initialCity = this.store.getCityForDistrict(initialDistrict);
     this.form.patchValue({ city: initialCity, district: initialDistrict });
+    this.destroyRef.onDestroy(() => {
+      if (this.debounceTimer) clearTimeout(this.debounceTimer);
+    });
+  }
+
+  onAddressInput(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (this.debounceTimer) clearTimeout(this.debounceTimer);
+    const val = this.form.controls.address.value.trim();
+    if (val.length < 6) return;
+    this.debounceTimer = setTimeout(() => {
+      void this.searchAddressOnMap(true);
+    }, 600);
+  }
+
+  onAddressBlur(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (this.debounceTimer) clearTimeout(this.debounceTimer);
+    const val = this.form.controls.address.value.trim();
+    if (val.length < 6) return;
+    this.debounceTimer = setTimeout(() => {
+      void this.searchAddressOnMap(true);
+    }, 600);
+  }
+
+  async searchAddressOnMap(silent = false): Promise<void> {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const rawAddress = this.form.controls.address.value.trim();
+    if (rawAddress.length < 3) {
+      if (!silent) {
+        this.geoMessageIsError.set(true);
+        this.geoMessage.set('Escribe una dirección válida para buscarla en el mapa.');
+      }
+      return;
+    }
+
+    const district = this.form.controls.district.value;
+    const city = this.form.controls.city.value || 'Lima';
+    const query = rawAddress.toLowerCase().includes(district.toLowerCase())
+      ? rawAddress
+      : `${rawAddress}, ${district}`;
+
+    this.isGeocoding.set(true);
+    if (!silent) {
+      this.geoMessage.set('');
+      this.geoMessageIsError.set(false);
+    }
+
+    try {
+      const results = await this.geocoding.search(query, city);
+      this.geocodeResults.set(results);
+      if (results.length === 0) {
+        this.geoMessageIsError.set(false);
+        this.geoMessage.set(
+          'No encontramos esa dirección exacta; puedes fijar el pin manualmente en el mapa.',
+        );
+      } else {
+        this.pickedLocation.set(results[0].location);
+        this.geoMessageIsError.set(false);
+        this.geoMessage.set(
+          results.length === 1
+            ? `Pin ubicado en: ${results[0].address}`
+            : `Encontramos ${results.length} coincidencias. El pin se movió a la primera; puedes elegir otra debajo.`,
+        );
+      }
+    } catch {
+      if (!silent) {
+        this.geoMessageIsError.set(true);
+        this.geoMessage.set(
+          'No se pudo consultar el servicio de mapas en este momento. Puedes fijar el pin manualmente.',
+        );
+      }
+    } finally {
+      this.isGeocoding.set(false);
+    }
+  }
+
+  selectGeocodeResult(item: GeocodingResult): void {
+    this.pickedLocation.set(item.location);
+    this.geocodeResults.set([]);
+    if (item.address && item.address.length >= 6) {
+      this.form.controls.address.setValue(item.address);
+    }
+    this.tryApplyDistrict(item.district);
+    this.geoMessageIsError.set(false);
+    this.geoMessage.set(`Ubicación seleccionada: ${item.address}`);
+  }
+
+  async onPinMoved(point: GeoPoint): Promise<void> {
+    this.pickedLocation.set(point);
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      const rev = await this.geocoding.reverse(point);
+      if (rev) {
+        if (rev.address && rev.address.length >= 6) {
+          this.form.controls.address.setValue(rev.address);
+        }
+        this.tryApplyDistrict(rev.district);
+        this.geoMessageIsError.set(false);
+        this.geoMessage.set(`Pin ajustado a: ${rev.address}`);
+      }
+    } catch {
+      // Silencioso: el pin ya se actualizó manualmente
+    }
+  }
+
+  useMyLocation(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      this.geoMessageIsError.set(true);
+      this.geoMessage.set('Tu navegador no soporta geolocalización. Fija el pin manualmente en el mapa.');
+      return;
+    }
+
+    this.isLocating.set(true);
+    this.geoMessage.set('');
+    this.geoMessageIsError.set(false);
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const point: GeoPoint = {
+          lat: Math.round(pos.coords.latitude * 1_000_000) / 1_000_000,
+          lng: Math.round(pos.coords.longitude * 1_000_000) / 1_000_000,
+        };
+        this.isLocating.set(false);
+        void this.onPinMoved(point);
+      },
+      (err) => {
+        this.isLocating.set(false);
+        this.geoMessageIsError.set(true);
+        if (err.code === err.PERMISSION_DENIED) {
+          this.geoMessage.set(
+            'Permiso de ubicación denegado. Habilita el GPS en tu navegador o fija el pin manualmente.',
+          );
+        } else if (err.code === err.TIMEOUT) {
+          this.geoMessage.set(
+            'Tiempo de espera agotado al obtener tu ubicación GPS. Intenta de nuevo o fija el pin en el mapa.',
+          );
+        } else {
+          this.geoMessage.set(
+            'No se pudo obtener tu ubicación actual. Puedes fijar el pin manualmente en el mapa.',
+          );
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  }
+
+  private tryApplyDistrict(candidate?: string): void {
+    if (!candidate) return;
+    const match = this.allowedDistricts().find(
+      (d) => d.trim().toLowerCase() === candidate.trim().toLowerCase(),
+    );
+    if (match) {
+      const city = this.store.getCityForDistrict(match);
+      this.form.patchValue({ city, district: match });
+    }
   }
 
   getAllowedDistrictsForCity(city: string): string[] {

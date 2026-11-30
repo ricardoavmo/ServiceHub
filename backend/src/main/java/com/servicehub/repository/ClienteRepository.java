@@ -15,6 +15,8 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
 
     boolean existsByEmail(String email);
 
+    Optional<Cliente> findByEmailIgnoreCase(String email);
+
     /** Consulta filtrando solo clientes con estado activo. */
     List<Cliente> findByActivoTrue();
 

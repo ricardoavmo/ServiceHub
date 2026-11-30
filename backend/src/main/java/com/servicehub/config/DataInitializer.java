@@ -4,6 +4,7 @@ import com.servicehub.model.*;
 import com.servicehub.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,8 +17,10 @@ import java.util.Set;
 /**
  * Inicializador de datos normalizados (3FN): Distritos, Especialidades,
  * Usuarios, Técnicos, Clientes y Solicitud ejemplo.
+ * Solo se ejecuta fuera de producción (dev, h2, test).
  */
 @Component
+@Profile("!prod")
 @RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {
 
@@ -184,7 +187,7 @@ public class DataInitializer implements CommandLineRunner {
                                         .verificadoPorHub(true).availableNow(true)
                                         .avatarUrl("/assets/images/pro_gasfitero_1794952087926.jpg")
                                         .bio("Maestro gasfitero certificado por SENCICO. Detección electrónica de fugas y mantenimiento de termas.")
-                                        .coordX(42.0).coordY(58.0).estado(EstadoTecnico.DISPONIBLE)
+                                        .latitud(-12.1181).longitud(-77.0334).estado(EstadoTecnico.DISPONIBLE)
                                         .build();
                         t.setVerificacion(TecnicoVerificacion.builder().tecnico(t).approvalStatus("aprobado")
                                         .dniVerified(true).policeRecordVerified(true).specialtyCertVerified(true)
@@ -203,7 +206,7 @@ public class DataInitializer implements CommandLineRunner {
                                         .verificadoPorHub(true).availableNow(true)
                                         .avatarUrl("/assets/images/pro_electricista_1794952088277.jpg")
                                         .bio("Especialista en tableros eléctricos, llaves diferenciales, pozo a tierra y luminarias LED.")
-                                        .coordX(48.0).coordY(49.0).estado(EstadoTecnico.DISPONIBLE)
+                                        .latitud(-12.1067).longitud(-77.0256).estado(EstadoTecnico.DISPONIBLE)
                                         .build();
                         t.setVerificacion(TecnicoVerificacion.builder().tecnico(t).approvalStatus("aprobado")
                                         .dniVerified(true).policeRecordVerified(true).specialtyCertVerified(true)
@@ -222,7 +225,7 @@ public class DataInitializer implements CommandLineRunner {
                                         .verificadoPorHub(true).availableNow(true)
                                         .avatarUrl("/assets/images/pro_soldador_1794952089058.jpg")
                                         .bio("Soldadura estructural MIG/TIG, reparación de portones metálicos y barandas de acero.")
-                                        .coordX(56.0).coordY(68.0).estado(EstadoTecnico.DISPONIBLE)
+                                        .latitud(-12.1307).longitud(-77.0152).estado(EstadoTecnico.DISPONIBLE)
                                         .build();
                         t.setVerificacion(TecnicoVerificacion.builder().tecnico(t).approvalStatus("aprobado")
                                         .dniVerified(true).policeRecordVerified(true).specialtyCertVerified(true)
@@ -237,6 +240,8 @@ public class DataInitializer implements CommandLineRunner {
                                         .titulo("Mantenimiento preventivo de estación de trabajo")
                                         .descripcion("Limpieza interna, cambio de pasta térmica y diagnóstico de fuente de poder.")
                                         .direccionServicio("Av. Las Camelias 450, Urb. Jardines")
+                                        .latitudServicio(-12.1181)
+                                        .longitudServicio(-77.0282)
                                         .distrito(distLima)
                                         .prioridad(Prioridad.MEDIA)
                                         .estado(EstadoSolicitud.SOLICITADA)
@@ -261,6 +266,8 @@ public class DataInitializer implements CommandLineRunner {
                                                 .titulo("Reparación de fuga y mantenimiento de terma")
                                                 .descripcion("Cambio de válvula de seguridad y sellado de tubería en baño principal.")
                                                 .direccionServicio("Calle Schell 345, Miraflores")
+                                                .latitudServicio(-12.1244)
+                                                .longitudServicio(-77.0295)
                                                 .distrito(distMiraflores)
                                                 .prioridad(Prioridad.ALTA)
                                                 .estado(EstadoSolicitud.CALIFICADA)

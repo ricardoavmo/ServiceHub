@@ -3,8 +3,11 @@ package com.servicehub.config;
 import com.servicehub.security.CustomAuthenticationEntryPoint;
 import com.servicehub.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -12,14 +15,15 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 import java.util.List;
 
-/** Configuración de la cadena de filtros de Spring Security y políticas de autorización. */
+/** Configuración de la cadena de filtros de Spring Security, cabeceras de endurecimiento y CORS por entorno. */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -28,59 +32,80 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
+    private final Environment environment;
+
+    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000,http://localhost:4200}")
+    private String allowedOriginsRaw;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        boolean isProd = environment.acceptsProfiles(Profiles.of("prod"));
+
         http
-                // Deshabilitar CSRF para API REST stateless
                 .csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
-                // Permitir frames del mismo origen para la consola web de H2
-                .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
-                // Manejador personalizado para respuestas 401 Unauthorized en JSON
+                .headers(headers -> {
+                    headers.contentTypeOptions(Customizer.withDefaults());
+                    headers.referrerPolicy(ref -> ref
+                            .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN));
+                    if (isProd) {
+                        headers.frameOptions(frame -> frame.deny());
+                        headers.httpStrictTransportSecurity(hsts -> hsts
+                                .includeSubDomains(true)
+                                .maxAgeInSeconds(31536000));
+                    } else {
+                        headers.frameOptions(frame -> frame.sameOrigin());
+                    }
+                })
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(customAuthenticationEntryPoint))
-                // Política de sesión sin estado (Stateless)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                // Reglas de autorización de endpoints
-                .authorizeHttpRequests(auth -> auth
-                        // Rutas públicas: Raíz, Autenticación, Consola H2, WebSockets, Uploads y Catálogo público
-                        .requestMatchers("/", "/h2-console/**", "/api/auth/**", "/ws/**", "/uploads/**").permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/mi-perfil").hasRole("TECNICO")
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/pendientes").hasRole("ADMIN")
-                        .requestMatchers(org.springframework.http.HttpMethod.GET,
-                                "/api/tecnicos/disponibles",
-                                "/api/tecnicos/calificacion-minima",
-                                "/api/tecnicos/*",
-                                "/api/tecnicos/*/portafolio",
-                                "/api/tecnicos/*/resenas",
-                                "/api/especialidades",
-                                "/api/distritos",
-                                "/api/distritos/**",
-                                "/api/config/public").permitAll()
-                        // Cualquier otra ruta requiere autenticación mediante Token JWT válido
-                        .anyRequest().authenticated()
-                )
-                // Registrar el filtro JWT antes del filtro de usuario y contraseña
+                .authorizeHttpRequests(auth -> {
+                    if (!isProd) {
+                        auth.requestMatchers("/h2-console/**").permitAll();
+                    }
+                    auth
+                            .requestMatchers("/", "/api/auth/**", "/api/pagos/webhook", "/ws/**", "/uploads/**").permitAll()
+                            .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/mi-perfil").hasRole("TECNICO")
+                            .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/pendientes").hasRole("ADMIN")
+                            .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                    "/api/tecnicos/disponibles",
+                                    "/api/tecnicos/calificacion-minima",
+                                    "/api/tecnicos/*",
+                                    "/api/tecnicos/*/portafolio",
+                                    "/api/tecnicos/*/resenas",
+                                    "/api/especialidades",
+                                    "/api/distritos",
+                                    "/api/distritos/**",
+                                    "/api/config/public").permitAll()
+                            .anyRequest().authenticated();
+                })
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
-    /** Configuración CORS para clientes web frontend locales en desarrollo. */
+    /** Configuración CORS dinámica desde app.cors.allowed-origins (CORS_ALLOWED_ORIGINS). */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
+        List<String> origins = parseOrigins(allowedOriginsRaw);
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(
-                "http://localhost:5173",
-                "http://localhost:3000",
-                "http://localhost:4200"
-        ));
+        configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
         configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    public static List<String> parseOrigins(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .toList();
     }
 }

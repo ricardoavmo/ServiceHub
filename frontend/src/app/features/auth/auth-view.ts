@@ -755,19 +755,25 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                 }
               </div>
 
-              @if (recoverSent()) {
+              @if (recoverMessage()) {
                 <div class="p-3.5 rounded-xl bg-orange-50 border border-orange-200 text-xs text-orange-800 flex items-center gap-2">
                   <app-icon name="check-circle" [size]="16" />
-                  <span>Enlace de restablecimiento enviado a {{ recoverForm.controls.email.value }}.</span>
+                  <span>{{ recoverMessage() }}</span>
+                </div>
+              }
+              @if (recoverError()) {
+                <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                  {{ recoverError() }}
                 </div>
               }
 
               <button
                 type="submit"
-                class="w-full min-h-[46px] sh-btn-primary text-sm inline-flex items-center justify-center gap-2"
+                [disabled]="recoverLoading()"
+                class="w-full min-h-[46px] sh-btn-primary text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 <app-icon name="send" [size]="16" />
-                <span>Enviar enlace de recuperación</span>
+                <span>{{ recoverLoading() ? 'Enviando...' : 'Enviar enlace de recuperación' }}</span>
               </button>
 
               <button
@@ -800,6 +806,9 @@ export class AuthView {
   readonly showRegPassword = signal<boolean>(false);
   readonly showRegConfirmPassword = signal<boolean>(false);
   readonly recoverSent = signal<boolean>(false);
+  readonly recoverLoading = signal<boolean>(false);
+  readonly recoverMessage = signal<string>('');
+  readonly recoverError = signal<string>('');
 
   readonly docsError = signal<boolean>(false);
 
@@ -866,8 +875,16 @@ export class AuthView {
         'Técnico especialista con experiencia en instalaciones domiciliarias, mantenimiento preventivo y atención rápida.',
         [Validators.required, Validators.minLength(15), Validators.maxLength(500)],
       ],
-      password: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(100)]],
-      confirmPassword: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(100)]],
+      password: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(8),
+          Validators.maxLength(100),
+          Validators.pattern(/^(?=.*[A-Za-z])(?=.*\d).{8,}$/),
+        ],
+      ],
+      confirmPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
     },
     { validators: [passwordsMatchValidator] },
   );
@@ -1007,10 +1024,31 @@ export class AuthView {
   }
 
   submitRecover(): void {
-    if (this.recoverForm.invalid) {
+    if (this.recoverForm.invalid || this.recoverLoading()) {
       this.recoverForm.markAllAsTouched();
       return;
     }
-    this.recoverSent.set(true);
+    this.recoverLoading.set(true);
+    this.recoverMessage.set('');
+    this.recoverError.set('');
+
+    this.api.forgotPassword(this.recoverForm.controls.email.value.trim()).subscribe({
+      next: (res) => {
+        this.recoverLoading.set(false);
+        this.recoverSent.set(true);
+        this.recoverMessage.set(
+          res.message ||
+            'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.',
+        );
+      },
+      error: (err) => {
+        this.recoverLoading.set(false);
+        this.recoverError.set(
+          err?.error?.message ||
+            err?.error?.error ||
+            'No se pudo procesar tu solicitud en este momento. Intenta más tarde.',
+        );
+      },
+    });
   }
 }

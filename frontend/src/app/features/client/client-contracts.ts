@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PaymentMethod, ServiceContract } from '../../core/models/servicehub.models';
 import { calculateTotalContractAmount } from '../../core/logic/contract-rules';
+import { ApiService } from '../../core/services/api.service';
+import { CulqiCheckoutService } from '../../core/services/culqi-checkout.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { WORK_SAMPLE_IMAGE } from '../../core/models/servicehub.models';
 import { AppIcon } from '../../shared/icon/icon';
@@ -702,21 +705,59 @@ import { PaymentCardPreview } from '../../shared/payment-card-preview/payment-ca
                   </form>
                 }
 
-                <!-- Receipt if paid -->
+                <!-- Receipt & Escrow status if paid -->
                 @if (c.receiptNumber) {
-                  <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div class="flex items-center gap-2.5">
-                      <app-icon name="receipt" [size]="18" customClass="text-orange-600" />
-                      <div>
-                        <p class="font-bold text-zinc-900">Comprobante {{ c.receiptNumber }}</p>
-                        <p class="text-zinc-600">
-                          Pagado vía {{ c.paymentMethod }} · {{ c.paidAt }}
-                        </p>
+                  <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200 space-y-3 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                      <div class="flex items-center gap-2.5">
+                        <app-icon name="receipt" [size]="18" customClass="text-orange-600" />
+                        <div>
+                          <p class="font-bold text-zinc-900">Comprobante {{ c.receiptNumber }}</p>
+                          <p class="text-zinc-600">
+                            Pagado vía {{ c.paymentMethod }} ({{ c.paymentProvider || 'CULQI' }}) · {{ c.paidAt }}
+                          </p>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <span class="font-mono-tabular font-bold text-orange-700">
+                          S/ {{ totalAmount(c).toFixed(2) }}
+                        </span>
+                        <button
+                          type="button"
+                          (click)="downloadReceiptPdf(c)"
+                          class="min-h-[34px] px-3 rounded-lg border border-zinc-200 bg-white text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100 inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <app-icon name="file-text" [size]="13" />
+                          <span>Descargar PDF</span>
+                        </button>
                       </div>
                     </div>
-                    <span class="font-mono-tabular font-bold text-orange-700">
-                      S/ {{ totalAmount(c).toFixed(2) }}
-                    </span>
+
+                    @if (c.paymentStatus === 'AUTORIZADO') {
+                      <div class="p-3 rounded-xl bg-orange-50 border border-orange-200 flex flex-wrap items-center justify-between gap-3">
+                        <div class="space-y-0.5">
+                          <p class="font-bold text-orange-900">Fondos retenidos en garantía (Escrow)</p>
+                          <p class="text-[11px] text-orange-800">
+                            S/ {{ (c.heldAmount ?? totalAmount(c)).toFixed(2) }} protegidos hasta que confirmes conformidad o se cumpla el plazo sin disputa.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          (click)="store.confirmEscrowRelease(c.id)"
+                          class="min-h-[38px] px-4 sh-btn-primary text-xs shrink-0"
+                        >
+                          Confirmar y liberar pago al técnico
+                        </button>
+                      </div>
+                    } @else if (c.paymentStatus === 'LIBERADO') {
+                      <div class="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
+                        Fondos liberados al técnico correctamente.
+                      </div>
+                    } @else if (c.paymentStatus === 'REEMBOLSADO' || c.paymentStatus === 'REEMBOLSO_PARCIAL') {
+                      <div class="px-3 py-2 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 font-semibold">
+                        {{ c.paymentStatus === 'REEMBOLSADO' ? 'Reembolso total aplicado' : 'Reembolso parcial aplicado' }} (S/ {{ (c.refundedAmount ?? 0).toFixed(2) }}).
+                      </div>
+                    }
                   </div>
                 }
 
@@ -796,6 +837,30 @@ import { PaymentCardPreview } from '../../shared/payment-card-preview/payment-ca
 export class ClientContracts implements OnInit {
   readonly store = inject(ServiceHubStore);
   private readonly fb = inject(FormBuilder);
+  private readonly culqi = inject(CulqiCheckoutService);
+  private readonly api = inject(ApiService);
+  private readonly platformId = inject(PLATFORM_ID);
+  readonly isTokenizingPayment = signal(false);
+
+  downloadReceiptPdf(contract: ServiceContract): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const numericId = Number(contract.id);
+    if (!Number.isFinite(numericId) || numericId <= 0) {
+      this.store.pushToast('info', 'El comprobante PDF requiere sesión conectada al servidor.');
+      return;
+    }
+    this.api.downloadServiceReceiptPdf(numericId).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `comprobante_${contract.code}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => this.store.pushToast('error', 'No se pudo descargar el comprobante PDF.'),
+    });
+  }
 
   ngOnInit(): void {
     this.store.syncContractsFromBackend();
@@ -912,6 +977,7 @@ export class ClientContracts implements OnInit {
       if (c && c.id !== this.lastLoadedContractId) {
         this.lastLoadedContractId = c.id;
         this.store.loadContractDetail(c.id);
+        this.store.subscribeToContractTracking(c.id);
       }
     });
   }
@@ -1059,8 +1125,8 @@ export class ClientContracts implements OnInit {
     this.cardError.set('');
   }
 
-  submitClose(contractId: string): void {
-    if (this.closeForm.invalid) return;
+  async submitClose(contractId: string): Promise<void> {
+    if (this.closeForm.invalid || this.isTokenizingPayment()) return;
     const v = this.closeForm.getRawValue();
     if (v.paymentMethod === 'Tarjeta') {
       const digits = this.cardNumber().replace(/\D/g, '');
@@ -1085,14 +1151,34 @@ export class ClientContracts implements OnInit {
       }
     }
     this.cardError.set('');
-    this.store.payAndRateContract(contractId, {
-      paymentMethod: v.paymentMethod,
-      rating: v.rating,
-      comment: v.comment,
-      tags: this.selectedTags(),
-      recommended: v.recommended,
-      reviewPhoto: WORK_SAMPLE_IMAGE,
-    });
+    const active = this.activeContract();
+    this.isTokenizingPayment.set(true);
+    try {
+      // Tokenización estrictamente en el navegador vía CulqiCheckoutService (el número de tarjeta nunca viaja al backend)
+      const tokenized = await this.culqi.tokenizeInBrowser({
+        contractId,
+        amountSoles: active ? this.totalAmount(active) : 0,
+        paymentMethod: v.paymentMethod,
+        customerEmail: this.store.activeClient()?.email ?? 'cliente@servicehub.pe',
+      });
+      this.store.payAndRateContract(contractId, {
+        paymentMethod: v.paymentMethod,
+        paymentToken: tokenized.token,
+        idempotencyKey: tokenized.idempotencyKey,
+        email: this.store.activeClient()?.email,
+        rating: v.rating,
+        comment: v.comment,
+        tags: this.selectedTags(),
+        recommended: v.recommended,
+        reviewPhoto: WORK_SAMPLE_IMAGE,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo tokenizar el pago.';
+      this.cardError.set(msg);
+      this.store.pushToast('error', msg);
+    } finally {
+      this.isTokenizingPayment.set(false);
+    }
   }
 
   submitProblem(contractId: string): void {

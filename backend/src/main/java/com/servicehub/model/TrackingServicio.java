@@ -14,6 +14,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
+
 /** Tracking geográfico y ETA de una solicitud en ruta (relación 1:1 normalizada). */
 @Entity
 @Table(name = "solicitud_tracking")
@@ -34,16 +36,18 @@ public class TrackingServicio {
     private SolicitudServicio solicitud;
 
     @Builder.Default
-    private Double coordClienteX = 45.0;
+    private Double clienteLat = -12.1244;
 
     @Builder.Default
-    private Double coordClienteY = 63.0;
+    private Double clienteLng = -77.0295;
 
-    @Builder.Default
-    private Double coordProX = 42.0;
+    private Double proLat;
 
-    @Builder.Default
-    private Double coordProY = 58.0;
+    private Double proLng;
+
+    private Double distanciaInicialKm;
+
+    private LocalDateTime ultimaActualizacion;
 
     @Builder.Default
     private Integer progresoRuta = 0;
