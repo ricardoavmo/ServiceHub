@@ -64,7 +64,8 @@ public class SecurityConfig {
                         auth.requestMatchers("/h2-console/**", "/uploads/public/**").permitAll();
                     }
                     auth
-                            .requestMatchers("/", "/api/auth/**", "/api/pagos/webhook", "/ws/**").permitAll()
+                            .requestMatchers("/", "/actuator/health", "/actuator/health/**", "/api/auth/**", "/api/pagos/webhook", "/ws/**").permitAll()
+                            .requestMatchers("/actuator/**").hasRole("ADMIN")
                             .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/archivos/privados").permitAll()
                             .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/mi-perfil").hasRole("TECNICO")
                             .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/pendientes").hasRole("ADMIN")
@@ -74,10 +75,12 @@ public class SecurityConfig {
                                     "/api/tecnicos/*",
                                     "/api/tecnicos/*/portafolio",
                                     "/api/tecnicos/*/resenas",
+                                    "/api/agenda/tecnico/**",
                                     "/api/especialidades",
                                     "/api/distritos",
                                     "/api/distritos/**",
-                                    "/api/config/public").permitAll()
+                                    "/api/config/public",
+                                    "/api/privacidad/politica").permitAll()
                             .anyRequest().authenticated();
                 })
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
@@ -92,7 +95,8 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", CorrelationIdFilter.HEADER_NAME));
+        configuration.setExposedHeaders(List.of(CorrelationIdFilter.HEADER_NAME));
         configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

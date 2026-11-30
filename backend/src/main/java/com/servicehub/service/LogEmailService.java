@@ -17,14 +17,23 @@ public class LogEmailService implements EmailService {
 
     @Override
     public void sendPasswordResetEmail(String toEmail, String displayName, String resetLink) {
-        log.info("==================================================================");
-        log.info("[DEV EMAIL] Recuperación de contraseña para {} <{}>", displayName, toEmail);
-        log.info("[DEV EMAIL] Enlace temporal (30 min): {}", resetLink);
-        log.info("==================================================================");
+        log.info("[DEV EMAIL] Recuperación de contraseña para {} <{}>", displayName, maskEmail(toEmail));
     }
 
     @Override
     public void sendNotificationEmail(String toEmail, String subject, String plainBody) {
-        log.info("[DEV EMAIL NOTIF] Para <{}> | Asunto: {} | Mensaje: {}", toEmail, subject, plainBody);
+        String safeBody = plainBody != null ? plainBody.replaceAll("\\b\\d{6}\\b", "******") : "";
+        log.info("[DEV EMAIL NOTIF] Para <{}> | Asunto: {} | Mensaje: {}", maskEmail(toEmail), subject, safeBody);
+    }
+
+    private String maskEmail(String email) {
+        if (email == null || email.isBlank() || !email.contains("@")) {
+            return "***";
+        }
+        int at = email.indexOf('@');
+        String local = email.substring(0, at);
+        String domain = email.substring(at);
+        String prefix = local.isEmpty() ? "*" : local.substring(0, 1);
+        return prefix + "***" + domain;
     }
 }

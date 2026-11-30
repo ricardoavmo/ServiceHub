@@ -38,6 +38,8 @@ public class AuthService {
         private final PasswordEncoder passwordEncoder;
         private final JwtService jwtService;
         private final AuthenticationManager authenticationManager;
+        private final PrivacyComplianceService privacyComplianceService;
+        private final com.servicehub.service.identity.IdentityVerificationProvider identityVerificationProvider;
 
         private static final java.util.Set<String> RESERVADOS = java.util.Set.of("admin", "administrator", "root",
                         "soporte", "servicehub", "sistema");
@@ -62,11 +64,17 @@ public class AuthService {
                                                                 .build()));
         }
 
-        /**
-         * Registra un nuevo usuario con rol CLIENTE o TECNICO, lo persiste en BD y emite JWT.
-         */
         @Transactional
         public AuthResponse register(RegisterRequest request) {
+                return register(request, "127.0.0.1", "ServiceHub-Internal");
+        }
+
+        /**
+         * Registra un nuevo usuario con rol CLIENTE o TECNICO, registra consentimiento Ley N° 29733,
+         * persiste en BD y emite JWT (salvo TECNICO, que queda pendiente de aprobación).
+         */
+        @Transactional
+        public AuthResponse register(RegisterRequest request, String ipAddress, String userAgent) {
                 com.servicehub.security.PasswordPolicy.validate(request.getPassword());
                 String username = request.getUsername().trim().toLowerCase(java.util.Locale.ROOT);
                 if (RESERVADOS.contains(username)) {
@@ -84,11 +92,19 @@ public class AuthService {
                         rolAsignado = Rol.TECNICO;
                 }
 
+                boolean tienePerfil = rolAsignado == Rol.TECNICO || !isBlank(request.getNombre());
+                if (tienePerfil && !Boolean.TRUE.equals(request.getPrivacyAccepted())) {
+                        throw new IllegalArgumentException(
+                                        "Debes aceptar la Política de Privacidad y el tratamiento de datos personales (Ley N° 29733) para registrarte.");
+                }
+
+                String langInicial = normalizeOptionalLanguage(request.getPreferredLanguage());
                 Usuario usuario = Usuario.builder()
                                 .username(username)
                                 .password(passwordEncoder.encode(request.getPassword()))
                                 .rol(rolAsignado)
                                 .activo(true)
+                                .preferredLanguage(langInicial)
                                 .build();
 
                 Long tecnicoId = null;
@@ -140,16 +156,43 @@ public class AuthService {
                                         .porcentajeRecomendacion(100)
                                         .serviciosCompletados(0)
                                         .verificadoPorHub(false)
+                                        .emailVerified(false)
+                                        .phoneVerified(false)
                                         .joinedAt(java.time.LocalDate.now().toString())
                                         .build();
-                        tecnico.setVerificacion(com.servicehub.model.TecnicoVerificacion.builder()
-                                        .tecnico(tecnico)
-                                        .approvalStatus("pendiente")
-                                        .dniUrl(request.getDniUrl())
-                                        .policeRecordUrl(request.getPoliceRecordUrl())
-                                        .specialtyCertUrl(request.getSpecialtyCertUrl())
-                                        .selfieUrl(request.getSelfieUrl())
-                                        .build());
+
+                        String dniFrontKey = AccountVerificationService.normalizePrivateDocumentKey(
+                                        request.getDniUrl(), "DNI frente");
+                        String dniBackKey = AccountVerificationService.normalizePrivateDocumentKey(
+                                        request.getDniBackUrl(), "DNI reverso");
+                        String selfieKey = AccountVerificationService.normalizePrivateDocumentKey(
+                                        request.getSelfieUrl(), "Selfie con DNI");
+                        String policeKey = AccountVerificationService.normalizePrivateDocumentKey(
+                                        request.getPoliceRecordUrl(), "Antecedentes policiales");
+                        String certKey = AccountVerificationService.normalizePrivateDocumentKey(
+                                        request.getSpecialtyCertUrl(), "Certificado de especialidad");
+
+                        com.servicehub.model.TecnicoVerificacion.TecnicoVerificacionBuilder verifBuilder =
+                                        com.servicehub.model.TecnicoVerificacion.builder()
+                                                        .tecnico(tecnico)
+                                                        .approvalStatus("pendiente")
+                                                        .dniUrl(dniFrontKey)
+                                                        .dniBackUrl(dniBackKey)
+                                                        .policeRecordUrl(policeKey)
+                                                        .specialtyCertUrl(certKey)
+                                                        .selfieUrl(selfieKey);
+
+                        if (identityVerificationProvider != null) {
+                                var idCheck = identityVerificationProvider.verifyDni(
+                                                tecnico.getDni(), tecnico.getNombre(), tecnico.getApellido());
+                                if (idCheck != null) {
+                                        verifBuilder.identityProvider(idCheck.providerName())
+                                                        .identityStatus(idCheck.status())
+                                                        .identityVerifiedName(idCheck.registeredFullName())
+                                                        .identityCheckedAt(idCheck.checkedAt());
+                                }
+                        }
+                        tecnico.setVerificacion(verifBuilder.build());
                         if (distTec != null)
                                 tecnico.getDistritosCobertura().add(distTec);
                         tecnico = tecnicoRepository.save(tecnico);
@@ -185,13 +228,21 @@ public class AuthService {
                                         .distrito(resolverDistrito(request.getDistrito()))
                                         .activo(true)
                                         .accountStatus("activo")
+                                        .emailVerified(false)
+                                        .phoneVerified(false)
                                         .joinedAt(java.time.LocalDate.now().toString())
                                         .build();
                         cliente = clienteRepository.save(cliente);
                         usuario.setCliente(cliente);
                 }
 
-                usuarioRepository.save(usuario);
+                Usuario savedUsuario = usuarioRepository.save(usuario);
+                if (savedUsuario != null) {
+                        usuario = savedUsuario;
+                }
+                if (privacyComplianceService != null && Boolean.TRUE.equals(request.getPrivacyAccepted())) {
+                        privacyComplianceService.registrarConsentimiento(usuario, ipAddress, userAgent);
+                }
 
                 Long clienteId = usuario.getCliente() != null ? usuario.getCliente().getId() : null;
                 String nombreCompleto = resolverNombreCompleto(usuario, tecnicoId);
@@ -203,7 +254,10 @@ public class AuthService {
                                         .rol(usuario.getRol().name())
                                         .tecnicoId(tecnicoId)
                                         .nombre(nombreCompleto)
-                                        .mensaje("Solicitud recibida. Un administrador revisará tu documentación para activar tu cuenta.")
+                                        .emailVerified(false)
+                                        .phoneVerified(false)
+                                        .preferredLanguage(resolveLanguage(usuario))
+                                        .mensaje("Solicitud recibida. Verifica tu correo y teléfono para que un administrador pueda aprobar tu cuenta.")
                                         .build();
                 }
 
@@ -216,6 +270,9 @@ public class AuthService {
                                 .clienteId(clienteId)
                                 .tecnicoId(tecnicoId)
                                 .nombre(nombreCompleto)
+                                .emailVerified(resolverEmailVerified(usuario))
+                                .phoneVerified(resolverPhoneVerified(usuario))
+                                .preferredLanguage(resolveLanguage(usuario))
                                 .mensaje("Cuenta de cliente registrada correctamente")
                                 .build();
         }
@@ -230,11 +287,25 @@ public class AuthService {
 
                 usuarioRepository.findByUsername(username).ifPresent(u -> {
                         if (!u.isEnabled() && passwordEncoder.matches(request.getPassword(), u.getPassword())) {
-                                boolean pendiente = u.getTecnico() != null
-                                                && u.getTecnico().getEstado() == EstadoTecnico.PENDIENTE;
-                                throw new com.servicehub.exception.CuentaNoActivaException(pendiente
-                                                ? "Tu cuenta de técnico está pendiente de aprobación por un administrador"
-                                                : "Tu cuenta está desactivada. Contacta con un administrador");
+                                if (u.getTecnico() != null) {
+                                        var verif = u.getTecnico().getVerificacion();
+                                        String status = verif != null && verif.getApprovalStatus() != null
+                                                        ? verif.getApprovalStatus() : "";
+                                        if ("rechazado".equalsIgnoreCase(status) || "observado".equalsIgnoreCase(status)
+                                                        || "mas_info".equalsIgnoreCase(status)) {
+                                                String motivo = verif.getApprovalNote() != null && !verif.getApprovalNote().isBlank()
+                                                                ? ": " + verif.getApprovalNote() : "";
+                                                throw new com.servicehub.exception.CuentaNoActivaException(
+                                                                "Tu postulación de técnico fue observada/rechazada" + motivo
+                                                                                + ". Usa «Subsanar documentación» para reenviar tus archivos.");
+                                        }
+                                        if (u.getTecnico().getEstado() == EstadoTecnico.PENDIENTE) {
+                                                throw new com.servicehub.exception.CuentaNoActivaException(
+                                                                "Tu cuenta de técnico está pendiente de aprobación por un administrador");
+                                        }
+                                }
+                                throw new com.servicehub.exception.CuentaNoActivaException(
+                                                "Tu cuenta está desactivada. Contacta con un administrador");
                         }
                 });
 
@@ -262,6 +333,9 @@ public class AuthService {
                                 .clienteId(clienteId)
                                 .tecnicoId(tecnicoId)
                                 .nombre(nombreCompleto)
+                                .emailVerified(resolverEmailVerified(usuario))
+                                .phoneVerified(resolverPhoneVerified(usuario))
+                                .preferredLanguage(resolveLanguage(usuario))
                                 .build();
         }
 
@@ -284,6 +358,9 @@ public class AuthService {
                                 .clienteId(clienteId)
                                 .tecnicoId(tecnicoId)
                                 .nombre(nombreCompleto)
+                                .emailVerified(resolverEmailVerified(usuario))
+                                .phoneVerified(resolverPhoneVerified(usuario))
+                                .preferredLanguage(resolveLanguage(usuario))
                                 .build();
         }
 
@@ -336,13 +413,21 @@ public class AuthService {
                         Cliente cli = usuario.getCliente();
                         if (!isBlank(req.getEmail())) {
                                 String email = req.getEmail().trim();
-                                if (!email.equalsIgnoreCase(cli.getEmail()) && clienteRepository.existsByEmail(email)) {
-                                        throw new IllegalStateException("Ya existe otro cliente con ese correo electrónico");
+                                if (!email.equalsIgnoreCase(cli.getEmail())) {
+                                        if (clienteRepository.existsByEmail(email)) {
+                                                throw new IllegalStateException("Ya existe otro cliente con ese correo electrónico");
+                                        }
+                                        cli.setEmailVerified(false);
                                 }
                                 cli.setEmail(email);
                         }
                         if (req.getTelefono() != null) {
-                                cli.setTelefono(req.getTelefono().trim());
+                                String nuevoTel = req.getTelefono().trim();
+                                if (!AccountVerificationService.normalizePhoneDigits(nuevoTel)
+                                                .equals(AccountVerificationService.normalizePhoneDigits(cli.getTelefono()))) {
+                                        cli.setPhoneVerified(false);
+                                }
+                                cli.setTelefono(nuevoTel);
                         }
                         if (!isBlank(req.getDireccion())) {
                                 cli.setDireccion(req.getDireccion().trim());
@@ -357,10 +442,19 @@ public class AuthService {
                 } else if (usuario.getRol() == Rol.TECNICO && usuario.getTecnico() != null) {
                         Tecnico tec = usuario.getTecnico();
                         if (!isBlank(req.getEmail())) {
-                                tec.setEmail(req.getEmail().trim());
+                                String email = req.getEmail().trim();
+                                if (!email.equalsIgnoreCase(tec.getEmail() != null ? tec.getEmail().trim() : "")) {
+                                        tec.setEmailVerified(false);
+                                }
+                                tec.setEmail(email);
                         }
                         if (req.getTelefono() != null) {
-                                tec.setTelefono(req.getTelefono().trim());
+                                String nuevoTel = req.getTelefono().trim();
+                                if (!AccountVerificationService.normalizePhoneDigits(nuevoTel)
+                                                .equals(AccountVerificationService.normalizePhoneDigits(tec.getTelefono()))) {
+                                        tec.setPhoneVerified(false);
+                                }
+                                tec.setTelefono(nuevoTel);
                         }
                         if (req.getDireccion() != null) {
                                 tec.setDireccion(req.getDireccion().trim());
@@ -418,6 +512,11 @@ public class AuthService {
                         tecnicoRepository.save(tec);
                 }
 
+                if (!isBlank(req.getPreferredLanguage())) {
+                        usuario.setPreferredLanguage(validateStrictLanguage(req.getPreferredLanguage()));
+                        usuarioRepository.save(usuario);
+                }
+
                 String newToken = jwtService.generateToken(usuario);
                 Long clienteId = usuario.getCliente() != null ? usuario.getCliente().getId() : null;
                 Long tecnicoId = resolverTecnicoId(usuario);
@@ -430,7 +529,58 @@ public class AuthService {
                                 .clienteId(clienteId)
                                 .tecnicoId(tecnicoId)
                                 .nombre(nombreCompleto)
+                                .emailVerified(resolverEmailVerified(usuario))
+                                .phoneVerified(resolverPhoneVerified(usuario))
+                                .preferredLanguage(resolveLanguage(usuario))
                                 .build();
+        }
+
+        /** Actualiza y persiste el idioma preferido ('es' o 'en') en el perfil del usuario autenticado. */
+        @Transactional
+        public String actualizarIdiomaPreferido(String username, String preferredLanguage) {
+                Usuario usuario = usuarioRepository.findByUsername(username)
+                                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+                String normalized = validateStrictLanguage(preferredLanguage);
+                usuario.setPreferredLanguage(normalized);
+                usuarioRepository.save(usuario);
+                return normalized;
+        }
+
+        private String normalizeOptionalLanguage(String raw) {
+                if (raw == null || raw.isBlank()) {
+                        return "es";
+                }
+                return validateStrictLanguage(raw);
+        }
+
+        private String validateStrictLanguage(String raw) {
+                if (raw == null || raw.isBlank()) {
+                        throw new IllegalArgumentException("El idioma preferido es obligatorio ('es' o 'en')");
+                }
+                String clean = raw.trim().toLowerCase(java.util.Locale.ROOT);
+                if (!"es".equals(clean) && !"en".equals(clean)) {
+                        throw new IllegalArgumentException("Idioma no soportado. Usa 'es' (Español) o 'en' (English)");
+                }
+                return clean;
+        }
+
+        private String resolveLanguage(Usuario usuario) {
+                if (usuario == null || usuario.getPreferredLanguage() == null || usuario.getPreferredLanguage().isBlank()) {
+                        return "es";
+                }
+                return usuario.getPreferredLanguage();
+        }
+
+        private Boolean resolverEmailVerified(Usuario usuario) {
+                if (usuario.getCliente() != null) return usuario.getCliente().isEmailVerified();
+                if (usuario.getTecnico() != null) return usuario.getTecnico().isEmailVerified();
+                return true;
+        }
+
+        private Boolean resolverPhoneVerified(Usuario usuario) {
+                if (usuario.getCliente() != null) return usuario.getCliente().isPhoneVerified();
+                if (usuario.getTecnico() != null) return usuario.getTecnico().isPhoneVerified();
+                return true;
         }
 
         private void validarFormatoPerfil(RegisterRequest req, boolean esTecnico) {

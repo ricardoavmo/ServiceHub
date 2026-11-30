@@ -276,44 +276,110 @@ interface CityCoverageRow {
             />
           </div>
 
+          <div class="p-4 rounded-xl bg-orange-50/50 border border-orange-200 space-y-3">
+            <h3 class="text-xs font-bold text-zinc-900">Negociación bilateral de precio y presupuesto</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div>
+                <label for="cfg-max-counter" class="block text-[11px] font-semibold text-zinc-700 mb-1">Máx. contraofertas / parte</label>
+                <input id="cfg-max-counter" type="number" min="1" max="20" formControlName="maxContraofertasPorParte" class="w-full min-h-[36px] px-2.5 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label for="cfg-offer-ttl" class="block text-[11px] font-semibold text-zinc-700 mb-1">Vigencia oferta (min, 0=sin)</label>
+                <input id="cfg-offer-ttl" type="number" min="0" max="10080" formControlName="vigenciaOfertaMinutos" class="w-full min-h-[36px] px-2.5 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label for="cfg-min-budget" class="block text-[11px] font-semibold text-zinc-700 mb-1">Presupuesto mín. (S/)</label>
+                <input id="cfg-min-budget" type="number" min="1" formControlName="minPresupuestoPlataforma" class="w-full min-h-[36px] px-2.5 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label for="cfg-max-budget" class="block text-[11px] font-semibold text-zinc-700 mb-1">Presupuesto máx. (S/)</label>
+                <input id="cfg-max-budget" type="number" min="50" formControlName="maxPresupuestoPlataforma" class="w-full min-h-[36px] px-2.5 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+              </div>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-orange-50/50 border border-orange-200 space-y-3">
+            <h3 class="text-xs font-bold text-zinc-900">Asignación inteligente multi-técnico y agenda</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div>
+                <label for="cfg-w-dist" class="block text-[11px] font-semibold text-zinc-700 mb-1">Peso distancia (%)</label>
+                <input id="cfg-w-dist" type="number" min="0" max="100" formControlName="weightDistance" class="w-full min-h-[36px] px-2.5 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label for="cfg-w-rating" class="block text-[11px] font-semibold text-zinc-700 mb-1">Peso calificación (%)</label>
+                <input id="cfg-w-rating" type="number" min="0" max="100" formControlName="weightRating" class="w-full min-h-[36px] px-2.5 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label for="cfg-w-acc" class="block text-[11px] font-semibold text-zinc-700 mb-1">Peso tasa aceptación (%)</label>
+                <input id="cfg-w-acc" type="number" min="0" max="100" formControlName="weightAcceptanceRate" class="w-full min-h-[36px] px-2.5 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label for="cfg-w-resp" class="block text-[11px] font-semibold text-zinc-700 mb-1">Peso t. respuesta (%)</label>
+                <input id="cfg-w-resp" type="number" min="0" max="100" formControlName="weightResponseTime" class="w-full min-h-[36px] px-2.5 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label for="cfg-top-n" class="block text-[11px] font-semibold text-zinc-700 mb-1">Top N técnicos oferta</label>
+                <input id="cfg-top-n" type="number" min="1" max="20" formControlName="broadcastTopN" class="w-full min-h-[36px] px-2.5 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label for="cfg-bcast-ttl" class="block text-[11px] font-semibold text-zinc-700 mb-1">Límite respuesta (min)</label>
+                <input id="cfg-bcast-ttl" type="number" min="1" max="120" formControlName="broadcastTimeoutMinutes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label for="cfg-rad-init" class="block text-[11px] font-semibold text-zinc-700 mb-1">Radio inicial / ampliado (km)</label>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <input id="cfg-rad-init" type="number" min="1" formControlName="broadcastInitialRadiusKm" aria-label="Radio inicial km" class="w-full min-h-[36px] px-2 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+                  <input id="cfg-rad-exp" type="number" min="2" formControlName="broadcastExpandedRadiusKm" aria-label="Radio ampliado km" class="w-full min-h-[36px] px-2 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+                </div>
+              </div>
+              <div>
+                <label for="cfg-travel-buf" class="block text-[11px] font-semibold text-zinc-700 mb-1">Traslado / Duración (min)</label>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <input id="cfg-travel-buf" type="number" min="5" formControlName="travelBufferMinutes" aria-label="Buffer traslado min" class="w-full min-h-[36px] px-2 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+                  <input id="cfg-est-dur" type="number" min="30" formControlName="estimatedServiceDurationMinutes" aria-label="Duración servicio min" class="w-full min-h-[36px] px-2 rounded-lg border border-orange-200 bg-white font-mono-tabular" />
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200 space-y-3">
             <h3 class="text-xs font-bold text-zinc-900">Reglas ejecutables de cancelación y No-Show</h3>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Gratis hasta (min antes)</label>
-                <input type="number" formControlName="cancelFreeWindowMinutes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+                <label for="cfg-canc-free" class="block text-[11px] font-semibold text-zinc-600 mb-1">Gratis hasta (min antes)</label>
+                <input id="cfg-canc-free" type="number" formControlName="cancelFreeWindowMinutes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Franja parcial (min antes)</label>
-                <input type="number" formControlName="cancelPartialWindowMinutes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+                <label for="cfg-canc-part" class="block text-[11px] font-semibold text-zinc-600 mb-1">Franja parcial (min antes)</label>
+                <input id="cfg-canc-part" type="number" formControlName="cancelPartialWindowMinutes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Penalidad parcial (%)</label>
-                <input type="number" formControlName="cancelPartialPenaltyPercent" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+                <label for="cfg-canc-part-pct" class="block text-[11px] font-semibold text-zinc-600 mb-1">Penalidad parcial (%)</label>
+                <input id="cfg-canc-part-pct" type="number" formControlName="cancelPartialPenaltyPercent" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Penalidad tardía / ruta (%)</label>
-                <input type="number" formControlName="cancelLatePenaltyPercent" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+                <label for="cfg-canc-late-pct" class="block text-[11px] font-semibold text-zinc-600 mb-1">Penalidad tardía / ruta (%)</label>
+                <input id="cfg-canc-late-pct" type="number" formControlName="cancelLatePenaltyPercent" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Tolerancia no-show (min)</label>
-                <input type="number" formControlName="noShowGraceMinutes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+                <label for="cfg-noshow-grace" class="block text-[11px] font-semibold text-zinc-600 mb-1">Tolerancia no-show (min)</label>
+                <input id="cfg-noshow-grace" type="number" formControlName="noShowGraceMinutes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Strikes para suspender</label>
-                <input type="number" formControlName="noShowMaxStrikes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+                <label for="cfg-noshow-strikes" class="block text-[11px] font-semibold text-zinc-600 mb-1">Strikes para suspender</label>
+                <input id="cfg-noshow-strikes" type="number" formControlName="noShowMaxStrikes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Días suspensión técnico</label>
-                <input type="number" formControlName="noShowSuspensionDays" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+                <label for="cfg-noshow-days" class="block text-[11px] font-semibold text-zinc-600 mb-1">Días suspensión técnico</label>
+                <input id="cfg-noshow-days" type="number" formControlName="noShowSuspensionDays" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Tarifa visita no-show (S/)</label>
-                <input type="number" formControlName="clientNoShowVisitFee" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+                <label for="cfg-noshow-fee" class="block text-[11px] font-semibold text-zinc-600 mb-1">Tarifa visita no-show (S/)</label>
+                <input id="cfg-noshow-fee" type="number" formControlName="clientNoShowVisitFee" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Radio GPS no-show (m)</label>
-                <input type="number" formControlName="clientNoShowMaxDistanceMeters" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+                <label for="cfg-noshow-dist" class="block text-[11px] font-semibold text-zinc-600 mb-1">Radio GPS no-show (m)</label>
+                <input id="cfg-noshow-dist" type="number" formControlName="clientNoShowMaxDistanceMeters" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
               </div>
             </div>
           </div>
@@ -348,14 +414,37 @@ interface CityCoverageRow {
           </button>
         </form>
 
-        <!-- Audit Log -->
+        <!-- Audit Log paginado y filtrable -->
         <div class="lg:col-span-5 sh-card p-5 space-y-4">
-          <h2 class="text-base font-bold text-zinc-900">Registro de actividad (Auditoría)</h2>
-          <div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
-            @if (store.auditLogs().length === 0) {
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-zinc-900">Registro de actividad (Auditoría)</h2>
+            <span class="text-[11px] font-mono-tabular text-zinc-500">
+              Pág. {{ auditPage() + 1 }}/{{ auditTotalPages() }} ({{ auditTotalElements() }})
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <input
+              type="search"
+              [value]="auditActorFilter()"
+              (input)="onAuditFilterChange($any($event.target).value, auditActionFilter())"
+              placeholder="Filtrar por actor..."
+              aria-label="Filtrar auditoría por actor"
+              class="min-h-[34px] px-2.5 rounded-lg border border-zinc-200 bg-white text-xs"
+            />
+            <input
+              type="search"
+              [value]="auditActionFilter()"
+              (input)="onAuditFilterChange(auditActorFilter(), $any($event.target).value)"
+              placeholder="Filtrar acción..."
+              aria-label="Filtrar auditoría por acción"
+              class="min-h-[34px] px-2.5 rounded-lg border border-zinc-200 bg-white text-xs"
+            />
+          </div>
+          <div class="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+            @if (pagedAuditItems().length === 0) {
               <p class="text-xs text-zinc-500 py-4 text-center">Sin registros de actividad recientes.</p>
             } @else {
-              @for (entry of store.auditLogs(); track entry.id) {
+              @for (entry of pagedAuditItems(); track entry.id) {
                 <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200 text-xs space-y-0.5">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-bold text-zinc-900">{{ entry.action }}</span>
@@ -366,6 +455,24 @@ interface CityCoverageRow {
                 </div>
               }
             }
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100 text-xs">
+            <button
+              type="button"
+              [disabled]="auditPage() === 0"
+              (click)="changeAuditPage(-1)"
+              class="min-h-[32px] px-3 rounded-lg border border-zinc-200 bg-white font-semibold text-zinc-700 disabled:opacity-45 cursor-pointer"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              [disabled]="auditPage() + 1 >= auditTotalPages()"
+              (click)="changeAuditPage(1)"
+              class="min-h-[32px] px-3 rounded-lg border border-zinc-200 bg-white font-semibold text-zinc-700 disabled:opacity-45 cursor-pointer"
+            >
+              Siguiente
+            </button>
           </div>
         </div>
       </div>
@@ -381,6 +488,22 @@ export class AdminConfig implements OnInit {
   readonly editingSpecialtyId = signal<number | null>(null);
   readonly savingSpecialty = signal(false);
   readonly savingDistrict = signal(false);
+
+  readonly auditPage = signal(0);
+  readonly auditSize = signal(8);
+  readonly auditTotalPages = signal(1);
+  readonly auditTotalElements = signal(0);
+  readonly auditActorFilter = signal('');
+  readonly auditActionFilter = signal('');
+  readonly remoteAuditItems = signal<{ id: string; actor: string; action: string; target: string; timestamp: string }[] | null>(null);
+
+  readonly pagedAuditItems = computed(() => {
+    const remote = this.remoteAuditItems();
+    if (remote !== null) return remote;
+    const list = this.store.auditLogs();
+    const start = this.auditPage() * this.auditSize();
+    return list.slice(start, start + this.auditSize());
+  });
 
   readonly coverageByCity = computed<CityCoverageRow[]>(() => {
     const groups = new Map<string, { id: number; nombre: string }[]>();
@@ -411,6 +534,20 @@ export class AdminConfig implements OnInit {
   private readonly cfg = this.store.config();
   readonly configForm = this.fb.nonNullable.group({
     commissionPercent: [this.cfg.commissionPercent, [Validators.required, Validators.min(1), Validators.max(35)]],
+    maxContraofertasPorParte: [this.cfg.maxContraofertasPorParte ?? 3, [Validators.required, Validators.min(1), Validators.max(20)]],
+    vigenciaOfertaMinutos: [this.cfg.vigenciaOfertaMinutos ?? 60, [Validators.required, Validators.min(0), Validators.max(10080)]],
+    minPresupuestoPlataforma: [this.cfg.minPresupuestoPlataforma ?? 30, [Validators.required, Validators.min(1)]],
+    maxPresupuestoPlataforma: [this.cfg.maxPresupuestoPlataforma ?? 50000, [Validators.required, Validators.min(50)]],
+    weightDistance: [this.cfg.weightDistance ?? 35, [Validators.required, Validators.min(0), Validators.max(100)]],
+    weightRating: [this.cfg.weightRating ?? 30, [Validators.required, Validators.min(0), Validators.max(100)]],
+    weightAcceptanceRate: [this.cfg.weightAcceptanceRate ?? 20, [Validators.required, Validators.min(0), Validators.max(100)]],
+    weightResponseTime: [this.cfg.weightResponseTime ?? 15, [Validators.required, Validators.min(0), Validators.max(100)]],
+    broadcastTopN: [this.cfg.broadcastTopN ?? 5, [Validators.required, Validators.min(1), Validators.max(20)]],
+    broadcastTimeoutMinutes: [this.cfg.broadcastTimeoutMinutes ?? 5, [Validators.required, Validators.min(1), Validators.max(120)]],
+    broadcastInitialRadiusKm: [this.cfg.broadcastInitialRadiusKm ?? 8, [Validators.required, Validators.min(1)]],
+    broadcastExpandedRadiusKm: [this.cfg.broadcastExpandedRadiusKm ?? 20, [Validators.required, Validators.min(2)]],
+    travelBufferMinutes: [this.cfg.travelBufferMinutes ?? 30, [Validators.required, Validators.min(5)]],
+    estimatedServiceDurationMinutes: [this.cfg.estimatedServiceDurationMinutes ?? 90, [Validators.required, Validators.min(30)]],
     cancelFreeWindowMinutes: [120, [Validators.required, Validators.min(0)]],
     cancelPartialWindowMinutes: [30, [Validators.required, Validators.min(0)]],
     cancelPartialPenaltyPercent: [50, [Validators.required, Validators.min(0), Validators.max(100)]],
@@ -427,11 +564,26 @@ export class AdminConfig implements OnInit {
   ngOnInit(): void {
     this.loadSpecialties();
     this.loadDistricts();
+    this.loadAuditPage();
     this.api.getPublicConfig().subscribe({
       next: (res) => {
         const raw = res as unknown as Record<string, unknown>;
         this.configForm.patchValue({
           commissionPercent: Number(raw['commissionPercent'] ?? 12),
+          maxContraofertasPorParte: Number(raw['maxContraofertasPorParte'] ?? 3),
+          vigenciaOfertaMinutos: Number(raw['vigenciaOfertaMinutos'] ?? 60),
+          minPresupuestoPlataforma: Number(raw['minPresupuestoPlataforma'] ?? 30),
+          maxPresupuestoPlataforma: Number(raw['maxPresupuestoPlataforma'] ?? 50000),
+          weightDistance: Number(raw['weightDistance'] ?? 35),
+          weightRating: Number(raw['weightRating'] ?? 30),
+          weightAcceptanceRate: Number(raw['weightAcceptanceRate'] ?? 20),
+          weightResponseTime: Number(raw['weightResponseTime'] ?? 15),
+          broadcastTopN: Number(raw['broadcastTopN'] ?? 5),
+          broadcastTimeoutMinutes: Number(raw['broadcastTimeoutMinutes'] ?? 5),
+          broadcastInitialRadiusKm: Number(raw['broadcastInitialRadiusKm'] ?? 8),
+          broadcastExpandedRadiusKm: Number(raw['broadcastExpandedRadiusKm'] ?? 20),
+          travelBufferMinutes: Number(raw['travelBufferMinutes'] ?? 30),
+          estimatedServiceDurationMinutes: Number(raw['estimatedServiceDurationMinutes'] ?? 90),
           cancelFreeWindowMinutes: Number(raw['cancelFreeWindowMinutes'] ?? 120),
           cancelPartialWindowMinutes: Number(raw['cancelPartialWindowMinutes'] ?? 30),
           cancelPartialPenaltyPercent: Number(raw['cancelPartialPenaltyPercent'] ?? 50),
@@ -445,7 +597,7 @@ export class AdminConfig implements OnInit {
           dataProtectionText: String(raw['dataProtectionText'] ?? ''),
         });
       },
-      error: () => {},
+      error: () => undefined,
     });
   }
 
@@ -470,7 +622,7 @@ export class AdminConfig implements OnInit {
         );
         this.store.config.update((c) => ({ ...c, coverageZones: list.map((d) => d.nombre) }));
       },
-      error: () => {},
+      error: () => undefined,
     });
   }
 
@@ -569,6 +721,20 @@ export class AdminConfig implements OnInit {
     const v = this.configForm.getRawValue();
     this.api.updateAdminConfig({
       commissionPercent: Number(v.commissionPercent),
+      maxContraofertasPorParte: Number(v.maxContraofertasPorParte),
+      vigenciaOfertaMinutos: Number(v.vigenciaOfertaMinutos),
+      minPresupuestoPlataforma: Number(v.minPresupuestoPlataforma),
+      maxPresupuestoPlataforma: Number(v.maxPresupuestoPlataforma),
+      weightDistance: Number(v.weightDistance),
+      weightRating: Number(v.weightRating),
+      weightAcceptanceRate: Number(v.weightAcceptanceRate),
+      weightResponseTime: Number(v.weightResponseTime),
+      broadcastTopN: Number(v.broadcastTopN),
+      broadcastTimeoutMinutes: Number(v.broadcastTimeoutMinutes),
+      broadcastInitialRadiusKm: Number(v.broadcastInitialRadiusKm),
+      broadcastExpandedRadiusKm: Number(v.broadcastExpandedRadiusKm),
+      travelBufferMinutes: Number(v.travelBufferMinutes),
+      estimatedServiceDurationMinutes: Number(v.estimatedServiceDurationMinutes),
       cancelFreeWindowMinutes: Number(v.cancelFreeWindowMinutes),
       cancelPartialWindowMinutes: Number(v.cancelPartialWindowMinutes),
       cancelPartialPenaltyPercent: Number(v.cancelPartialPenaltyPercent),
@@ -584,6 +750,10 @@ export class AdminConfig implements OnInit {
       next: () => {
         this.store.updatePlatformConfig({
           commissionPercent: Number(v.commissionPercent),
+          maxContraofertasPorParte: Number(v.maxContraofertasPorParte),
+          vigenciaOfertaMinutos: Number(v.vigenciaOfertaMinutos),
+          minPresupuestoPlataforma: Number(v.minPresupuestoPlataforma),
+          maxPresupuestoPlataforma: Number(v.maxPresupuestoPlataforma),
           categories: this.store.config().categories,
           coverageZones: this.store.config().coverageZones,
           cancellationPolicy: v.cancellationPolicy,
@@ -592,5 +762,49 @@ export class AdminConfig implements OnInit {
       },
       error: () => this.store.pushToast('error', 'No se pudo guardar la configuración en el servidor.'),
     });
+  }
+
+  onAuditFilterChange(actor: string, action: string): void {
+    this.auditActorFilter.set(actor);
+    this.auditActionFilter.set(action);
+    this.auditPage.set(0);
+    this.loadAuditPage();
+  }
+
+  changeAuditPage(delta: number): void {
+    const next = Math.max(0, Math.min(this.auditTotalPages() - 1, this.auditPage() + delta));
+    this.auditPage.set(next);
+    this.loadAuditPage();
+  }
+
+  loadAuditPage(): void {
+    if (!this.store.isAuthenticated()) {
+      this.auditTotalElements.set(this.store.auditLogs().length);
+      this.auditTotalPages.set(Math.max(1, Math.ceil(this.store.auditLogs().length / this.auditSize())));
+      return;
+    }
+    this.api
+      .getAdminAuditPaged({
+        page: this.auditPage(),
+        size: this.auditSize(),
+        actor: this.auditActorFilter(),
+        accion: this.auditActionFilter(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.remoteAuditItems.set(
+            (res.content ?? []).map((a) => ({
+              id: String(a.id),
+              actor: a.actor,
+              action: a.action,
+              target: a.target,
+              timestamp: String(a.timestamp ?? '').replace('T', ' ').slice(0, 16),
+            })),
+          );
+          this.auditTotalElements.set(res.totalElements ?? 0);
+          this.auditTotalPages.set(Math.max(1, res.totalPages ?? 1));
+        },
+        error: () => undefined,
+      });
   }
 }

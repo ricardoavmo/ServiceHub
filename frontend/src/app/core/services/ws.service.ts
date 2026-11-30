@@ -72,6 +72,10 @@ export class WsService {
     }
   }
 
+  unsubscribe(topic: string): void {
+    this.listeners.delete(topic);
+  }
+
   private sendSubscribe(topic: string): void {
     if (!this.socket || !this.connected || this.subscribedTopics.has(topic)) return;
     this.subscribedTopics.add(topic);

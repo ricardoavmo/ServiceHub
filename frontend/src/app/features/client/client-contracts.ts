@@ -15,6 +15,8 @@ import { ContractChatDrawer } from '../../shared/contract-chat-drawer/contract-c
 import { ContractDetailSummary } from '../../shared/contract-detail-summary/contract-detail-summary';
 import { PaymentCardPreview } from '../../shared/payment-card-preview/payment-card-preview';
 import { DisputePanel } from '../../shared/dispute-panel/dispute-panel';
+import { NegotiationPanel } from '../../shared/negotiation-panel/negotiation-panel';
+import { ReschedulePanel } from '../../shared/reschedule-panel/reschedule-panel';
 
 @Component({
   selector: 'app-client-contracts',
@@ -28,6 +30,8 @@ import { DisputePanel } from '../../shared/dispute-panel/dispute-panel';
     ContractDetailSummary,
     PaymentCardPreview,
     DisputePanel,
+    NegotiationPanel,
+    ReschedulePanel,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -280,155 +284,14 @@ import { DisputePanel } from '../../shared/dispute-panel/dispute-panel';
                   />
                 }
 
-                <!-- Waiting for technician response (when enviada & no counter-offers yet) -->
-                @if (c.status === 'enviada' && c.negotiationHistory.length === 0) {
-                  <div class="p-4 rounded-xl bg-orange-50/70 border border-orange-200 flex items-start gap-3 text-xs">
-                    <app-icon name="clock" [size]="18" customClass="text-orange-600 shrink-0 mt-0.5" />
-                    <div class="space-y-0.5">
-                      <p class="font-bold text-orange-950">
-                        Esperando respuesta de {{ c.proName }}
-                      </p>
-                      <p class="text-orange-900/85 leading-relaxed">
-                        Tu propuesta de <strong>S/ {{ c.agreedAmount.toFixed(2) }}</strong> fue enviada. Esta pantalla se actualizará automáticamente apenas el técnico acepte o envíe una contraoferta.
-                      </p>
-                    </div>
-                  </div>
+                <!-- Panel de negociación bilateral con turnos, rondas y confirmación de ambas partes -->
+                @if (['enviada', 'negociacion'].includes(c.status) || c.negotiationHistory.length > 0) {
+                  <app-negotiation-panel [contract]="c" viewerRole="cliente" />
                 }
 
-                <!-- Negotiation controls (only when in negotiation or has offers) -->
-                @if (c.status === 'negociacion' || (c.status === 'enviada' && c.negotiationHistory.length > 0)) {
-                  <div class="p-4 sm:p-5 rounded-2xl bg-orange-50/50 border border-orange-200 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <div class="flex items-center gap-2.5">
-                        <span class="w-8 h-8 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center shrink-0">
-                          <app-icon name="handshake" [size]="17" />
-                        </span>
-                        <div>
-                          <p class="text-xs font-bold text-zinc-900">Historial de negociación</p>
-                          <p class="text-[11px] text-zinc-600">
-                            Propuesta vigente: <strong class="font-mono-tabular text-zinc-900">S/ {{ c.agreedAmount.toFixed(2) }}</strong>
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="space-y-2 text-xs">
-                      @for (offer of c.negotiationHistory; track offer.id) {
-                        <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white border border-orange-100 text-zinc-700">
-                          <div class="min-w-0">
-                            <span class="font-semibold text-zinc-900">{{ offer.byName }}:</span>
-                            <span class="text-zinc-600"> "{{ offer.comment }}"</span>
-                          </div>
-                          <span class="font-mono-tabular font-bold text-orange-700 shrink-0">S/ {{ offer.amount }}</span>
-                        </div>
-                      }
-                    </div>
-
-                    @if (c.status === 'negociacion') {
-                      <div class="flex flex-wrap items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          (click)="store.acceptOffer(c.id, 'cliente')"
-                          class="min-h-[42px] px-4 sh-btn-primary text-xs inline-flex items-center gap-1.5"
-                        >
-                          <app-icon name="check" [size]="15" />
-                          <span>Aceptar contraoferta (S/ {{ c.agreedAmount }})</span>
-                        </button>
-                        <button
-                          type="button"
-                          (click)="toggleCounterForm(c.agreedAmount)"
-                          class="min-h-[42px] px-4 rounded-xl border border-orange-200 bg-white text-xs font-semibold text-orange-800 hover:bg-orange-100/70 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          <app-icon name="handshake" [size]="16" />
-                          <span>Contraofertar</span>
-                        </button>
-                      </div>
-                    }
-
-                    @if (showCounterForm()) {
-                      <form
-                        [formGroup]="counterForm"
-                        (ngSubmit)="submitCounter(c.id)"
-                        class="p-4 rounded-xl bg-white border border-orange-200 space-y-4"
-                      >
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                          <p class="text-xs font-bold text-zinc-900">Proponer nuevo monto al técnico</p>
-                          <div class="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              (click)="adjustCounterAmount(c.agreedAmount, -20)"
-                              class="px-2.5 py-1 rounded-lg bg-orange-50 border border-orange-200 text-[11px] font-semibold text-orange-800 hover:bg-orange-100 cursor-pointer"
-                            >
-                              -S/ 20
-                            </button>
-                            <button
-                              type="button"
-                              (click)="adjustCounterAmount(c.agreedAmount, -10)"
-                              class="px-2.5 py-1 rounded-lg bg-orange-50 border border-orange-200 text-[11px] font-semibold text-orange-800 hover:bg-orange-100 cursor-pointer"
-                            >
-                              -S/ 10
-                            </button>
-                            <button
-                              type="button"
-                              (click)="adjustCounterAmount(c.agreedAmount, 10)"
-                              class="px-2.5 py-1 rounded-lg bg-orange-50 border border-orange-200 text-[11px] font-semibold text-orange-800 hover:bg-orange-100 cursor-pointer"
-                            >
-                              +S/ 10
-                            </button>
-                          </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <div>
-                            <label for="client-counter-amount" class="block text-[11px] font-semibold text-zinc-700 mb-1">
-                              Tu contraoferta (S/)
-                            </label>
-                            <input
-                              id="client-counter-amount"
-                              type="number"
-                              min="30"
-                              step="1"
-                              formControlName="amount"
-                              (keydown)="blockInvalidKeys($event)"
-                              placeholder="Monto S/"
-                              class="w-full min-h-[42px] px-3 rounded-xl border border-orange-200 bg-white text-sm font-bold font-mono-tabular focus:outline-none focus:border-orange-500"
-                            />
-                          </div>
-                          <div class="sm:col-span-2">
-                            <label for="client-counter-comment" class="block text-[11px] font-semibold text-zinc-700 mb-1">
-                              Motivo o comentario
-                            </label>
-                            <input
-                              id="client-counter-comment"
-                              type="text"
-                              maxlength="200"
-                              formControlName="comment"
-                              placeholder="Ej. Mi presupuesto máximo para este trabajo es este monto"
-                              class="w-full min-h-[42px] px-3 rounded-xl border border-orange-200 bg-white text-xs focus:outline-none focus:border-orange-500"
-                            />
-                          </div>
-                        </div>
-
-                        <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
-                          <button
-                            type="button"
-                            (click)="showCounterForm.set(false)"
-                            class="min-h-[40px] px-3.5 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-600 hover:bg-zinc-50 cursor-pointer"
-                          >
-                            Cancelar
-                          </button>
-                          <button
-                            type="submit"
-                            [disabled]="counterForm.invalid"
-                            class="min-h-[40px] px-4 sh-btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
-                          >
-                            <app-icon name="send" [size]="14" />
-                            <span>Enviar contraoferta</span>
-                          </button>
-                        </div>
-                      </form>
-                    }
-                  </div>
+                <!-- Panel de reprogramación bilateral (confirmación de ambas partes) -->
+                @if (['enviada', 'negociacion', 'aceptada'].includes(c.status)) {
+                  <app-reschedule-panel [contract]="c" viewerRole="cliente" />
                 }
 
                 <!-- Technical Detail & Cost Breakdown (diagnosis, materials, extras) -->
@@ -1167,7 +1030,7 @@ export class ClientContracts implements OnInit {
   copyProPhone(c: ServiceContract): void {
     const phone = this.getProPhone(c).replace(/\s+/g, '');
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(phone).catch(() => {});
+      navigator.clipboard.writeText(phone).catch(() => undefined);
     }
     this.copiedPhone.set(true);
     this.store.pushToast('success', `Número ${phone} copiado para Yape / Plin.`);

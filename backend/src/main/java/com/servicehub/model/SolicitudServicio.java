@@ -120,6 +120,25 @@ public class SolicitudServicio {
     private Double presupuestoPropuesto;
     private Double montoAcordado;
 
+    @Column(name = "es_abierta", nullable = false)
+    @Builder.Default
+    private boolean esAbierta = false;
+
+    @Column(name = "broadcast_oleada", nullable = false)
+    @Builder.Default
+    private Integer broadcastOleada = 0;
+
+    @Column(name = "broadcast_expires_at")
+    private LocalDateTime broadcastExpiresAt;
+
+    @Column(name = "reminder_24h_sent", nullable = false)
+    @Builder.Default
+    private boolean reminder24hSent = false;
+
+    @Column(name = "reminder_1h_sent", nullable = false)
+    @Builder.Default
+    private boolean reminder1hSent = false;
+
     @Column(length = 10)
     private String codigoVerificacion;
 

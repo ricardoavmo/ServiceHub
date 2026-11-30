@@ -9,6 +9,8 @@ import {
 } from '@angular/forms';
 import { Router } from '@angular/router';
 import { UserRole } from '../../core/models/servicehub.models';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
@@ -22,7 +24,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
 
 @Component({
   selector: 'app-auth-view',
-  imports: [ReactiveFormsModule, AppIcon],
+  imports: [ReactiveFormsModule, AppIcon, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './auth-view.scss',
   template: `
@@ -37,10 +39,23 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
             </span>
             <span class="text-xl font-extrabold font-display tracking-tight">ServiceHub</span>
           </div>
-          <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 border border-orange-200/70 text-[11px] font-bold text-orange-700">
-            <app-icon name="shield-check" [size]="13" />
-            <span>Servicios a domicilio</span>
-          </span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="auth-lang-switcher"
+              (click)="i18n.toggleLanguage()"
+              [attr.aria-label]="'nav.langSwitchAria' | t"
+              class="min-h-[34px] px-2.5 rounded-full bg-white/90 border border-orange-200/80 text-[11px] font-extrabold text-zinc-800 hover:bg-orange-50 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span [class.text-orange-700]="i18n.lang() === 'es'">ES</span>
+              <span class="text-zinc-400" aria-hidden="true">/</span>
+              <span [class.text-orange-700]="i18n.lang() === 'en'">EN</span>
+            </button>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 border border-orange-200/70 text-[11px] font-bold text-orange-700">
+              <app-icon name="shield-check" [size]="13" />
+              <span>{{ 'auth.heroBadge' | t }}</span>
+            </span>
+          </div>
         </div>
 
         <!-- Headline + Illustration -->
@@ -48,15 +63,15 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
           <div class="space-y-2.5">
             <h1 class="text-2xl sm:text-3xl xl:text-4xl font-extrabold font-display tracking-tight text-zinc-900 leading-[1.12]">
               {{
-                mode() === 'register'
-                  ? 'Crea tu cuenta y empieza en minutos'
+                (mode() === 'register'
+                  ? 'auth.heroTitleRegister'
                   : mode() === 'recover'
-                    ? 'Recupera el acceso a tu cuenta'
-                    : 'Técnicos confiables en la puerta de tu hogar'
+                    ? 'auth.heroTitleRecover'
+                    : 'auth.heroTitleLogin') | t
               }}
             </h1>
             <p class="text-xs sm:text-sm text-zinc-600 leading-relaxed">
-              Conecta con especialistas en gasfitería, electricidad, carpintería y más con seguimiento en tiempo real, chat directo y pago protegido.
+              {{ 'auth.heroSubtitle' | t }}
             </p>
           </div>
 
@@ -72,16 +87,16 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
         <!-- Minimal trust footer -->
         <div class="grid grid-cols-3 gap-3 max-w-lg mx-auto w-full">
           <div class="rounded-2xl bg-white/80 backdrop-blur-xs border border-white px-3.5 py-2.5">
-            <p class="text-xs font-extrabold text-zinc-900">100% Seguro</p>
-            <p class="text-[11px] text-zinc-500 mt-0.5 leading-snug">Cuentas verificadas</p>
+            <p class="text-xs font-extrabold text-zinc-900">{{ 'auth.trustSecure' | t }}</p>
+            <p class="text-[11px] text-zinc-600 mt-0.5 leading-snug">{{ 'auth.trustSecureDesc' | t }}</p>
           </div>
           <div class="rounded-2xl bg-white/80 backdrop-blur-xs border border-white px-3.5 py-2.5">
-            <p class="text-xs font-extrabold text-zinc-900">En vivo</p>
-            <p class="text-[11px] text-zinc-500 mt-0.5 leading-snug">Ruta y chat</p>
+            <p class="text-xs font-extrabold text-zinc-900">{{ 'auth.trustLive' | t }}</p>
+            <p class="text-[11px] text-zinc-600 mt-0.5 leading-snug">{{ 'auth.trustLiveDesc' | t }}</p>
           </div>
           <div class="rounded-2xl bg-white/80 backdrop-blur-xs border border-white px-3.5 py-2.5">
-            <p class="text-xs font-extrabold text-zinc-900">Guía</p>
-            <p class="text-[11px] text-zinc-500 mt-0.5 leading-snug">Tour inicial</p>
+            <p class="text-xs font-extrabold text-zinc-900">{{ 'auth.trustGuide' | t }}</p>
+            <p class="text-[11px] text-zinc-600 mt-0.5 leading-snug">{{ 'auth.trustGuideDesc' | t }}</p>
           </div>
         </div>
       </aside>
@@ -92,20 +107,24 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
           <div class="mb-7 text-center">
             <h2 class="text-2xl sm:text-3xl font-extrabold font-display tracking-tight text-zinc-900">
               {{
-                mode() === 'login'
-                  ? 'Bienvenido de vuelta'
+                (mode() === 'login'
+                  ? 'auth.welcomeBack'
                   : mode() === 'register'
-                    ? 'Crea tu cuenta'
-                    : 'Restablecer contraseña'
+                    ? 'auth.createAccount'
+                    : mode() === 'verify'
+                      ? 'auth.verifyTitle'
+                      : 'auth.recoverTitle') | t
               }}
             </h2>
-            <p class="text-xs sm:text-sm text-zinc-500 mt-1.5">
+            <p class="text-xs sm:text-sm text-zinc-600 mt-1.5">
               {{
-                mode() === 'login'
-                  ? 'Ingresa tus credenciales para acceder a tu panel.'
+                (mode() === 'login'
+                  ? 'auth.subtitleLogin'
                   : mode() === 'register'
-                    ? 'Regístrate como cliente o técnico y recorre nuestra guía interactiva.'
-                    : 'Te enviaremos un enlace temporal para recuperar tu clave.'
+                    ? 'auth.subtitleRegister'
+                    : mode() === 'verify'
+                      ? 'auth.subtitleVerify'
+                      : 'auth.subtitleRecover') | t
               }}
             </p>
           </div>
@@ -116,7 +135,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
               <button
                 type="button"
                 (click)="mode.set('login')"
-                class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap"
+                class="flex-1 min-h-[40px] px-2.5 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap"
                 [class.bg-white]="mode() === 'login'"
                 [class.text-zinc-900]="mode() === 'login'"
                 [class.shadow-sm]="mode() === 'login'"
@@ -127,13 +146,24 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
               <button
                 type="button"
                 (click)="mode.set('register')"
-                class="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap"
+                class="flex-1 min-h-[40px] px-2.5 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap"
                 [class.bg-white]="mode() === 'register'"
                 [class.text-zinc-900]="mode() === 'register'"
                 [class.shadow-sm]="mode() === 'register'"
                 [class.text-zinc-600]="mode() !== 'register'"
               >
                 Crear cuenta
+              </button>
+              <button
+                type="button"
+                (click)="mode.set('verify')"
+                class="flex-1 min-h-[40px] px-2.5 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap"
+                [class.bg-white]="mode() === 'verify'"
+                [class.text-zinc-900]="mode() === 'verify'"
+                [class.shadow-sm]="mode() === 'verify'"
+                [class.text-zinc-600]="mode() !== 'verify'"
+              >
+                Verificar / Subsanar
               </button>
             </div>
           }
@@ -524,129 +554,105 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                     }
                   </div>
 
-                  <!-- Document Uploads -->
+                  <!-- Private Document Uploads (DNI frente/reverso, selfie con DNI, antecedentes o certificado) -->
                   <div class="space-y-3">
                     <div class="p-3 rounded-xl bg-orange-50/70 border border-orange-200 text-xs space-y-1">
                       <div class="flex items-center justify-between gap-2">
                         <span class="font-bold text-orange-950 flex items-center gap-1.5">
                           <app-icon name="shield-check" [size]="15" customClass="text-orange-600" />
-                          <span>Documentación obligatoria para verificación</span>
+                          <span>Documentación privada obligatoria</span>
                         </span>
                         <span class="font-mono-tabular font-bold text-orange-700">
-                          {{ uploadedDocsCount() }}/4 adjuntos
+                          {{ uploadedDocsCount() }}/4 requisitos
                         </span>
                       </div>
                       <p class="text-[11px] text-orange-900/85 leading-relaxed">
-                        Un administrador revisará estos 4 documentos antes de activar tu cuenta en la plataforma. Formatos aceptados: <strong>PDF, JPG o PNG</strong>.
+                        Los archivos se guardan en almacenamiento privado con URL firmadas temporales (nunca públicas): DNI frente, DNI reverso, selfie con DNI y antecedentes o certificado.
                       </p>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                       <div
                         class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
-                        [class.border-orange-300]="!!docFiles().dni"
-                        [class.bg-orange-50/40]="!!docFiles().dni"
-                        [class.border-rose-400]="docsError() && !docFiles().dni"
-                        [class.bg-rose-50/50]="docsError() && !docFiles().dni"
-                        [class.border-zinc-200]="!docFiles().dni && !docsError()"
-                        [class.bg-zinc-50]="!docFiles().dni && !docsError()"
+                        [class.border-orange-300]="!!docFiles().dniFront"
+                        [class.bg-orange-50/40]="!!docFiles().dniFront"
+                        [class.border-rose-400]="docsError() && !docFiles().dniFront"
+                        [class.bg-rose-50/50]="docsError() && !docFiles().dniFront"
+                        [class.border-zinc-200]="!docFiles().dniFront && !docsError()"
+                        [class.bg-zinc-50]="!docFiles().dniFront && !docsError()"
                       >
                         <div class="min-w-0">
-                          <p class="font-semibold text-zinc-900">1. DNI vigente (ambas caras)</p>
-                          <p
-                            class="truncate text-[11px] mt-0.5"
-                            [class.text-orange-700]="!!docFiles().dni"
-                            [class.text-rose-600]="docsError() && !docFiles().dni"
-                            [class.font-semibold]="docsError() && !docFiles().dni"
-                            [class.text-zinc-500]="!docFiles().dni && !docsError()"
-                          >
-                            {{ docFiles().dni || (docsError() ? 'Obligatorio · Adjunta tu DNI' : 'Sin archivo · PDF, JPG o PNG') }}
+                          <p class="font-semibold text-zinc-900">1. DNI (frente)</p>
+                          <p class="truncate text-[11px] text-zinc-500 mt-0.5">
+                            {{ docFiles().dniFront || 'Obligatorio · PDF, JPG o PNG' }}
                           </p>
                         </div>
                         <label class="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
-                          {{ docFiles().dni ? 'Cambiar' : 'Subir' }}
-                          <input type="file" accept=".pdf,image/*" class="hidden" (change)="attachDoc('dni', $event)" />
+                          {{ docFiles().dniFront ? 'Cambiar' : 'Subir' }}
+                          <input type="file" accept=".pdf,image/*" class="hidden" (change)="attachDoc('dniFront', $event)" />
                         </label>
                       </div>
 
                       <div
                         class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
-                        [class.border-orange-300]="!!docFiles().police"
-                        [class.bg-orange-50/40]="!!docFiles().police"
-                        [class.border-rose-400]="docsError() && !docFiles().police"
-                        [class.bg-rose-50/50]="docsError() && !docFiles().police"
-                        [class.border-zinc-200]="!docFiles().police && !docsError()"
-                        [class.bg-zinc-50]="!docFiles().police && !docsError()"
+                        [class.border-orange-300]="!!docFiles().dniBack"
+                        [class.bg-orange-50/40]="!!docFiles().dniBack"
+                        [class.border-rose-400]="docsError() && !docFiles().dniBack"
+                        [class.bg-rose-50/50]="docsError() && !docFiles().dniBack"
+                        [class.border-zinc-200]="!docFiles().dniBack && !docsError()"
+                        [class.bg-zinc-50]="!docFiles().dniBack && !docsError()"
                       >
                         <div class="min-w-0">
-                          <p class="font-semibold text-zinc-900">2. Antecedentes Policiales (PNP)</p>
-                          <p
-                            class="truncate text-[11px] mt-0.5"
-                            [class.text-orange-700]="!!docFiles().police"
-                            [class.text-rose-600]="docsError() && !docFiles().police"
-                            [class.font-semibold]="docsError() && !docFiles().police"
-                            [class.text-zinc-500]="!docFiles().police && !docsError()"
-                          >
-                            {{ docFiles().police || (docsError() ? 'Obligatorio · Adjunta antecedentes' : 'Sin archivo · PDF, JPG o PNG') }}
+                          <p class="font-semibold text-zinc-900">2. DNI (reverso)</p>
+                          <p class="truncate text-[11px] text-zinc-500 mt-0.5">
+                            {{ docFiles().dniBack || 'Obligatorio · PDF, JPG o PNG' }}
                           </p>
                         </div>
                         <label class="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
-                          {{ docFiles().police ? 'Cambiar' : 'Subir' }}
+                          {{ docFiles().dniBack ? 'Cambiar' : 'Subir' }}
+                          <input type="file" accept=".pdf,image/*" class="hidden" (change)="attachDoc('dniBack', $event)" />
+                        </label>
+                      </div>
+
+                      <div
+                        class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
+                        [class.border-orange-300]="!!docFiles().selfie"
+                        [class.bg-orange-50/40]="!!docFiles().selfie"
+                        [class.border-rose-400]="docsError() && !docFiles().selfie"
+                        [class.bg-rose-50/50]="docsError() && !docFiles().selfie"
+                        [class.border-zinc-200]="!docFiles().selfie && !docsError()"
+                        [class.bg-zinc-50]="!docFiles().selfie && !docsError()"
+                      >
+                        <div class="min-w-0">
+                          <p class="font-semibold text-zinc-900">3. Selfie con DNI</p>
+                          <p class="truncate text-[11px] text-zinc-500 mt-0.5">
+                            {{ docFiles().selfie || 'Obligatorio · Rostro + DNI legible' }}
+                          </p>
+                        </div>
+                        <label class="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
+                          {{ docFiles().selfie ? 'Cambiar' : 'Subir' }}
+                          <input type="file" accept="image/*" class="hidden" (change)="attachDoc('selfie', $event)" />
+                        </label>
+                      </div>
+
+                      <div
+                        class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
+                        [class.border-orange-300]="!!docFiles().police || !!docFiles().cert"
+                        [class.bg-orange-50/40]="!!docFiles().police || !!docFiles().cert"
+                        [class.border-rose-400]="docsError() && !docFiles().police && !docFiles().cert"
+                        [class.bg-rose-50/50]="docsError() && !docFiles().police && !docFiles().cert"
+                        [class.border-zinc-200]="!docFiles().police && !docFiles().cert && !docsError()"
+                        [class.bg-zinc-50]="!docFiles().police && !docFiles().cert && !docsError()"
+                      >
+                        <div class="min-w-0">
+                          <p class="font-semibold text-zinc-900">4. Antecedentes o Certificado</p>
+                          <p class="truncate text-[11px] text-zinc-500 mt-0.5">
+                            {{ docFiles().police || docFiles().cert || 'Antecedentes PNP o Certificado técnico' }}
+                          </p>
+                        </div>
+                        <label class="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
+                          {{ docFiles().police || docFiles().cert ? 'Cambiar' : 'Subir' }}
                           <input type="file" accept=".pdf,image/*" class="hidden" (change)="attachDoc('police', $event)" />
-                        </label>
-                      </div>
-
-                      <div
-                        class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
-                        [class.border-orange-300]="!!docFiles().cert"
-                        [class.bg-orange-50/40]="!!docFiles().cert"
-                        [class.border-rose-400]="docsError() && !docFiles().cert"
-                        [class.bg-rose-50/50]="docsError() && !docFiles().cert"
-                        [class.border-zinc-200]="!docFiles().cert && !docsError()"
-                        [class.bg-zinc-50]="!docFiles().cert && !docsError()"
-                      >
-                        <div class="min-w-0">
-                          <p class="font-semibold text-zinc-900">3. Certificado o título técnico</p>
-                          <p
-                            class="truncate text-[11px] mt-0.5"
-                            [class.text-orange-700]="!!docFiles().cert"
-                            [class.text-rose-600]="docsError() && !docFiles().cert"
-                            [class.font-semibold]="docsError() && !docFiles().cert"
-                            [class.text-zinc-500]="!docFiles().cert && !docsError()"
-                          >
-                            {{ docFiles().cert || (docsError() ? 'Obligatorio · Adjunta certificado' : 'Sin archivo · PDF, JPG o PNG') }}
-                          </p>
-                        </div>
-                        <label class="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
-                          {{ docFiles().cert ? 'Cambiar' : 'Subir' }}
-                          <input type="file" accept=".pdf,image/*" class="hidden" (change)="attachDoc('cert', $event)" />
-                        </label>
-                      </div>
-
-                      <div
-                        class="p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors"
-                        [class.border-orange-300]="!!docFiles().photo"
-                        [class.bg-orange-50/40]="!!docFiles().photo"
-                        [class.border-rose-400]="docsError() && !docFiles().photo"
-                        [class.bg-rose-50/50]="docsError() && !docFiles().photo"
-                        [class.border-zinc-200]="!docFiles().photo && !docsError()"
-                        [class.bg-zinc-50]="!docFiles().photo && !docsError()"
-                      >
-                        <div class="min-w-0">
-                          <p class="font-semibold text-zinc-900">4. Foto de perfil (rostro claro)</p>
-                          <p
-                            class="truncate text-[11px] mt-0.5"
-                            [class.text-orange-700]="!!docFiles().photo"
-                            [class.text-rose-600]="docsError() && !docFiles().photo"
-                            [class.font-semibold]="docsError() && !docFiles().photo"
-                            [class.text-zinc-500]="!docFiles().photo && !docsError()"
-                          >
-                            {{ docFiles().photo || (docsError() ? 'Obligatorio · Adjunta tu foto' : 'Sin archivo · JPG o PNG') }}
-                          </p>
-                        </div>
-                        <label class="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700 cursor-pointer hover:bg-zinc-100 shrink-0">
-                          {{ docFiles().photo ? 'Cambiar' : 'Subir' }}
-                          <input type="file" accept="image/*" class="hidden" (change)="attachDoc('photo', $event)" />
                         </label>
                       </div>
                     </div>
@@ -654,7 +660,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                     @if (docsError()) {
                       <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold flex items-center gap-2">
                         <app-icon name="alert-triangle" [size]="15" customClass="text-rose-600 shrink-0" />
-                        <span>Faltan documentos por subir ({{ uploadedDocsCount() }}/4). Adjunta los campos marcados en rojo para continuar.</span>
+                        <span>Adjunta DNI (frente y reverso), selfie con DNI y antecedentes o certificado ({{ uploadedDocsCount() }}/4).</span>
                       </div>
                     }
                   </div>
@@ -717,6 +723,38 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                 </div>
               </div>
 
+              <!-- Consentimiento Ley N° 29733 -->
+              <div class="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2">
+                <label class="flex items-start gap-2.5 cursor-pointer text-xs text-zinc-700 leading-relaxed">
+                  <input
+                    type="checkbox"
+                    formControlName="privacyAccepted"
+                    class="mt-0.5 w-4 h-4 rounded border-zinc-300 text-orange-600 focus:ring-orange-500"
+                  />
+                  <span>
+                    He leído y acepto la
+                    <button
+                      type="button"
+                      (click)="showPrivacyPolicyModal.set(!showPrivacyPolicyModal())"
+                      class="font-bold text-orange-700 hover:underline"
+                    >
+                      Política de Privacidad y tratamiento de datos personales (Ley N° 29733 - Perú)
+                    </button>
+                    ({{ store.config().privacyPolicyVersion || 'v1.0-2026' }}).
+                  </span>
+                </label>
+                @if (showPrivacyPolicyModal()) {
+                  <div class="p-3 rounded-lg bg-white border border-orange-200 text-[11px] text-zinc-600 leading-relaxed">
+                    {{ store.config().dataProtectionText }}
+                  </div>
+                }
+                @if (registerForm.controls.privacyAccepted.touched && registerForm.controls.privacyAccepted.errors) {
+                  <p class="text-xs text-rose-600 font-semibold">
+                    Debes aceptar expresamente la Política de Privacidad (Ley N° 29733) para crear tu cuenta.
+                  </p>
+                }
+              </div>
+
               <button
                 type="submit"
                 class="w-full min-h-[48px] sh-btn-primary text-sm inline-flex items-center justify-center gap-2"
@@ -731,6 +769,170 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                 </span>
               </button>
             </form>
+          }
+
+          <!-- VERIFY OTP & RESUBMIT DOCUMENTS (Postulantes / Cuentas pendientes) -->
+          @if (mode() === 'verify') {
+            <div class="space-y-4">
+              <div class="p-3.5 rounded-xl bg-orange-50 border border-orange-200 text-xs text-orange-900">
+                <p class="font-bold">Verificación de contacto (OTP 6 dígitos) y subsanación documental</p>
+                <p class="mt-0.5">
+                  Un técnico requiere correo y teléfono verificados antes de que el administrador pueda aprobar su cuenta.
+                </p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="ver-user" class="block text-xs font-semibold text-zinc-700 mb-1">Usuario</label>
+                  <input
+                    id="ver-user"
+                    type="text"
+                    [value]="verifyUsername()"
+                    (input)="verifyUsername.set($any($event.target).value)"
+                    placeholder="ej. carlos.tecnico"
+                    class="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label for="ver-pass" class="block text-xs font-semibold text-zinc-700 mb-1">Contraseña (para estado/reenvío)</label>
+                  <input
+                    id="ver-pass"
+                    type="password"
+                    [value]="verifyPassword()"
+                    (input)="verifyPassword.set($any($event.target).value)"
+                    placeholder="Tu contraseña"
+                    class="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 text-sm"
+                  />
+                </div>
+              </div>
+
+              <!-- OTP Correo y Teléfono -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-zinc-900">Correo electrónico</span>
+                    @if (verifyEmailDone()) {
+                      <span class="text-emerald-700 font-bold">Verificado ✓</span>
+                    }
+                  </div>
+                  <button
+                    type="button"
+                    (click)="sendPendingOtp('EMAIL')"
+                    class="w-full min-h-[34px] px-3 rounded-lg bg-white border border-zinc-300 font-semibold text-zinc-800 hover:border-orange-400"
+                  >
+                    Enviar OTP al correo
+                  </button>
+                  @if (verifyEmailSandbox()) {
+                    <p class="font-mono-tabular font-bold text-orange-800">Dev OTP: {{ verifyEmailSandbox() }}</p>
+                  }
+                  <div class="flex gap-1.5">
+                    <input
+                      type="text"
+                      maxlength="6"
+                      [value]="verifyEmailCode()"
+                      (input)="verifyEmailCode.set($any($event.target).value)"
+                      placeholder="6 dígitos"
+                      class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-300 bg-white font-mono-tabular"
+                    />
+                    <button
+                      type="button"
+                      (click)="confirmPendingOtp('EMAIL')"
+                      class="px-3 rounded-lg sh-btn-primary text-xs shrink-0"
+                    >
+                      OK
+                    </button>
+                  </div>
+                </div>
+
+                <div class="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-zinc-900">Teléfono celular</span>
+                    @if (verifyPhoneDone()) {
+                      <span class="text-emerald-700 font-bold">Verificado ✓</span>
+                    }
+                  </div>
+                  <button
+                    type="button"
+                    (click)="sendPendingOtp('TELEFONO')"
+                    class="w-full min-h-[34px] px-3 rounded-lg bg-white border border-zinc-300 font-semibold text-zinc-800 hover:border-orange-400"
+                  >
+                    Enviar OTP al celular
+                  </button>
+                  @if (verifyPhoneSandbox()) {
+                    <p class="font-mono-tabular font-bold text-orange-800">Dev OTP: {{ verifyPhoneSandbox() }}</p>
+                  }
+                  <div class="flex gap-1.5">
+                    <input
+                      type="text"
+                      maxlength="6"
+                      [value]="verifyPhoneCode()"
+                      (input)="verifyPhoneCode.set($any($event.target).value)"
+                      placeholder="6 dígitos"
+                      class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-300 bg-white font-mono-tabular"
+                    />
+                    <button
+                      type="button"
+                      (click)="confirmPendingOtp('TELEFONO')"
+                      class="px-3 rounded-lg sh-btn-primary text-xs shrink-0"
+                    >
+                      OK
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Consulta de observación y reenvío documental -->
+              <div class="pt-3 border-t border-zinc-200 space-y-3">
+                <button
+                  type="button"
+                  (click)="loadPendingStatus()"
+                  class="w-full min-h-[40px] px-4 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-bold text-zinc-800"
+                >
+                  Consultar estado de postulación y observaciones
+                </button>
+
+                @if (pendingAppStatus(); as st) {
+                  <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200 space-y-3 text-xs">
+                    <div class="flex items-center justify-between">
+                      <span class="font-bold text-zinc-900">{{ st.nombre }}</span>
+                      <span class="px-2 py-0.5 rounded bg-orange-100 text-orange-900 font-bold uppercase">
+                        {{ st.approvalStatus }}
+                      </span>
+                    </div>
+                    @if (st.approvalNote) {
+                      <div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800">
+                        <span class="font-bold">Motivo / Observación:</span> {{ st.approvalNote }}
+                      </div>
+                    }
+                    <div class="grid grid-cols-2 gap-2">
+                      <label class="p-2.5 rounded-lg bg-white border border-zinc-200 cursor-pointer text-center font-semibold hover:border-orange-300">
+                        {{ resubmitFiles().dniFront || 'Nuevo DNI frente' }}
+                        <input type="file" accept=".pdf,image/*" class="hidden" (change)="attachResubmitDoc('dniFront', $event)" />
+                      </label>
+                      <label class="p-2.5 rounded-lg bg-white border border-zinc-200 cursor-pointer text-center font-semibold hover:border-orange-300">
+                        {{ resubmitFiles().dniBack || 'Nuevo DNI reverso' }}
+                        <input type="file" accept=".pdf,image/*" class="hidden" (change)="attachResubmitDoc('dniBack', $event)" />
+                      </label>
+                      <label class="p-2.5 rounded-lg bg-white border border-zinc-200 cursor-pointer text-center font-semibold hover:border-orange-300">
+                        {{ resubmitFiles().selfie || 'Nueva Selfie con DNI' }}
+                        <input type="file" accept="image/*" class="hidden" (change)="attachResubmitDoc('selfie', $event)" />
+                      </label>
+                      <label class="p-2.5 rounded-lg bg-white border border-zinc-200 cursor-pointer text-center font-semibold hover:border-orange-300">
+                        {{ resubmitFiles().police || 'Nuevos Antecedentes / Cert.' }}
+                        <input type="file" accept=".pdf,image/*" class="hidden" (change)="attachResubmitDoc('police', $event)" />
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      (click)="submitResubmission()"
+                      class="w-full min-h-[42px] sh-btn-primary text-xs"
+                    >
+                      Reenviar documentos corregidos a revisión
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
           }
 
           <!-- RECOVER PASSWORD -->
@@ -796,15 +998,17 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
 })
 export class AuthView {
   readonly store = inject(ServiceHubStore);
+  readonly i18n = inject(I18nService);
   private readonly api = inject(ApiService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
 
-  readonly mode = signal<'login' | 'register' | 'recover'>('login');
+  readonly mode = signal<'login' | 'register' | 'recover' | 'verify'>('login');
   readonly selectedRole = signal<UserRole>('cliente');
   readonly showPassword = signal<boolean>(false);
   readonly showRegPassword = signal<boolean>(false);
   readonly showRegConfirmPassword = signal<boolean>(false);
+  readonly showPrivacyPolicyModal = signal<boolean>(false);
   readonly recoverSent = signal<boolean>(false);
   readonly recoverLoading = signal<boolean>(false);
   readonly recoverMessage = signal<string>('');
@@ -813,23 +1017,41 @@ export class AuthView {
   readonly docsError = signal<boolean>(false);
 
   readonly docFiles = signal({
-    dni: '',
+    dniFront: '',
+    dniBack: '',
+    selfie: '',
     police: '',
     cert: '',
-    photo: '',
   });
 
-  readonly docUrls = signal({
-    dni: '',
+  readonly docKeys = signal({
+    dniFront: '',
+    dniBack: '',
+    selfie: '',
     police: '',
     cert: '',
-    photo: '',
   });
 
   readonly uploadedDocsCount = computed(() => {
-    const d = this.docFiles();
-    return [d.dni, d.police, d.cert, d.photo].filter(Boolean).length;
+    const d = this.docKeys();
+    return [d.dniFront, d.dniBack, d.selfie, d.police || d.cert].filter(Boolean).length;
   });
+
+  readonly verifyUsername = signal('');
+  readonly verifyPassword = signal('');
+  readonly verifyEmailCode = signal('');
+  readonly verifyPhoneCode = signal('');
+  readonly verifyEmailSandbox = signal('');
+  readonly verifyPhoneSandbox = signal('');
+  readonly verifyEmailDone = signal(false);
+  readonly verifyPhoneDone = signal(false);
+  readonly pendingAppStatus = signal<{
+    nombre: string;
+    approvalStatus: string;
+    approvalNote?: string | null;
+  } | null>(null);
+  readonly resubmitFiles = signal({ dniFront: '', dniBack: '', selfie: '', police: '' });
+  readonly resubmitKeys = signal({ dniFront: '', dniBack: '', selfie: '', police: '' });
 
   readonly loginForm = this.fb.nonNullable.group({
     username: ['cliente', [Validators.required, Validators.minLength(3)]],
@@ -885,6 +1107,7 @@ export class AuthView {
         ],
       ],
       confirmPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
+      privacyAccepted: [false, [Validators.requiredTrue]],
     },
     { validators: [passwordsMatchValidator] },
   );
@@ -910,24 +1133,121 @@ export class AuthView {
     email: ['', [Validators.required, Validators.email]],
   });
 
-  attachDoc(key: 'dni' | 'police' | 'cert' | 'photo', event: Event): void {
+  attachDoc(key: 'dniFront' | 'dniBack' | 'selfie' | 'police' | 'cert', event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
     this.docFiles.update((prev) => ({ ...prev, [key]: file.name }));
     this.api.uploadVerificationDocument(file).subscribe({
       next: (res) => {
-        this.docUrls.update((prev) => ({ ...prev, [key]: res.url }));
+        const privateKey = res.objectKey || '';
+        this.docKeys.update((prev) => ({ ...prev, [key]: privateKey }));
         if (this.uploadedDocsCount() === 4) {
           this.docsError.set(false);
         }
       },
       error: (err) => {
         this.docFiles.update((prev) => ({ ...prev, [key]: '' }));
-        this.docUrls.update((prev) => ({ ...prev, [key]: '' }));
-        this.store.pushToast('error', err?.error?.message || 'No se pudo subir el archivo.');
+        this.docKeys.update((prev) => ({ ...prev, [key]: '' }));
+        this.store.pushToast('error', err?.error?.error || err?.error?.message || 'No se pudo subir el archivo.');
       },
     });
+  }
+
+  attachResubmitDoc(key: 'dniFront' | 'dniBack' | 'selfie' | 'police', event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    this.resubmitFiles.update((prev) => ({ ...prev, [key]: file.name }));
+    this.api.uploadVerificationDocument(file).subscribe({
+      next: (res) => {
+        this.resubmitKeys.update((prev) => ({ ...prev, [key]: res.objectKey || '' }));
+      },
+      error: (err) => {
+        this.resubmitFiles.update((prev) => ({ ...prev, [key]: '' }));
+        this.store.pushToast('error', err?.error?.error || 'No se pudo subir el documento.');
+      },
+    });
+  }
+
+  sendPendingOtp(canal: 'EMAIL' | 'TELEFONO'): void {
+    const u = this.verifyUsername().trim();
+    if (!u) {
+      this.store.pushToast('error', 'Ingresa primero tu nombre de usuario.');
+      return;
+    }
+    this.api.sendVerificationOtp(canal, u).subscribe({
+      next: (res) => {
+        if (canal === 'EMAIL') this.verifyEmailSandbox.set(res.sandboxCode ?? '');
+        else this.verifyPhoneSandbox.set(res.sandboxCode ?? '');
+        this.store.pushToast('success', `Código enviado a ${res.maskedDestination} (vigencia 10 min).`);
+      },
+      error: (err) => {
+        this.store.pushToast('error', err?.error?.message || err?.error?.error || 'No se pudo enviar el código OTP.');
+      },
+    });
+  }
+
+  confirmPendingOtp(canal: 'EMAIL' | 'TELEFONO'): void {
+    const u = this.verifyUsername().trim();
+    const code = (canal === 'EMAIL' ? this.verifyEmailCode() : this.verifyPhoneCode()).trim();
+    if (!u || code.length !== 6) {
+      this.store.pushToast('error', 'Ingresa tu usuario y el código numérico de 6 dígitos.');
+      return;
+    }
+    this.api.confirmVerificationOtp(canal, code, u).subscribe({
+      next: (res) => {
+        this.verifyEmailDone.set(res.emailVerified);
+        this.verifyPhoneDone.set(res.phoneVerified);
+        this.store.pushToast('success', `Verificación de ${canal.toLowerCase()} completada.`);
+      },
+      error: (err) => {
+        this.store.pushToast('error', err?.error?.error || 'Código incorrecto o expirado.');
+      },
+    });
+  }
+
+  loadPendingStatus(): void {
+    const u = this.verifyUsername().trim();
+    const p = this.verifyPassword();
+    if (!u || !p) {
+      this.store.pushToast('error', 'Ingresa tu usuario y contraseña para consultar el estado.');
+      return;
+    }
+    this.api.getPendingApplicationStatus(u, p).subscribe({
+      next: (st) => {
+        this.pendingAppStatus.set(st);
+        this.verifyEmailDone.set(st.emailVerified);
+        this.verifyPhoneDone.set(st.phoneVerified);
+      },
+      error: (err) => {
+        this.store.pushToast('error', err?.error?.message || err?.error?.error || 'Credenciales inválidas.');
+      },
+    });
+  }
+
+  submitResubmission(): void {
+    const u = this.verifyUsername().trim();
+    const p = this.verifyPassword();
+    const k = this.resubmitKeys();
+    this.api
+      .resubmitVerificationDocuments({
+        username: u,
+        password: p,
+        dniUrl: k.dniFront || undefined,
+        dniBackUrl: k.dniBack || undefined,
+        selfieUrl: k.selfie || undefined,
+        policeRecordUrl: k.police || undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.store.pushToast('success', 'Documentación reenviada. Tu postulación volvió a revisión.');
+          this.loadPendingStatus();
+        },
+        error: (err) => {
+          this.store.pushToast('error', err?.error?.error || 'Adjunta al menos un documento actualizado.');
+        },
+      });
   }
 
   fillDemo(username: string, password: string, role: UserRole): void {
@@ -988,8 +1308,7 @@ export class AuthView {
       .specialtiesList()
       .find((s) => s.nombre.toLowerCase() === val.specialty.toLowerCase());
 
-    const docs = this.docFiles();
-    const urls = this.docUrls();
+    const keys = this.docKeys();
 
     this.store.registerWithBackend(
       {
@@ -1007,14 +1326,19 @@ export class AuthView {
         bio: role === 'profesional' ? val.bio.trim() : undefined,
         aniosExperiencia: role === 'profesional' ? Number(val.yearsExperience) : undefined,
         tarifaBase: role === 'profesional' ? Number(val.baseRate) : undefined,
-        dniUrl: role === 'profesional' ? (urls.dni || docs.dni) : undefined,
-        policeRecordUrl: role === 'profesional' ? (urls.police || docs.police) : undefined,
-        specialtyCertUrl: role === 'profesional' ? (urls.cert || docs.cert) : undefined,
-        selfieUrl: role === 'profesional' ? (urls.photo || docs.photo) : undefined,
+        dniUrl: role === 'profesional' ? keys.dniFront : undefined,
+        dniBackUrl: role === 'profesional' ? keys.dniBack : undefined,
+        policeRecordUrl: role === 'profesional' ? (keys.police || undefined) : undefined,
+        specialtyCertUrl: role === 'profesional' ? (keys.cert || undefined) : undefined,
+        selfieUrl: role === 'profesional' ? keys.selfie : undefined,
+        privacyAccepted: val.privacyAccepted,
+        privacyPolicyVersion: this.store.config().privacyPolicyVersion || 'v1.0-2026',
       },
       (pendingApproval, registeredRole) => {
         if (pendingApproval) {
-          this.mode.set('login');
+          this.verifyUsername.set(val.username.trim().toLowerCase());
+          this.verifyPassword.set(val.password);
+          this.mode.set('verify');
         } else {
           const target = registeredRole === 'profesional' ? '/profesional' : '/cliente';
           this.router.navigateByUrl(target);

@@ -1,13 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { HERO_BANNER_IMAGE } from '../../core/models/servicehub.models';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
 import { CatalogMap } from '../../shared/catalog-map/catalog-map';
+import { OpenRequestModal } from './open-request-modal';
 
 @Component({
   selector: 'app-client-catalog',
-  imports: [RouterLink, AppIcon, CatalogMap],
+  imports: [RouterLink, AppIcon, CatalogMap, OpenRequestModal, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './client-catalog.scss',
   template: `
@@ -18,38 +20,46 @@ import { CatalogMap } from '../../shared/catalog-map/catalog-map';
           <div class="lg:col-span-7 flex flex-col justify-center space-y-5">
             <div class="space-y-3">
               <p class="text-xs font-semibold text-orange-700 tracking-wide">
-                Perú · Profesionales verificados en tu ciudad
+                {{ 'catalog.badge' | t }}
               </p>
               <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-zinc-900 tracking-tight leading-[1.1] text-balance">
-                Técnicos confiables para tu hogar, con ruta en tiempo real
+                {{ 'catalog.heroTitle' | t }}
               </h1>
               <p class="text-sm sm:text-base text-zinc-600 max-w-2xl leading-relaxed">
-                Compara tarifas transparentes, negocia presupuestos directamente y sigue la llegada de tu gasfitero, electricista, soldador o técnico de redes sin intermediarios.
+                {{ 'catalog.heroSubtitle' | t }}
               </p>
             </div>
 
             <!-- Primary search bar -->
             <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
               <div class="relative flex-1">
-                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none">
                   <app-icon name="search" [size]="18" />
                 </span>
-                <label for="catalog-search" class="sr-only">Buscar por especialidad o nombre</label>
+                <label for="catalog-search" class="sr-only">{{ 'catalog.searchLabel' | t }}</label>
                 <input
                   id="catalog-search"
                   type="search"
                   [value]="store.catalogFilters().searchQuery"
                   (input)="onSearchInput($event)"
-                  placeholder="Busca gasfitero, electricidad, soldador, cerradura..."
-                  class="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-white border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-orange-500 shadow-xs"
+                  [placeholder]="'catalog.searchPlaceholder' | t"
+                  class="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-white border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-orange-500 shadow-xs"
                 />
               </div>
+              <button
+                type="button"
+                (click)="showOpenRequestModal.set(true)"
+                class="min-h-[48px] px-4 rounded-xl border border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <app-icon name="zap" [size]="15" customClass="text-orange-600" />
+                <span>{{ 'catalog.openRequestBtn' | t }}</span>
+              </button>
               <a
                 routerLink="/cliente/solicitudes"
                 class="min-h-[48px] px-5 sh-btn-primary text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
               >
                 <app-icon name="navigation" [size]="16" />
-                <span>Mis solicitudes ({{ store.clientContracts().length }})</span>
+                <span>{{ 'catalog.myRequestsBtn' | t: { count: store.clientContracts().length } }}</span>
               </a>
             </div>
 
@@ -66,7 +76,7 @@ import { CatalogMap } from '../../shared/catalog-map/catalog-map';
                 [class.text-zinc-700]="store.catalogFilters().specialty !== 'Todas'"
                 [class.border-zinc-200]="store.catalogFilters().specialty !== 'Todas'"
               >
-                Todas
+                {{ 'catalog.allCategories' | t }}
               </button>
               @for (cat of store.config().categories; track cat) {
                 <button
@@ -373,6 +383,9 @@ import { CatalogMap } from '../../shared/catalog-map/catalog-map';
           }
         </div>
       }
+      @if (showOpenRequestModal()) {
+        <app-open-request-modal (closed)="showOpenRequestModal.set(false)" />
+      }
     </section>
   `,
 })
@@ -380,6 +393,7 @@ export class ClientCatalog {
   readonly store = inject(ServiceHubStore);
   readonly heroImg = HERO_BANNER_IMAGE;
   readonly showCatalogMap = signal(true);
+  readonly showOpenRequestModal = signal(false);
 
   isFav(proId: string): boolean {
     return this.store.activeClient()?.favoriteProIds.includes(proId) ?? false;

@@ -26,6 +26,7 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
 import { ContractChatDrawer } from '../../shared/contract-chat-drawer/contract-chat-drawer';
 import { ContractDetailSummary } from '../../shared/contract-detail-summary/contract-detail-summary';
 import { DisputePanel } from '../../shared/dispute-panel/dispute-panel';
+import { ReschedulePanel } from '../../shared/reschedule-panel/reschedule-panel';
 
 @Component({
   selector: 'app-pro-execution',
@@ -38,6 +39,7 @@ import { DisputePanel } from '../../shared/dispute-panel/dispute-panel';
     ContractChatDrawer,
     ContractDetailSummary,
     DisputePanel,
+    ReschedulePanel,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -108,8 +110,20 @@ import { DisputePanel } from '../../shared/dispute-panel/dispute-panel';
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <!-- Left column: Navigation & Execution -->
           <div class="lg:col-span-7 space-y-5">
-            <!-- Map & Field Actions -->
+            <!-- Map & Field Actions (con modo pantalla completa móvil) -->
             <div class="sh-card p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold text-zinc-900">Mapa operativo y GPS en campo</span>
+                <button
+                  type="button"
+                  (click)="fullscreenMap.set(true)"
+                  class="min-h-[42px] px-3.5 rounded-xl border border-orange-200 bg-orange-50 text-xs font-bold text-orange-800 hover:bg-orange-100 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <app-icon name="navigation" [size]="14" />
+                  <span>Mapa pantalla completa</span>
+                </button>
+              </div>
+
               <app-map-view
                 title="Navegación en tiempo real al domicilio"
                 [clientLocation]="c.clientLocation"
@@ -120,6 +134,42 @@ import { DisputePanel } from '../../shared/dispute-panel/dispute-panel';
                 [progress]="c.routeProgress"
                 [footerNote]="'Destino: ' + c.address"
               />
+
+              @if (fullscreenMap()) {
+                <div
+                  class="fixed inset-0 z-50 bg-zinc-950/95 flex flex-col p-3 sm:p-5 gap-3"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Mapa de navegación a pantalla completa"
+                >
+                  <div class="flex items-center justify-between gap-3 text-white">
+                    <div class="min-w-0">
+                      <p class="text-xs font-semibold text-orange-400">{{ c.code }} · Ruta activa</p>
+                      <p class="text-sm font-bold truncate">{{ c.address }}</p>
+                    </div>
+                    <button
+                      type="button"
+                      (click)="fullscreenMap.set(false)"
+                      class="min-h-[48px] px-4 rounded-xl bg-white text-zinc-900 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      <app-icon name="x" [size]="16" />
+                      <span>Salir</span>
+                    </button>
+                  </div>
+                  <div class="flex-1 overflow-y-auto bg-white rounded-2xl p-2">
+                    <app-map-view
+                      title="Ruta GPS ampliada"
+                      [clientLocation]="c.clientLocation"
+                      [proLocation]="c.proCurrentLocation"
+                      [proLabel]="c.proName.split(' ')[0]"
+                      [showRoute]="true"
+                      [etaMinutes]="c.etaMinutes"
+                      [progress]="c.routeProgress"
+                      [footerNote]="c.address"
+                    />
+                  </div>
+                </div>
+              }
 
               <!-- Step 1: Accepted -> Start Route -->
               @if (c.status === 'aceptada') {
@@ -133,12 +183,14 @@ import { DisputePanel } from '../../shared/dispute-panel/dispute-panel';
                   <button
                     type="button"
                     (click)="store.startTechnicianRoute(c.id)"
-                    class="min-h-[44px] px-5 sh-btn-primary text-xs inline-flex items-center justify-center gap-2 shrink-0"
+                    class="w-full sm:w-auto min-h-[52px] px-6 sh-btn-primary text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0"
                   >
-                    <app-icon name="navigation" [size]="16" />
+                    <app-icon name="navigation" [size]="18" />
                     <span>Estoy en camino</span>
                   </button>
                 </div>
+
+                <app-reschedule-panel [contract]="c" viewerRole="profesional" />
               }
 
               <!-- Step 2: En camino -> Real GPS Tracking & Arrival -->
@@ -241,9 +293,9 @@ import { DisputePanel } from '../../shared/dispute-panel/dispute-panel';
                         type="button"
                         [disabled]="arrivalCode().length !== 4"
                         (click)="tryStartWork(c.id)"
-                        class="min-h-[44px] px-5 sh-btn-primary text-xs inline-flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed"
+                        class="w-full sm:w-auto min-h-[52px] px-6 sh-btn-primary text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed"
                       >
-                        <app-icon name="wrench" [size]="15" />
+                        <app-icon name="wrench" [size]="17" />
                         <span>Iniciar trabajo</span>
                       </button>
                     </div>
@@ -698,6 +750,7 @@ export class ProExecution {
 
   readonly arrivalCode = signal('');
   readonly chatOpen = signal(false);
+  readonly fullscreenMap = signal(false);
   readonly showReportForm = signal(false);
   readonly uploadingBefore = signal(false);
   readonly uploadingAfter = signal(false);

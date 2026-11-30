@@ -37,6 +37,42 @@
     font-family: var(--sh-font-mono);
     font-variant-numeric: tabular-nums;
   }
+
+  /* WCAG 2.1 AA: foco visible por teclado en todos los elementos interactivos */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [role='button']:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--sh-primary);
+    outline-offset: 2px;
+  }
+}
+
+.skip-to-content {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.625rem 1rem;
+  border-radius: 0.75rem;
+  background-color: var(--sh-primary);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: 0 10px 25px rgba(24, 24, 27, 0.2);
+  transform: translateY(-200%);
+  transition: transform 150ms ease;
+
+  &:focus,
+  &:focus-visible {
+    transform: translateY(0);
+    outline: 2px solid #18181b;
+    outline-offset: 2px;
+  }
 }
 
 .tabular-nums {

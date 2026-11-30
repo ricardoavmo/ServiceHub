@@ -60,7 +60,8 @@ class FlujoPrimordialE2EIntegrationTest {
                 Map.entry("distrito", "Miraflores"),
                 Map.entry("bio", "Técnico especialista en instalaciones y emergencias domiciliarias."),
                 Map.entry("aniosExperiencia", 6),
-                Map.entry("tarifaBase", 90.0)
+                Map.entry("tarifaBase", 90.0),
+                Map.entry("privacyAccepted", true)
         );
 
         MvcResult tecRes = mockMvc.perform(post("/api/auth/register")
@@ -72,6 +73,26 @@ class FlujoPrimordialE2EIntegrationTest {
         JsonNode tecJson = objectMapper.readTree(tecRes.getResponse().getContentAsString());
         long tecnicoId = tecJson.get("tecnicoId").asLong();
         assertTrue(tecnicoId > 0);
+
+        // Verificar correo y teléfono del técnico con OTP antes de aprobar
+        for (String canal : List.of("EMAIL", "TELEFONO")) {
+            MvcResult otpRes = mockMvc.perform(post("/api/auth/verificacion/enviar")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "canal", canal,
+                                    "username", "e2e.tecnico"))))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            String otpCode = objectMapper.readTree(otpRes.getResponse().getContentAsString())
+                    .get("sandboxCode").asText();
+            mockMvc.perform(post("/api/auth/verificacion/confirmar")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "canal", canal,
+                                    "username", "e2e.tecnico",
+                                    "codigo", otpCode))))
+                    .andExpect(status().isOk());
+        }
 
         // Aprobar el técnico como ADMIN y hacer login como técnico para obtener JWT
         String adminToken = loginToken("admin", "admin123");
@@ -90,17 +111,18 @@ class FlujoPrimordialE2EIntegrationTest {
         assertTrue(dispRes.getResponse().getContentAsString().contains("carlos.mendoza.e2e@servicehub.pe"));
 
         // 2. Registrar nuevo CLIENTE y verificar JWT + perfil
-        Map<String, Object> regCliente = Map.of(
-                "username", "e2e.cliente",
-                "password", "cliente123",
-                "rol", "CLIENTE",
-                "nombre", "Lucia",
-                "apellido", "Vargas",
-                "dni", "71234562",
-                "email", "lucia.vargas.e2e@servicehub.pe",
-                "telefono", "+51 912345678",
-                "direccion", "Av. Larco 550, Miraflores",
-                "distrito", "Miraflores"
+        Map<String, Object> regCliente = Map.ofEntries(
+                Map.entry("username", "e2e.cliente"),
+                Map.entry("password", "cliente123"),
+                Map.entry("rol", "CLIENTE"),
+                Map.entry("nombre", "Lucia"),
+                Map.entry("apellido", "Vargas"),
+                Map.entry("dni", "71234562"),
+                Map.entry("email", "lucia.vargas.e2e@servicehub.pe"),
+                Map.entry("telefono", "+51 912345678"),
+                Map.entry("direccion", "Av. Larco 550, Miraflores"),
+                Map.entry("distrito", "Miraflores"),
+                Map.entry("privacyAccepted", true)
         );
 
         MvcResult cliRes = mockMvc.perform(post("/api/auth/register")
@@ -166,11 +188,19 @@ class FlujoPrimordialE2EIntegrationTest {
                         ))))
                 .andExpect(status().isOk());
 
-        // 6. Cliente acepta la oferta
+        MvcResult negRes = mockMvc.perform(get("/api/contratos/" + solicitudId + "/negociacion")
+                        .header("Authorization", "Bearer " + cliToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        long ofertaVigenteId = objectMapper.readTree(negRes.getResponse().getContentAsString())
+                .path("ofertaVigente").path("id").asLong();
+
+        // 6. Cliente acepta explícitamente la oferta vigente del técnico
         mockMvc.perform(put("/api/contratos/" + solicitudId + "/aceptar")
                         .header("Authorization", "Bearer " + cliToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
+                                "ofertaId", ofertaVigenteId,
                                 "actor", "Lucia Vargas",
                                 "montoAcordado", 120.0
                         ))))
@@ -350,7 +380,7 @@ class FlujoPrimordialE2EIntegrationTest {
                 .andReturn();
         JsonNode finalDet = objectMapper.readTree(finalDetRes.getResponse().getContentAsString());
         assertEquals("CALIFICADA", finalDet.get("contrato").get("estado").asText());
-        assertEquals(1, finalDet.get("ofertas").size());
+        assertEquals(2, finalDet.get("ofertas").size());
         assertEquals(1, finalDet.get("materiales").size());
         assertEquals(2, finalDet.get("resenas").size());
         assertTrue(finalDet.get("checklist").get(0).get("done").asBoolean());
@@ -373,7 +403,9 @@ class FlujoPrimordialE2EIntegrationTest {
                 Map.entry("apellido", "Uno"),
                 Map.entry("dni", "79000001"),
                 Map.entry("email", "teca@servicehub.pe"),
-                Map.entry("distrito", "Miraflores")
+                Map.entry("telefono", "+51 981000001"),
+                Map.entry("distrito", "Miraflores"),
+                Map.entry("privacyAccepted", true)
         ));
         long tecAId = tecAJson.get("tecnicoId").asLong();
 
@@ -386,9 +418,14 @@ class FlujoPrimordialE2EIntegrationTest {
                 Map.entry("apellido", "Dos"),
                 Map.entry("dni", "79000002"),
                 Map.entry("email", "tecb@servicehub.pe"),
-                Map.entry("distrito", "Miraflores")
+                Map.entry("telefono", "+51 981000002"),
+                Map.entry("distrito", "Miraflores"),
+                Map.entry("privacyAccepted", true)
         ));
         long tecBId = tecBJson.get("tecnicoId").asLong();
+
+        verificarContactoOtp("authz.tec.a");
+        verificarContactoOtp("authz.tec.b");
 
         String adminToken = loginToken("admin", "admin123");
         mockMvc.perform(patch("/api/tecnicos/" + tecAId + "/aprobar")
@@ -400,27 +437,29 @@ class FlujoPrimordialE2EIntegrationTest {
         String tecAToken = loginToken("authz.tec.a", "pass1234");
 
         // Registrar Cliente A y Cliente B
-        JsonNode cliAJson = registrar(Map.of(
-                "username", "authz.cli.a",
-                "password", "pass1234",
-                "rol", "CLIENTE",
-                "nombre", "CliA",
-                "apellido", "Uno",
-                "dni", "79000003",
-                "email", "clia@servicehub.pe",
-                "distrito", "Miraflores"
+        JsonNode cliAJson = registrar(Map.ofEntries(
+                Map.entry("username", "authz.cli.a"),
+                Map.entry("password", "pass1234"),
+                Map.entry("rol", "CLIENTE"),
+                Map.entry("nombre", "CliA"),
+                Map.entry("apellido", "Uno"),
+                Map.entry("dni", "79000003"),
+                Map.entry("email", "clia@servicehub.pe"),
+                Map.entry("distrito", "Miraflores"),
+                Map.entry("privacyAccepted", true)
         ));
         String cliAToken = cliAJson.get("token").asText();
 
-        JsonNode cliBJson = registrar(Map.of(
-                "username", "authz.cli.b",
-                "password", "pass1234",
-                "rol", "CLIENTE",
-                "nombre", "CliB",
-                "apellido", "Dos",
-                "dni", "79000004",
-                "email", "clib@servicehub.pe",
-                "distrito", "Miraflores"
+        JsonNode cliBJson = registrar(Map.ofEntries(
+                Map.entry("username", "authz.cli.b"),
+                Map.entry("password", "pass1234"),
+                Map.entry("rol", "CLIENTE"),
+                Map.entry("nombre", "CliB"),
+                Map.entry("apellido", "Dos"),
+                Map.entry("dni", "79000004"),
+                Map.entry("email", "clib@servicehub.pe"),
+                Map.entry("distrito", "Miraflores"),
+                Map.entry("privacyAccepted", true)
         ));
         long cliBId = cliBJson.get("clienteId").asLong();
 
@@ -466,6 +505,27 @@ class FlujoPrimordialE2EIntegrationTest {
                 .andExpect(status().isAccepted())
                 .andReturn();
         return objectMapper.readTree(res.getResponse().getContentAsString());
+    }
+
+    private void verificarContactoOtp(String username) throws Exception {
+        for (String canal : List.of("EMAIL", "TELEFONO")) {
+            MvcResult otpRes = mockMvc.perform(post("/api/auth/verificacion/enviar")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "canal", canal,
+                                    "username", username))))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            String otpCode = objectMapper.readTree(otpRes.getResponse().getContentAsString())
+                    .get("sandboxCode").asText();
+            mockMvc.perform(post("/api/auth/verificacion/confirmar")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "canal", canal,
+                                    "username", username,
+                                    "codigo", otpCode))))
+                    .andExpect(status().isOk());
+        }
     }
 
     private String loginToken(String username, String password) throws Exception {

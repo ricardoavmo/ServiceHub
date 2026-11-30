@@ -8,14 +8,16 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
+import { AccountVerificationPrivacyPanel } from '../../shared/account-verification-privacy-panel/account-verification-privacy-panel';
 import { AppIcon } from '../../shared/icon/icon';
 import { NotificationPreferencesPanel } from '../../shared/notification-preferences-panel/notification-preferences-panel';
 
 @Component({
   selector: 'app-pro-profile-editor',
-  imports: [ReactiveFormsModule, AppIcon, NotificationPreferencesPanel],
+  imports: [ReactiveFormsModule, AppIcon, NotificationPreferencesPanel, AccountVerificationPrivacyPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -292,27 +294,46 @@ import { NotificationPreferencesPanel } from '../../shared/notification-preferen
           <!-- Right column: Documents & Portfolio add -->
           <div class="lg:col-span-5 space-y-5">
             <div class="sh-card p-5 space-y-3">
-              <h2 class="text-base font-bold text-zinc-900">Documentos validados</h2>
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-base font-bold text-zinc-900">Documentos privados de verificación</h2>
+                <span class="px-2 py-0.5 rounded-md bg-zinc-100 text-[11px] font-semibold text-zinc-700">
+                  {{ pro.approvalStatus }}
+                </span>
+              </div>
+              @if (pro.approvalNote) {
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  <span class="font-bold">Observación del administrador:</span> {{ pro.approvalNote }}
+                </div>
+              }
               <div class="space-y-2 text-xs">
                 <div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
-                  <span class="truncate">{{ pro.documents.dniUrl }}</span>
+                  <span class="font-medium text-zinc-800">DNI (frente)</span>
                   <span class="font-semibold text-orange-700 shrink-0">
-                    {{ pro.documents.dniVerified ? 'Verificado' : 'Pendiente' }}
+                    {{ pro.documents.dniVerified ? 'Verificado' : 'En revisión' }}
                   </span>
                 </div>
                 <div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
-                  <span class="truncate">{{ pro.documents.policeRecordUrl }}</span>
+                  <span class="font-medium text-zinc-800">DNI (reverso)</span>
                   <span class="font-semibold text-orange-700 shrink-0">
-                    {{ pro.documents.policeRecordVerified ? 'Verificado' : 'Pendiente' }}
+                    {{ pro.documents.dniBackVerified ? 'Verificado' : 'En revisión' }}
                   </span>
                 </div>
                 <div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
-                  <span class="truncate">{{ pro.documents.specialtyCertUrl }}</span>
+                  <span class="font-medium text-zinc-800">Selfie con DNI</span>
                   <span class="font-semibold text-orange-700 shrink-0">
-                    {{ pro.documents.specialtyCertVerified ? 'Verificado' : 'Pendiente' }}
+                    {{ pro.documents.selfieVerified ? 'Verificado' : 'En revisión' }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
+                  <span class="font-medium text-zinc-800">Antecedentes / Certificado</span>
+                  <span class="font-semibold text-orange-700 shrink-0">
+                    {{ pro.documents.policeRecordVerified || pro.documents.specialtyCertVerified ? 'Verificado' : 'En revisión' }}
                   </span>
                 </div>
               </div>
+              <p class="text-[11px] text-zinc-500">
+                Tus documentos se resguardan en almacenamiento privado con enlaces firmados de corta duración.
+              </p>
             </div>
 
             <form
@@ -438,6 +459,14 @@ import { NotificationPreferencesPanel } from '../../shared/notification-preferen
           </div>
         </div>
 
+        <app-account-verification-privacy-panel
+          [email]="pro.email"
+          [phone]="pro.phone"
+          [emailVerified]="!!pro.emailVerified"
+          [phoneVerified]="!!pro.phoneVerified"
+          (verifiedChange)="store.syncOwnProFromBackend()"
+        />
+
         <app-notification-preferences-panel />
       }
     </section>
@@ -532,11 +561,13 @@ export class ProProfileEditor implements OnInit {
     }
   }
 
+  private readonly backendOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+
   onAvatarSelected(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
     this.uploadingPhoto.set(true);
-    this.api.uploadVerificationDocument(file).subscribe({
+    this.api.uploadPublicFile(file, 'avatares').subscribe({
       next: (resp) => {
         this.avatarPreview.set(resp.url);
         this.uploadingPhoto.set(false);
@@ -554,7 +585,7 @@ export class ProProfileEditor implements OnInit {
     if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/assets/')) {
       return url;
     }
-    return `http://localhost:8080${url.startsWith('/') ? '' : '/'}${url}`;
+    return `${this.backendOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
   }
 
   toggleSpecialty(cat: string): void {
@@ -620,7 +651,7 @@ export class ProProfileEditor implements OnInit {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
     this.uploadingPortfolioPhoto.set(true);
-    this.api.uploadVerificationDocument(file).subscribe({
+    this.api.uploadPublicFile(file, 'portafolio').subscribe({
       next: (resp) => {
         this.portfolioPhotoUrl.set(resp.url);
         this.uploadingPortfolioPhoto.set(false);

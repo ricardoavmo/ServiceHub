@@ -72,6 +72,25 @@ public class EnvironmentSecurityValidator {
                     "Configuración inválida en producción: CORS_ALLOWED_ORIGINS no puede contener comodines ('*').");
         }
 
+        if ("true".equalsIgnoreCase(environment.getProperty("app.verification.sandbox-expose-code"))) {
+            throw new IllegalStateException(
+                    "Configuración insegura en producción: VERIFICATION_SANDBOX_EXPOSE_CODE (app.verification.sandbox-expose-code) no puede ser 'true' en prod.");
+        }
+
+        String jwt = environment.getProperty("jwt.secret", "");
+        String bankKey = environment.getProperty("app.crypto.bank-account-key", "");
+        String webhookSecret = environment.getProperty("app.payment.culqi.webhook-secret", "");
+        if (jwt.startsWith("DEV_LOCAL_ONLY") || bankKey.startsWith("DEV_LOCAL_ONLY")
+                || "dev-culqi-webhook-secret".equals(webhookSecret)) {
+            throw new IllegalStateException(
+                    "Configuración insegura en producción: se detectaron claves de desarrollo por defecto (DEV_LOCAL_ONLY / dev-culqi-webhook-secret).");
+        }
+
+        if ("true".equalsIgnoreCase(environment.getProperty("app.payment.culqi.live-http"))) {
+            if (isBlank(environment.getProperty("app.payment.culqi.secret-key"))) missing.add("CULQI_SECRET_KEY");
+            if (isBlank(webhookSecret)) missing.add("CULQI_WEBHOOK_SECRET");
+        }
+
         if (!missing.isEmpty()) {
             throw new IllegalStateException(
                     "No se puede iniciar ServiceHub en producción. Faltan variables obligatorias: "

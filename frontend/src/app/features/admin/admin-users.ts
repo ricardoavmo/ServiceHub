@@ -257,7 +257,7 @@ interface UnifiedUserRow {
                   </td>
                 </tr>
               } @else {
-                @for (u of filteredUsers(); track u.role + '-' + u.id) {
+                @for (u of pagedUsers(); track u.role + '-' + u.id) {
                   <tr class="hover:bg-zinc-50/70">
                     <td class="px-4 py-3">
                       <p class="font-bold text-zinc-900">{{ u.name }}</p>
@@ -315,6 +315,31 @@ interface UnifiedUserRow {
             </tbody>
           </table>
         </div>
+        <div class="px-4 py-3 bg-zinc-50 border-t border-zinc-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="text-zinc-600">
+            Página <strong class="font-mono-tabular text-zinc-900">{{ currentPage() + 1 }}</strong> de
+            <strong class="font-mono-tabular text-zinc-900">{{ totalPages() }}</strong>
+            ({{ filteredUsers().length }} usuarios)
+          </span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              [disabled]="currentPage() === 0"
+              (click)="prevPage()"
+              class="min-h-[34px] px-3 rounded-lg border border-zinc-200 bg-white font-semibold text-zinc-700 disabled:opacity-45 cursor-pointer"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              [disabled]="currentPage() + 1 >= totalPages()"
+              (click)="nextPage()"
+              class="min-h-[34px] px-3 rounded-lg border border-zinc-200 bg-white font-semibold text-zinc-700 disabled:opacity-45 cursor-pointer"
+            >
+              Siguiente
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   `,
@@ -333,6 +358,8 @@ export class AdminUsers implements OnInit {
   readonly query = signal('');
   readonly roleFilter = signal<'todos' | 'cliente' | 'profesional'>('todos');
   readonly statusFilter = signal<'todos' | 'activo' | 'inactivo'>('todos');
+  readonly currentPage = signal(0);
+  readonly pageSize = signal(10);
 
   readonly userForm = this.fb.nonNullable.group({
     role: ['cliente' as 'cliente' | 'profesional', [Validators.required]],
@@ -417,6 +444,24 @@ export class AdminUsers implements OnInit {
     });
   });
 
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredUsers().length / this.pageSize())),
+  );
+
+  readonly pagedUsers = computed<UnifiedUserRow[]>(() => {
+    const page = Math.min(this.currentPage(), this.totalPages() - 1);
+    const start = Math.max(0, page) * this.pageSize();
+    return this.filteredUsers().slice(start, start + this.pageSize());
+  });
+
+  prevPage(): void {
+    this.currentPage.update((p) => Math.max(0, p - 1));
+  }
+
+  nextPage(): void {
+    this.currentPage.update((p) => Math.min(this.totalPages() - 1, p + 1));
+  }
+
   ngOnInit(): void {
     this.loadUsers();
   }
@@ -424,11 +469,11 @@ export class AdminUsers implements OnInit {
   loadUsers(): void {
     this.api.getAllClients(true).subscribe({
       next: (list) => this.clientsList.set(list),
-      error: () => {},
+      error: () => undefined,
     });
     this.api.getAllPros(true).subscribe({
       next: (list) => this.prosList.set(list),
-      error: () => {},
+      error: () => undefined,
     });
   }
 

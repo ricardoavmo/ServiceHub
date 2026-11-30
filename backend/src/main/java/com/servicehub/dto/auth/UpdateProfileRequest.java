@@ -17,6 +17,7 @@ public class UpdateProfileRequest {
     private String ciudad;
     private String distrito;
     private String avatarUrl;
+    private String preferredLanguage;
 
     // Campos exclusivos de perfil técnico
     private String bio;

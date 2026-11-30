@@ -1,5 +1,6 @@
 package com.servicehub.controller;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.servicehub.dto.SolicitudDTO;
 import com.servicehub.exception.ResourceNotFoundException;
 import com.servicehub.model.*;
@@ -10,6 +11,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,7 +22,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -40,14 +41,14 @@ public class ContratoFlowController {
     private final ChecklistItemRepository checklistRepo;
     private final MaterialAdicionalRepository materialRepo;
     private final EventoTimelineRepository timelineRepo;
-    private final TransaccionBilleteraRepository billeteraRepo;
     private final ResenaRepository resenaRepo;
     private final TecnicoRepository tecnicoRepo;
     private final ClienteRepository clienteRepo;
-    private final NotificacionRepository notificacionRepo;
     private final SimpMessagingTemplate messagingTemplate;
     private final PagoEscrowService pagoEscrowService;
     private final com.servicehub.service.notification.ExternalNotificationService externalNotificationService;
+    private final com.servicehub.service.NegociacionPrecioService negociacionPrecioService;
+    private final com.servicehub.service.ReprogramacionService reprogramacionService;
 
     @Value("${app.tracking.average-speed-kmh:22.0}")
     private double averageSpeedKmh = 22.0;
@@ -65,76 +66,99 @@ public class ContratoFlowController {
     @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> detalle(@PathVariable Long id) {
         SolicitudDTO.Response contrato = solicitudService.obtenerPorId(id);
-        return ResponseEntity.ok(Map.of(
-                "contrato", contrato,
-                "ofertas", ofertaRepo.findBySolicitudIdOrderByCreatedAtAsc(id),
-                "checklist", checklistRepo.findBySolicitudIdOrderByIdAsc(id),
-                "materiales", materialRepo.findBySolicitudIdOrderByIdAsc(id),
-                "timeline", timelineRepo.findBySolicitudIdOrderByTimestampAsc(id),
-                "resenas", resenaRepo.findBySolicitudId(id)));
+        java.util.Map<String, Object> detalleMap = new java.util.LinkedHashMap<>();
+        detalleMap.put("contrato", contrato);
+        detalleMap.put("ofertas", ofertaRepo.findBySolicitudIdOrderByIdAsc(id));
+        detalleMap.put("negociacion", negociacionPrecioService.obtenerEstadoNegociacion(id));
+        detalleMap.put("reprogramaciones", reprogramacionService.listarPropuestas(id));
+        detalleMap.put("checklist", checklistRepo.findBySolicitudIdOrderByIdAsc(id));
+        detalleMap.put("materiales", materialRepo.findBySolicitudIdOrderByIdAsc(id));
+        detalleMap.put("timeline", timelineRepo.findBySolicitudIdOrderByTimestampAsc(id));
+        detalleMap.put("resenas", resenaRepo.findBySolicitudId(id));
+        return ResponseEntity.ok(detalleMap);
+    }
+
+    @GetMapping("/{id}/reprogramaciones")
+    @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<Map<String, Object>>> listarReprogramaciones(@PathVariable Long id) {
+        return ResponseEntity.ok(reprogramacionService.listarPropuestas(id));
+    }
+
+    @PostMapping("/{id}/reprogramar")
+    @PreAuthorize("@authz.canNegotiateSolicitud(#id, authentication)")
+    public ResponseEntity<Map<String, Object>> proponerReprogramacion(
+            @PathVariable Long id,
+            @Valid @RequestBody ProponerReprogramacionRequest body,
+            Authentication authentication) {
+        return ResponseEntity.ok(reprogramacionService.proponerReprogramacion(
+                id,
+                body != null ? body.getNuevaFecha() : null,
+                body != null ? body.getNuevaHora() : null,
+                body != null ? body.getMotivo() : null,
+                authentication));
+    }
+
+    @PutMapping("/{id}/reprogramar/{propuestaId}/responder")
+    @PreAuthorize("@authz.canNegotiateSolicitud(#id, authentication)")
+    public ResponseEntity<SolicitudDTO.Response> responderReprogramacion(
+            @PathVariable Long id,
+            @PathVariable Long propuestaId,
+            @Valid @RequestBody(required = false) ResponderReprogramacionRequest body,
+            Authentication authentication) {
+        boolean aceptar = body != null && Boolean.TRUE.equals(body.getAceptar());
+        String motivo = body != null ? body.getMotivo() : null;
+        return ResponseEntity.ok(reprogramacionService.responderReprogramacion(
+                id, propuestaId, aceptar, motivo, authentication));
+    }
+
+    @GetMapping("/{id}/negociacion")
+    @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
+    @Transactional(readOnly = true)
+    public ResponseEntity<Map<String, Object>> obtenerNegociacion(@PathVariable Long id) {
+        return ResponseEntity.ok(negociacionPrecioService.obtenerEstadoNegociacion(id));
     }
 
     @PostMapping("/{id}/contraoferta")
     @PreAuthorize("@authz.canNegotiateSolicitud(#id, authentication)")
-    @Transactional(rollbackFor = Exception.class)
-    public ResponseEntity<SolicitudDTO.Response> contraoferta(@PathVariable Long id, @RequestBody OfertaRequest req) {
-        if (req.getAmount() == null || req.getAmount() <= 0) {
-            throw new IllegalArgumentException("El monto de la oferta debe ser mayor a 0");
-        }
-        SolicitudServicio sol = solicitudService.findEntity(id);
-        sol.setEstado(EstadoSolicitud.NEGOCIACION);
-        sol.setMontoAcordado(req.getAmount());
-        if (sol.getPresupuestoPropuesto() == null)
-            sol.setPresupuestoPropuesto(req.getAmount());
-        ofertaRepo.save(OfertaNegociacion.builder()
-                .solicitud(sol).byRole(req.getByRole()).byName(req.getByName())
-                .amount(req.getAmount()).comment(req.getComment())
-                .build());
-        registrarTimeline(sol, "NEGOCIACION", "Contraoferta S/ " + req.getAmount(), req.getByName(), req.getComment());
-        String targetRole = "cliente".equalsIgnoreCase(req.getByRole()) ? "profesional" : "cliente";
-        notificacionRepo.save(Notificacion.builder()
-                .targetRole(targetRole).solicitud(sol).type("contraoferta")
-                .title("Nueva contraoferta")
-                .message(req.getByName() + " propuso S/ " + req.getAmount() + " para " + sol.getTitulo())
-                .build());
-        Map<String, String> vars = Map.of(
-                "codigo", sol.getCodigo() != null ? sol.getCodigo() : "#" + id,
-                "monto", String.format(java.util.Locale.US, "%.2f", req.getAmount()));
-        if ("cliente".equalsIgnoreCase(req.getByRole())) {
-            externalNotificationService.notifyTecnicoAsync(sol.getTecnicoAsignado(), TipoEventoNotificacion.CONTRAOFERTA, vars);
-        } else {
-            externalNotificationService.notifyClienteAsync(sol.getCliente(), TipoEventoNotificacion.CONTRAOFERTA, vars);
-        }
-        return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
+    public ResponseEntity<SolicitudDTO.Response> contraoferta(
+            @PathVariable Long id,
+            @Valid @RequestBody OfertaRequest req,
+            Authentication authentication) {
+        return ResponseEntity.ok(negociacionPrecioService.enviarContraoferta(
+                id,
+                req != null ? req.getAmount() : null,
+                req != null ? req.getComment() : null,
+                authentication));
     }
 
     @PutMapping("/{id}/aceptar")
     @PreAuthorize("@authz.canNegotiateSolicitud(#id, authentication)")
-    @Transactional(rollbackFor = Exception.class)
-    public ResponseEntity<SolicitudDTO.Response> aceptar(@PathVariable Long id,
-            @RequestBody(required = false) Map<String, Object> body) {
-        SolicitudServicio sol = solicitudService.findEntity(id);
-        sol.setEstado(EstadoSolicitud.ASIGNADA);
-        sol.setFechaAsignacion(LocalDateTime.now());
-        if (sol.getTecnicoAsignado() != null) {
-            Tecnico tec = sol.getTecnicoAsignado();
-            tec.setEstado(EstadoTecnico.OCUPADO);
-            tec.setAvailableNow(false);
-            tecnicoRepo.save(tec);
+    public ResponseEntity<SolicitudDTO.Response> aceptar(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) AceptarOfertaRequest body,
+            Authentication authentication) {
+        Long ofertaId = null;
+        if (body != null && body.getOfertaId() != null) {
+            try {
+                ofertaId = Long.valueOf(body.getOfertaId().toString().trim());
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException("El campo ofertaId debe ser numérico.");
+            }
         }
-        if (body != null && body.get("montoAcordado") != null) {
-            sol.setMontoAcordado(Double.valueOf(body.get("montoAcordado").toString()));
-        } else if (sol.getMontoAcordado() == null) {
-            sol.setMontoAcordado(sol.getPresupuestoPropuesto() != null ? sol.getPresupuestoPropuesto() : 80.0);
-        }
-        String actor = body != null && body.get("actor") != null ? body.get("actor").toString() : "Sistema";
-        registrarTimeline(sol, "ASIGNADA", "Oferta aceptada (S/ " + sol.getMontoAcordado() + ")", actor, null);
-        Map<String, String> vars = Map.of(
-                "codigo", sol.getCodigo() != null ? sol.getCodigo() : "#" + id,
-                "monto", String.format(java.util.Locale.US, "%.2f", sol.getMontoAcordado()));
-        externalNotificationService.notifyClienteAsync(sol.getCliente(), TipoEventoNotificacion.ACEPTACION, vars);
-        externalNotificationService.notifyTecnicoAsync(sol.getTecnicoAsignado(), TipoEventoNotificacion.ACEPTACION, vars);
-        return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
+        return ResponseEntity.ok(negociacionPrecioService.aceptarOferta(id, ofertaId, authentication));
+    }
+
+    @PutMapping("/{id}/rechazar")
+    @PreAuthorize("@authz.canNegotiateSolicitud(#id, authentication)")
+    public ResponseEntity<SolicitudDTO.Response> rechazarNegociacion(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) RechazarNegociacionRequest body,
+            Authentication authentication) {
+        String motivo = body != null
+                ? (body.getMotivo() != null ? body.getMotivo() : body.getReason())
+                : null;
+        return ResponseEntity.ok(negociacionPrecioService.rechazarYCerrar(id, motivo, authentication));
     }
 
     @PutMapping("/{id}/iniciar-ruta")
@@ -493,11 +517,48 @@ public class ContratoFlowController {
     }
 
     @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class OfertaRequest {
+        /** Ignorado intencionalmente: el rol se deduce del token JWT autenticado. */
         private String byRole;
+        /** Ignorado intencionalmente: el nombre se deduce del usuario autenticado. */
         private String byName;
+        @NotNull(message = "El monto de la contraoferta es obligatorio")
         private Double amount;
+        @Size(max = 500, message = "El comentario no puede superar los 500 caracteres")
         private String comment;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AceptarOfertaRequest {
+        private Object ofertaId;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class RechazarNegociacionRequest {
+        @Size(max = 500)
+        private String motivo;
+        @Size(max = 500)
+        private String reason;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ProponerReprogramacionRequest {
+        private String nuevaFecha;
+        private String nuevaHora;
+        @Size(max = 500)
+        private String motivo;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ResponderReprogramacionRequest {
+        private Boolean aceptar;
+        @Size(max = 500)
+        private String motivo;
     }
 
     @Data

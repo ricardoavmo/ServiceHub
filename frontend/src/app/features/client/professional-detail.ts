@@ -275,11 +275,16 @@ import { RequestServiceModal } from './request-service-modal';
             role="dialog"
             aria-modal="true"
             aria-label="Detalle del trabajo realizado"
+            tabindex="0"
             (click)="selectedWork.set(null)"
+            (keydown.escape)="selectedWork.set(null)"
           >
             <div
               class="w-full max-w-lg bg-white rounded-2xl border border-zinc-200 shadow-2xl overflow-hidden"
+              role="document"
+              tabindex="-1"
               (click)="$event.stopPropagation()"
+              (keydown)="$event.stopPropagation()"
             >
               <div class="relative h-64 bg-zinc-100">
                 <img

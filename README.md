@@ -38,15 +38,88 @@
 
 ---
 
-## 🏗️ Arquitectura y Stack Tecnológico
+## 🏗️ Arquitectura y Diagramas de Estados
 
 | Capa | Tecnologías |
 | :--- | :--- |
-| **Frontend** | Angular 21 (Standalone Components), TypeScript 5.9, Angular Material & CDK, Tailwind CSS 4, RxJS, Vitest 4 |
-| **Backend** | Java 21, Spring Boot 4.0.8, Spring WebMVC, Spring Data JPA, Spring Security, Spring WebSocket, Lombok |
-| **Autenticación** | JWT Stateless (`jjwt 0.12.6`, HMAC-SHA256) y Control de Acceso Basado en Roles (`@PreAuthorize`) |
-| **Base de Datos** | MySQL 8+ (perfil por defecto) y H2 en memoria (perfil alternativo para ejecución rápida y pruebas) |
-| **Pruebas y API** | JUnit 5, Spring Boot Test, Vitest y colección de Postman |
+| **Frontend (PWA + SSR)** | Angular 21 (Standalone + Signals + SSR), Stores por dominio (`Auth`, `Catalog`, `Contracts`, `Chat`, `Wallet`, `Admin`, `Notifications`), i18n ES/EN, WCAG 2.1 AA (`@angular/cdk/a11y`), Service Worker + Web Push, Chart.js, Leaflet |
+| **Backend** | Java 21, Spring Boot 4.0.8, Spring Data JPA, Flyway (`V1`–`V12`), Spring Security + JWT, WebSocket STOMP, Actuator + `X-Correlation-Id`, Apache POI (`.xlsx`) y OpenPDF (`.pdf`) |
+| **Base de Datos y Storage** | MySQL 8.4 (producción / Docker Compose), H2 (memoria / tests), almacenamiento local o S3/R2 con URLs firmadas privadas |
+| **Calidad y CI/CD** | JUnit 5 + JaCoCo (`>= 70%` en servicios), Vitest 4, Playwright E2E, ESLint + Prettier, Docker multi-stage no-root y GitHub Actions |
+
+### Diagrama de Arquitectura General
+
+```mermaid
+flowchart LR
+  subgraph Client["Navegador / PWA Instalable"]
+    UI["Angular 21 SSR + Signals\n(i18n ES/EN · WCAG 2.1 AA)"]
+    SW["Service Worker (sw.js)\nApp Shell + Web Push"]
+  end
+
+  subgraph API["Backend Spring Boot 4 (Java 21)"]
+    SEC["CorrelationIdFilter + SecurityConfig\n(JWT Stateless + RBAC)"]
+    REST["Controladores REST (@Valid)\n+ STOMP WebSocket (/ws)"]
+    SVC["Servicios Transaccionales\n(Negociación · Agenda · Escrow · Analítica)"]
+    ACT["Actuator (/actuator/health)"]
+  end
+
+  subgraph Infra["Persistencia e Integraciones"]
+    DB[("MySQL 8.4 / H2\nFlyway V1..V12")]
+    S3[("Storage Público y Privado\nURLs Firmadas Corta Duración")]
+    EXT["Proveedores Externos\nCulqi · SMTP · VAPID · WhatsApp · RENIEC Stub"]
+  end
+
+  UI <-->|"HTTPS REST + WSS"| SEC
+  SW <-->|"Push / Offline Cache"| UI
+  SEC --> REST
+  SEC --> ACT
+  REST --> SVC
+  SVC --> DB
+  SVC --> S3
+  SVC --> EXT
+```
+
+### Máquina de Estados del Contrato (`SolicitudServicio`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> SOLICITADA: "Solicitud directa o abierta (Top N)"
+  SOLICITADA --> NEGOCIACION: "Contraoferta dentro de rango y turno"
+  SOLICITADA --> ASIGNADA: "Contraparte acepta oferta inicial"
+  SOLICITADA --> CANCELADA: "Rechazo / Cancelación sin penalidad"
+  NEGOCIACION --> NEGOCIACION: "Contraoferta alternada (<= maxContraofertas)"
+  NEGOCIACION --> SOLICITADA: "Oferta expira (@Scheduled)"
+  NEGOCIACION --> ASIGNADA: "Contraparte confirma explícitamente ofertaId vigente"
+  NEGOCIACION --> CANCELADA: "Rechazar y cerrar (sin penalidad)"
+  ASIGNADA --> EN_CAMINO: "Técnico inicia ruta GPS"
+  ASIGNADA --> CANCELADA: "Cancelación según ventana horaria"
+  EN_CAMINO --> EN_PROCESO: "Llegada (< 50 m) + PIN 4 dígitos"
+  EN_CAMINO --> CANCELADA: "Cancelación tardía / No-show"
+  EN_PROCESO --> COMPLETADA: "Checklist y trabajo finalizado"
+  COMPLETADA --> PAGADA: "Pago retenido en Escrow"
+  COMPLETADA --> EN_DISPUTA: "Apertura de disputa"
+  PAGADA --> CALIFICADA: "Reseña publicada y liberación de fondos"
+  PAGADA --> EN_DISPUTA: "Disputa dentro de ventana de protección"
+  EN_DISPUTA --> COMPLETADA: "Resolución a favor técnico / parcial"
+  EN_DISPUTA --> CANCELADA: "Reembolso total al cliente"
+  CALIFICADA --> [*]
+  CANCELADA --> [*]
+```
+
+### Máquina de Estados de la Negociación Bilateral (`OfertaNegociacion`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDIENTE: "Parte A propone monto (Ronda 0..N)"
+  PENDIENTE --> REEMPLAZADA: "Parte B envía contraoferta (turno alternado)"
+  PENDIENTE --> ACEPTADA: "Parte B acepta explícitamente ofertaId vigente (cierra precio)"
+  PENDIENTE --> RECHAZADA: "Parte B rechaza y cierra negociación (solicitud -> CANCELADA)"
+  PENDIENTE --> EXPIRADA: "Vence vigenciaOfertaMinutos (@Scheduled, solicitud -> SOLICITADA)"
+  REEMPLAZADA --> [*]
+  ACEPTADA --> [*]
+  RECHAZADA --> [*]
+  EXPIRADA --> [*]
+```
 
 ---
 
@@ -194,18 +267,30 @@ Al iniciar el backend, `DataInitializer` precarga automáticamente ciudades, dis
 
 ## 🧪 Pruebas Automatizadas
 
-### Backend (JUnit 5 / Spring Boot Test)
+### Backend (JUnit 5 + Spring Boot Test + Cobertura JaCoCo >= 70%)
 ```powershell
 cd backend
 .\mvnw.cmd test
 ```
-Incluye pruebas unitarias y de integración de autenticación JWT, flujo primordial E2E, reglas de negocio de clientes/técnicos/solicitudes y atomicidad transaccional con rollback.
+Ejecuta las 70 suites unitarias y de integración (verificación OTP y documentos privados firmados, privacidad Ley N° 29733, negociación bilateral con concurrencia optimista/pesimista, asignación multi-técnico y agenda con solapamiento, métricas y exportaciones Excel/PDF, preferencia de idioma y seguridad de Actuator) y verifica automáticamente la cobertura mínima de `70%` en servicios (`target/site/jacoco/index.html`).
 
-### Frontend (Vitest)
+### Frontend (ESLint + SSR Build + Vitest + Playwright E2E)
 ```bash
 cd frontend
-npm test
+npx ng lint
+npm run build
+npx ng test --watch=false
+npm run e2e
 ```
+
+### Despliegue Completo con Docker Compose (MySQL 8.4 + Backend + Frontend SSR)
+```bash
+cp .env.example .env
+# Define MYSQL_PASSWORD, MYSQL_ROOT_PASSWORD, JWT_SECRET y BANK_ACCOUNT_ENCRYPTION_KEY en .env
+docker compose up --build -d
+```
+- **Frontend SSR + PWA:** `http://localhost:4000`
+- **Backend API + Healthcheck:** `http://localhost:8080/actuator/health`
 
 ---
 

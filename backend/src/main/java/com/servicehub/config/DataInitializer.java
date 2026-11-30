@@ -33,6 +33,7 @@ public class DataInitializer implements CommandLineRunner {
         private final ResenaRepository resenaRepository;
         private final PortfolioWorkRepository portfolioWorkRepository;
         private final ConfiguracionPlataformaRepository configuracionRepository;
+        private final OfertaNegociacionRepository ofertaNegociacionRepository;
         private final PasswordEncoder passwordEncoder;
 
         @Override
@@ -96,10 +97,11 @@ public class DataInitializer implements CommandLineRunner {
                         configuracionRepository.save(ConfiguracionPlataforma.builder()
                                         .id(1L)
                                         .commissionPercent(12.0)
+                                        .privacyPolicyVersion(com.servicehub.service.PrivacyComplianceService.DEFAULT_POLICY_VERSION)
                                         .cancellationPolicy(
                                                         "Cancelación gratuita hasta 2 horas antes de la cita programada.")
                                         .dataProtectionText(
-                                                        "Conforme a la Ley N° 29733 de Protección de Datos Personales, ServiceHub resguarda los datos únicamente para validación y seguridad del servicio.")
+                                                        com.servicehub.service.PrivacyComplianceService.DEFAULT_DATA_PROTECTION_TEXT)
                                         .build());
                 }
 
@@ -130,6 +132,7 @@ public class DataInitializer implements CommandLineRunner {
                                         .especialidad(espInformatica).distrito(distLima)
                                         .calificacion(4.9).serviciosCompletados(18)
                                         .verificadoPorHub(true).availableNow(true)
+                                        .emailVerified(true).phoneVerified(true)
                                         .estado(EstadoTecnico.DISPONIBLE)
                                         .distritosCobertura(distLima != null ? Set.of(distLima) : Set.of())
                                         .build();
@@ -155,6 +158,7 @@ public class DataInitializer implements CommandLineRunner {
                                                 .nombre("Roberto").apellido("Gómez").dni("88776655")
                                                 .email("roberto.gomez@gmail.com").telefono("987654321")
                                                 .direccion("Av. Las Camelias 450, Urb. Jardines")
+                                                .emailVerified(true).phoneVerified(true)
                                                 .distrito(distLima).activo(true).build()));
 
                 if (!usuarioRepository.existsByUsername("cliente")) {
@@ -185,6 +189,7 @@ public class DataInitializer implements CommandLineRunner {
                                         .tarifaBase(85.0).aniosExperiencia(11).calificacion(4.9)
                                         .serviciosCompletados(142)
                                         .verificadoPorHub(true).availableNow(true)
+                                        .emailVerified(true).phoneVerified(true)
                                         .avatarUrl("/assets/images/pro_gasfitero_1794952087926.jpg")
                                         .bio("Maestro gasfitero certificado por SENCICO. Detección electrónica de fugas y mantenimiento de termas.")
                                         .latitud(-12.1181).longitud(-77.0334).estado(EstadoTecnico.DISPONIBLE)
@@ -204,6 +209,7 @@ public class DataInitializer implements CommandLineRunner {
                                         .distritosCobertura(Set.of(distSanIsidro, distMiraflores))
                                         .tarifaBase(95.0).aniosExperiencia(8).calificacion(4.8).serviciosCompletados(96)
                                         .verificadoPorHub(true).availableNow(true)
+                                        .emailVerified(true).phoneVerified(true)
                                         .avatarUrl("/assets/images/pro_electricista_1794952088277.jpg")
                                         .bio("Especialista en tableros eléctricos, llaves diferenciales, pozo a tierra y luminarias LED.")
                                         .latitud(-12.1067).longitud(-77.0256).estado(EstadoTecnico.DISPONIBLE)
@@ -223,6 +229,7 @@ public class DataInitializer implements CommandLineRunner {
                                         .tarifaBase(110.0).aniosExperiencia(9).calificacion(4.7)
                                         .serviciosCompletados(74)
                                         .verificadoPorHub(true).availableNow(true)
+                                        .emailVerified(true).phoneVerified(true)
                                         .avatarUrl("/assets/images/pro_soldador_1794952089058.jpg")
                                         .bio("Soldadura estructural MIG/TIG, reparación de portones metálicos y barandas de acero.")
                                         .latitud(-12.1307).longitud(-77.0152).estado(EstadoTecnico.DISPONIBLE)
@@ -255,7 +262,17 @@ public class DataInitializer implements CommandLineRunner {
                                         .build();
                         sol.setTracking(TrackingServicio.builder().solicitud(sol).build());
                         sol.setPago(PagoServicio.builder().solicitud(sol).build());
-                        solicitudRepository.save(sol);
+                        sol = solicitudRepository.save(sol);
+                        ofertaNegociacionRepository.save(OfertaNegociacion.builder()
+                                        .solicitud(sol)
+                                        .byRole("cliente")
+                                        .byName((clienteSemilla.getNombre() + " " + clienteSemilla.getApellido()).trim())
+                                        .amount(85.0)
+                                        .comment("Propuesta inicial de presupuesto del cliente")
+                                        .estado(EstadoOferta.PENDIENTE)
+                                        .ronda(0)
+                                        .expiresAt(java.time.LocalDateTime.now().plusMinutes(60))
+                                        .build());
                 }
 
                 if (resenaRepository.count() == 0 && clienteSemilla != null) {

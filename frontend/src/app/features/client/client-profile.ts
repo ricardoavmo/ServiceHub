@@ -8,14 +8,16 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
+import { AccountVerificationPrivacyPanel } from '../../shared/account-verification-privacy-panel/account-verification-privacy-panel';
 import { AppIcon } from '../../shared/icon/icon';
 import { NotificationPreferencesPanel } from '../../shared/notification-preferences-panel/notification-preferences-panel';
 
 @Component({
   selector: 'app-client-profile',
-  imports: [ReactiveFormsModule, AppIcon, NotificationPreferencesPanel],
+  imports: [ReactiveFormsModule, AppIcon, NotificationPreferencesPanel, AccountVerificationPrivacyPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -194,6 +196,14 @@ import { NotificationPreferencesPanel } from '../../shared/notification-preferen
           </div>
         </form>
 
+        <app-account-verification-privacy-panel
+          [email]="cli.email"
+          [phone]="cli.phone"
+          [emailVerified]="cli.emailVerified"
+          [phoneVerified]="cli.phoneVerified"
+          (verifiedChange)="store.syncOwnClientFromBackend()"
+        />
+
         <app-notification-preferences-panel />
       }
     </section>
@@ -271,12 +281,14 @@ export class ClientProfileView implements OnInit {
     });
   }
 
+  private readonly backendOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+
   resolveAssetUrl(url: string): string {
     if (!url) return '';
     if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/assets/')) {
       return url;
     }
-    return `http://localhost:8080${url.startsWith('/') ? '' : '/'}${url}`;
+    return `${this.backendOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
   }
 
   saveProfile(): void {

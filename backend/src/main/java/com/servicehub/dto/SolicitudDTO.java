@@ -94,6 +94,9 @@ public class SolicitudDTO {
         private String horaProgramada;
         private Double presupuestoPropuesto;
         private Double montoAcordado;
+        private boolean esAbierta;
+        private Integer broadcastOleada;
+        private LocalDateTime broadcastExpiresAt;
         private Double ajusteExtraMonto;
         private boolean ajusteExtraAprobado;
         private String ajusteExtraMotivo;

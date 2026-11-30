@@ -33,10 +33,35 @@ public class SolicitudController {
 
     private final SolicitudService solicitudService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final com.servicehub.service.AsignacionInteligenteService asignacionInteligenteService;
 
     private SolicitudDTO.Response broadcast(SolicitudDTO.Response resp) {
-        messagingTemplate.convertAndSend("/topic/solicitudes", resp);
+        messagingTemplate.convertAndSend("/topic/solicitudes", (Object) resp);
         return resp;
+    }
+
+    /** GET /api/solicitudes/abiertas-invitadas → invitaciones activas de solicitudes abiertas para el técnico autenticado. */
+    @GetMapping("/abiertas-invitadas")
+    @PreAuthorize("hasRole('TECNICO')")
+    public ResponseEntity<List<Map<String, Object>>> misInvitacionesAbiertas(Authentication auth) {
+        return ResponseEntity.ok(asignacionInteligenteService.listarInvitacionesAbiertasParaUsuario(auth));
+    }
+
+    /** POST /api/solicitudes/{id}/aceptar-abierta → el primer técnico elegible que acepta gana la solicitud abierta (@Version). */
+    @PostMapping("/{id}/aceptar-abierta")
+    @PreAuthorize("hasRole('TECNICO')")
+    public ResponseEntity<SolicitudDTO.Response> aceptarSolicitudAbierta(
+            @PathVariable Long id,
+            Authentication auth) {
+        Long ganadaId = asignacionInteligenteService.reclamarSolicitudAbierta(id, auth);
+        return ResponseEntity.ok(broadcast(solicitudService.obtenerPorId(ganadaId)));
+    }
+
+    /** GET /api/solicitudes/{id}/ranking-asignacion → estado de invitaciones y puntajes de una solicitud abierta. */
+    @GetMapping("/{id}/ranking-asignacion")
+    @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
+    public ResponseEntity<List<Map<String, Object>>> rankingAsignacion(@PathVariable Long id) {
+        return ResponseEntity.ok(asignacionInteligenteService.listarRankingSolicitud(id));
     }
 
     /** GET /api/solicitudes → lista todas las solicitudes (solo ADMIN; clientes y técnicos usan /mis-solicitudes). */

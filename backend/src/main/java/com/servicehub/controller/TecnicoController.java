@@ -154,8 +154,10 @@ public class TecnicoController {
      */
     @PatchMapping("/{id}/rechazar")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<TecnicoDTO> rechazar(@PathVariable Long id) {
-        return ResponseEntity.ok(tecnicoService.rechazar(id));
+    public ResponseEntity<TecnicoDTO> rechazar(@PathVariable Long id,
+            @RequestBody(required = false) java.util.Map<String, String> body) {
+        String motivo = body != null ? (body.get("motivo") != null ? body.get("motivo") : body.get("note")) : null;
+        return ResponseEntity.ok(tecnicoService.rechazar(id, motivo));
     }
 
     /**

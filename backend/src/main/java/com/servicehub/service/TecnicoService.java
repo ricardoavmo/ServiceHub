@@ -24,6 +24,10 @@ public class TecnicoService {
     private final SolicitudRepository solicitudRepository;
     private final com.servicehub.repository.UsuarioRepository usuarioRepository;
     private final com.servicehub.repository.DistritoRepository distritoRepository;
+    private final com.servicehub.service.storage.FileStorageService fileStorageService;
+
+    /** Vigencia de las URL firmadas para documentos de identidad (corta duración). */
+    private static final java.time.Duration DOC_URL_TTL = java.time.Duration.ofMinutes(10);
 
     /** Lista todos los técnicos activos por defecto. */
     @Transactional(readOnly = true)
@@ -114,8 +118,19 @@ public class TecnicoService {
 
         if (dto.getNombre() != null) tecnico.setNombre(dto.getNombre());
         if (dto.getApellido() != null) tecnico.setApellido(dto.getApellido());
-        if (dto.getTelefono() != null) tecnico.setTelefono(dto.getTelefono());
-        if (dto.getEmail() != null) tecnico.setEmail(dto.getEmail());
+        if (dto.getTelefono() != null) {
+            if (!AccountVerificationService.normalizePhoneDigits(dto.getTelefono())
+                    .equals(AccountVerificationService.normalizePhoneDigits(tecnico.getTelefono()))) {
+                tecnico.setPhoneVerified(false);
+            }
+            tecnico.setTelefono(dto.getTelefono());
+        }
+        if (dto.getEmail() != null) {
+            if (!dto.getEmail().trim().equalsIgnoreCase(tecnico.getEmail() != null ? tecnico.getEmail().trim() : "")) {
+                tecnico.setEmailVerified(false);
+            }
+            tecnico.setEmail(dto.getEmail());
+        }
         if (dto.getDistrito() != null) tecnico.setDistrito(resolverDistrito(dto.getDistrito()));
         if (dto.getBio() != null) tecnico.setBio(dto.getBio());
         if (dto.getHorario() != null) tecnico.setHorario(dto.getHorario());
@@ -151,6 +166,17 @@ public class TecnicoService {
         return tecnicoRepository.findByEstado(EstadoTecnico.PENDIENTE).stream().map(this::toDTO).toList();
     }
 
+    /** Mensaje único usado cuando se intenta aprobar a un técnico sin correo y teléfono verificados. */
+    public static final String MSG_APROBACION_SIN_VERIFICAR =
+            "No se puede aprobar al técnico hasta que verifique su correo electrónico y su teléfono.";
+
+    /** Lanza 409 si el técnico no tiene correo y teléfono verificados. */
+    public static void exigirContactoVerificado(Tecnico t) {
+        if (!t.isEmailVerified() || !t.isPhoneVerified()) {
+            throw new IllegalStateException(MSG_APROBACION_SIN_VERIFICAR);
+        }
+    }
+
     /** Aprueba un técnico pendiente: pasa a DISPONIBLE y activa su cuenta de usuario. */
     @Transactional
     public TecnicoDTO aprobar(Long id) {
@@ -158,11 +184,13 @@ public class TecnicoService {
         if (t.getEstado() != EstadoTecnico.PENDIENTE) {
             throw new IllegalStateException("El técnico id: " + id + " no está pendiente de aprobación");
         }
+        exigirContactoVerificado(t);
         t.setEstado(EstadoTecnico.DISPONIBLE);
         if (t.getVerificacion() == null) {
             t.setVerificacion(com.servicehub.model.TecnicoVerificacion.builder().tecnico(t).build());
         }
         t.getVerificacion().setApprovalStatus("aprobado");
+        t.setAccountStatus("activo");
         t.setVerificadoPorHub(true);
         t.setAvailableNow(true);
         usuarioRepository.findByTecnicoId(id).ifPresent(u -> {
@@ -172,19 +200,33 @@ public class TecnicoService {
         return toDTO(tecnicoRepository.save(t));
     }
 
-    /** Rechaza un técnico pendiente: pasa a INACTIVO y mantiene la cuenta inactiva. */
+    /** Rechaza un técnico pendiente con motivo obligatorio: pasa a INACTIVO y mantiene la cuenta inactiva. */
     @Transactional
-    public TecnicoDTO rechazar(Long id) {
+    public TecnicoDTO rechazar(Long id, String motivo) {
         Tecnico t = findEntity(id);
         if (t.getEstado() != EstadoTecnico.PENDIENTE) {
             throw new IllegalStateException("El técnico id: " + id + " no está pendiente de aprobación");
         }
+        String nota = validarMotivoRechazo(motivo);
         t.setEstado(EstadoTecnico.INACTIVO);
+        t.setAvailableNow(false);
+        t.setAccountStatus("rechazado");
         if (t.getVerificacion() == null) {
             t.setVerificacion(com.servicehub.model.TecnicoVerificacion.builder().tecnico(t).build());
         }
         t.getVerificacion().setApprovalStatus("rechazado");
+        t.getVerificacion().setApprovalNote(nota);
         return toDTO(tecnicoRepository.save(t));
+    }
+
+    /** El motivo de rechazo u observación es obligatorio (mínimo 5 caracteres). */
+    public static String validarMotivoRechazo(String motivo) {
+        if (motivo == null || motivo.trim().length() < 5) {
+            throw new IllegalArgumentException(
+                    "Debes indicar el motivo del rechazo u observación (mínimo 5 caracteres) para que el técnico pueda subsanarlo.");
+        }
+        String clean = motivo.trim();
+        return clean.length() > 500 ? clean.substring(0, 500) : clean;
     }
 
     /** Baja lógica (Soft Delete): cambia estado a INACTIVO y desactiva su cuenta de usuario si existe. */
@@ -251,6 +293,7 @@ public class TecnicoService {
                 ? t.getEspecialidadesAdicionales().stream().map(Especialidad::getNombre).toList()
                 : List.of();
         com.servicehub.model.TecnicoVerificacion v = t.getVerificacion();
+        boolean docs = v != null && puedeVerDocumentos(t);
         String username = usuarioRepository.findByTecnicoId(t.getId())
                 .map(com.servicehub.model.Usuario::getUsername)
                 .orElse(null);
@@ -274,11 +317,55 @@ public class TecnicoService {
                 .approvalStatus(v != null ? v.getApprovalStatus() : (t.getEstado() == EstadoTecnico.PENDIENTE ? "pendiente" : "aprobado"))
                 .approvalNote(v != null ? v.getApprovalNote() : null)
                 .accountStatus(t.getAccountStatus())
-                .dniUrl(v != null ? v.getDniUrl() : null).dniVerified(v != null && v.isDniVerified())
-                .policeRecordUrl(v != null ? v.getPoliceRecordUrl() : null).policeRecordVerified(v != null && v.isPoliceRecordVerified())
-                .specialtyCertUrl(v != null ? v.getSpecialtyCertUrl() : null).specialtyCertVerified(v != null && v.isSpecialtyCertVerified())
-                .selfieUrl(v != null ? v.getSelfieUrl() : null).joinedAt(t.getJoinedAt())
+                .emailVerified(t.isEmailVerified())
+                .phoneVerified(t.isPhoneVerified())
+                .dniUrl(docs ? firmarDocumento(v.getDniUrl()) : null).dniVerified(v != null && v.isDniVerified())
+                .dniBackUrl(docs ? firmarDocumento(v.getDniBackUrl()) : null).dniBackVerified(v != null && v.isDniBackVerified())
+                .policeRecordUrl(docs ? firmarDocumento(v.getPoliceRecordUrl()) : null).policeRecordVerified(v != null && v.isPoliceRecordVerified())
+                .specialtyCertUrl(docs ? firmarDocumento(v.getSpecialtyCertUrl()) : null).specialtyCertVerified(v != null && v.isSpecialtyCertVerified())
+                .selfieUrl(docs ? firmarDocumento(v.getSelfieUrl()) : null).selfieVerified(v != null && v.isSelfieVerified())
+                .identityProvider(v != null ? v.getIdentityProvider() : null)
+                .identityStatus(v != null ? v.getIdentityStatus() : null)
+                .identityVerifiedName(docs ? v.getIdentityVerifiedName() : null)
+                .identityCheckedAt(v != null ? v.getIdentityCheckedAt() : null)
+                .resubmittedAt(v != null ? v.getResubmittedAt() : null)
+                .resubmissionCount(v != null ? v.getResubmissionCount() : 0)
+                .joinedAt(t.getJoinedAt())
                 .build();
+    }
+
+    /**
+     * Solo el ADMIN o el propio técnico pueden ver los documentos de identidad.
+     * El catálogo público y los clientes únicamente ven los indicadores *Verified.
+     */
+    private boolean puedeVerDocumentos(Tecnico t) {
+        org.springframework.security.core.Authentication auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+            return false;
+        }
+        boolean esAdmin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (esAdmin) return true;
+        boolean esTecnico = auth.getAuthorities().stream().anyMatch(a -> "ROLE_TECNICO".equals(a.getAuthority()));
+        if (!esTecnico || t.getId() == null) return false;
+        return usuarioRepository.findByUsername(auth.getName())
+                .map(u -> u.getTecnico() != null && t.getId().equals(u.getTecnico().getId()))
+                .orElse(false);
+    }
+
+    /**
+     * Genera una URL firmada de corta duración para claves privadas. Nunca devuelve rutas públicas:
+     * valores heredados que no sean claves {@code private/} se ocultan.
+     */
+    private String firmarDocumento(String key) {
+        if (key == null || key.isBlank() || !key.startsWith("private/") || fileStorageService == null) {
+            return null;
+        }
+        try {
+            return fileStorageService.generatePresignedUrl(key, DOC_URL_TTL);
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     private com.servicehub.model.Distrito resolverDistrito(String nombre) {

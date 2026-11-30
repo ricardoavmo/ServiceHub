@@ -1,15 +1,21 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { calculateDistanceKm } from '../../core/logic/contract-rules';
-import { GeoPoint } from '../../core/models/servicehub.models';
+import { GeoPoint, OpenBroadcastInvitation } from '../../core/models/servicehub.models';
+import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
+import { WsService } from '../../core/services/ws.service';
 import { AppIcon } from '../../shared/icon/icon';
+import { NegotiationPanel } from '../../shared/negotiation-panel/negotiation-panel';
+import { ProWeeklyAgenda } from '../../shared/pro-weekly-agenda/pro-weekly-agenda';
+import { ReschedulePanel } from '../../shared/reschedule-panel/reschedule-panel';
 import { StatusBadge } from '../../shared/status-badge/status-badge';
 
 @Component({
   selector: 'app-pro-dashboard',
-  imports: [ReactiveFormsModule, RouterLink, AppIcon, StatusBadge],
+  imports: [ReactiveFormsModule, RouterLink, AppIcon, StatusBadge, NegotiationPanel, ProWeeklyAgenda, ReschedulePanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './pro-dashboard.scss',
   template: `
@@ -84,6 +90,68 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
           </div>
         </div>
 
+        <!-- Solicitudes abiertas multi-técnico (primero que acepta gana) -->
+        @if (openInvitations().length > 0) {
+          <div class="sh-card p-5 border-2 border-orange-300 bg-orange-50/40 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-orange-600 text-white flex items-center justify-center shrink-0">
+                  <app-icon name="zap" [size]="18" />
+                </span>
+                <div>
+                  <h2 class="text-base font-bold text-zinc-900">
+                    Solicitudes abiertas para ti ({{ openInvitations().length }}) · ¡El primero en aceptar gana!
+                  </h2>
+                  <p class="text-xs text-zinc-600">
+                    Fuiste seleccionado entre los mejores técnicos de la zona. Al ganar, iniciarás la confirmación de precio con el cliente.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              @for (inv of openInvitations(); track inv.invitacionId) {
+                <div class="p-4 rounded-2xl bg-white border border-orange-200 space-y-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span class="font-mono-tabular font-bold text-zinc-500">{{ inv.codigo }}</span>
+                        <span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800 font-bold">
+                          Puntaje {{ inv.puntaje }} · {{ inv.distanciaKm }} km
+                        </span>
+                        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-mono-tabular font-bold">
+                          Expira en {{ formatSecs(inv.remainingSeconds) }}
+                        </span>
+                      </div>
+                      <h3 class="text-sm font-bold text-zinc-900 mt-1">{{ inv.titulo }}</h3>
+                      <p class="text-xs text-zinc-600 mt-0.5">{{ inv.descripcion }}</p>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <p class="text-[11px] text-zinc-500">Presupuesto</p>
+                      <p class="text-lg font-extrabold font-mono-tabular text-orange-700">
+                        S/ {{ inv.presupuestoPropuesto }}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100 text-xs text-zinc-600">
+                    <span>{{ inv.distrito }} · {{ inv.fechaProgramada }} {{ inv.horaProgramada }}</span>
+                    <button
+                      type="button"
+                      [disabled]="claimingOpenId() === inv.solicitudId"
+                      (click)="claimOpenRequest(inv.solicitudId)"
+                      class="min-h-[38px] px-4 sh-btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <app-icon name="check" [size]="14" />
+                      <span>{{ claimingOpenId() === inv.solicitudId ? 'Reclamando...' : 'Aceptar primero' }}</span>
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <!-- Incoming offers -->
           <div class="lg:col-span-7 space-y-4">
@@ -144,129 +212,16 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
                     />
                   }
 
-                  <!-- Action buttons -->
-                  <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100">
-                    <button
-                      type="button"
-                      (click)="store.acceptOffer(offer.id, 'profesional')"
-                      class="min-h-[44px] px-4 sh-btn-primary text-xs inline-flex items-center gap-1.5"
-                    >
-                      <app-icon name="check" [size]="15" />
-                      <span>Aceptar (S/ {{ offer.agreedAmount }})</span>
-                    </button>
+                  <!-- Panel bilateral de negociación (confirmación de ambas partes, turnos y límites) -->
+                  <app-negotiation-panel
+                    [contract]="offer"
+                    viewerRole="profesional"
+                  />
 
-                    <button
-                      type="button"
-                      (click)="openNegotiate(offer.id, offer.agreedAmount)"
-                      class="min-h-[44px] px-4 rounded-xl border border-orange-200 bg-orange-50 text-orange-800 text-xs font-semibold hover:bg-orange-100 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <app-icon name="handshake" [size]="16" />
-                      <span>Negociar</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      (click)="store.rejectOrCancelContract(offer.id, pro.name, 'Rechazado por técnico')"
-                      class="min-h-[44px] px-4 rounded-xl border border-rose-200 bg-white text-rose-700 text-xs font-semibold hover:bg-rose-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <app-icon name="trash" [size]="15" />
-                      <span>Rechazar</span>
-                    </button>
-                  </div>
-
-                  @if (negotiatingId() === offer.id) {
-                    <form
-                      [formGroup]="negotiateForm"
-                      (ngSubmit)="submitNegotiation(offer.id)"
-                      class="p-4 sm:p-5 rounded-2xl bg-orange-50/60 border border-orange-200 space-y-4"
-                    >
-                      <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                          <span class="w-8 h-8 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center shrink-0">
-                            <app-icon name="handshake" [size]="17" />
-                          </span>
-                          <div>
-                            <p class="text-xs font-bold text-zinc-900">Proponer contraoferta al cliente</p>
-                            <p class="text-[11px] text-zinc-600">
-                              Presupuesto actual del cliente: <strong class="font-mono-tabular">S/ {{ offer.agreedAmount.toFixed(2) }}</strong>
-                            </p>
-                          </div>
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            (click)="adjustNegotiateAmount(offer.agreedAmount, 10)"
-                            class="px-2.5 py-1 rounded-lg bg-white border border-orange-200 text-[11px] font-semibold text-orange-800 hover:bg-orange-100"
-                          >
-                            +S/ 10
-                          </button>
-                          <button
-                            type="button"
-                            (click)="adjustNegotiateAmount(offer.agreedAmount, 20)"
-                            class="px-2.5 py-1 rounded-lg bg-white border border-orange-200 text-[11px] font-semibold text-orange-800 hover:bg-orange-100"
-                          >
-                            +S/ 20
-                          </button>
-                          <button
-                            type="button"
-                            (click)="adjustNegotiateAmount(offer.agreedAmount, 50)"
-                            class="px-2.5 py-1 rounded-lg bg-white border border-orange-200 text-[11px] font-semibold text-orange-800 hover:bg-orange-100"
-                          >
-                            +S/ 50
-                          </button>
-                        </div>
-                      </div>
-
-                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <label for="neg-amount" class="block text-[11px] font-semibold text-zinc-700 mb-1">
-                            Tu contraoferta (S/)
-                          </label>
-                          <input
-                            id="neg-amount"
-                            type="number"
-                            min="30"
-                            step="1"
-                            formControlName="amount"
-                            (keydown)="blockInvalidKeys($event)"
-                            placeholder="Monto S/"
-                            class="w-full min-h-[42px] px-3 rounded-xl border border-orange-200 bg-white text-sm font-bold font-mono-tabular focus:outline-none focus:border-orange-500"
-                          />
-                        </div>
-                        <div class="sm:col-span-2">
-                          <label for="neg-comment" class="block text-[11px] font-semibold text-zinc-700 mb-1">
-                            Motivo o detalle incluido
-                          </label>
-                          <input
-                            id="neg-comment"
-                            type="text"
-                            maxlength="200"
-                            formControlName="comment"
-                            placeholder="Ej. Incluye repuestos originales y garantía de 3 meses"
-                            class="w-full min-h-[42px] px-3 rounded-xl border border-orange-200 bg-white text-xs focus:outline-none focus:border-orange-500"
-                          />
-                        </div>
-                      </div>
-
-                      <div class="flex items-center justify-end gap-2 pt-1">
-                        <button
-                          type="button"
-                          (click)="negotiatingId.set(null)"
-                          class="min-h-[40px] px-3.5 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="submit"
-                          [disabled]="negotiateForm.invalid"
-                          class="min-h-[40px] px-4 sh-btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
-                        >
-                          <app-icon name="send" [size]="14" />
-                          <span>Enviar contraoferta</span>
-                        </button>
-                      </div>
-                    </form>
-                  }
+                  <app-reschedule-panel
+                    [contract]="offer"
+                    viewerRole="profesional"
+                  />
                 </article>
               }
             }
@@ -332,6 +287,9 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
             }
           </div>
         </div>
+
+        <!-- Calendario semanal de disponibilidad y bloqueos del técnico -->
+        <app-pro-weekly-agenda />
       }
     </section>
   `,
@@ -339,13 +297,100 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
 export class ProDashboard implements OnInit {
   readonly store = inject(ServiceHubStore);
   private readonly fb = inject(FormBuilder);
+  private readonly api = inject(ApiService);
+  private readonly ws = inject(WsService);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly negotiatingId = signal<string | null>(null);
+  readonly openInvitations = signal<OpenBroadcastInvitation[]>([]);
+  readonly claimingOpenId = signal<number | null>(null);
 
   ngOnInit(): void {
     this.store.syncOwnProFromBackend();
     this.store.syncContractsFromBackend();
     this.store.syncWalletFromBackend();
+    this.loadOpenInvitations();
+    if (isPlatformBrowser(this.platformId)) {
+      const tick = setInterval(() => {
+        this.openInvitations.update((list) =>
+          list
+            .map((i) => ({ ...i, remainingSeconds: Math.max(0, i.remainingSeconds - 1) }))
+            .filter((i) => i.remainingSeconds > 0),
+        );
+      }, 1000);
+      const proId = this.store.activeProId();
+      const topic = proId ? `/topic/tecnicos/${proId}/ofertas-abiertas` : '';
+      if (topic) {
+        this.ws.subscribe(topic, () => this.loadOpenInvitations());
+      }
+      this.destroyRef.onDestroy(() => {
+        clearInterval(tick);
+        if (topic) this.ws.unsubscribe(topic);
+      });
+    }
+  }
+
+  loadOpenInvitations(): void {
+    if (!this.store.isAuthenticated()) return;
+    this.api.getOpenBroadcastInvitations().subscribe({
+      next: (rawList) => {
+        const mapped: OpenBroadcastInvitation[] = (rawList ?? []).map((r) => ({
+          invitacionId: Number(r['invitacionId'] ?? 0),
+          solicitudId: Number(r['solicitudId'] ?? 0),
+          codigo: String(r['codigo'] ?? ''),
+          titulo: String(r['titulo'] ?? ''),
+          descripcion: String(r['descripcion'] ?? ''),
+          distrito: String(r['distrito'] ?? ''),
+          direccionServicio: String(r['direccionServicio'] ?? ''),
+          especialidadNombre: String(r['especialidadNombre'] ?? ''),
+          clienteNombre: String(r['clienteNombre'] ?? ''),
+          fechaProgramada: String(r['fechaProgramada'] ?? ''),
+          horaProgramada: String(r['horaProgramada'] ?? ''),
+          presupuestoPropuesto: Number(r['presupuestoPropuesto'] ?? 0),
+          puntaje: Number(r['puntaje'] ?? 0),
+          distanciaKm: Number(r['distanciaKm'] ?? 0),
+          oleada: Number(r['oleada'] ?? 1),
+          estado: String(r['estado'] ?? 'PENDIENTE'),
+          expiraEn: String(r['expiraEn'] ?? ''),
+          remainingSeconds: Number(r['remainingSeconds'] ?? 0),
+        }));
+        this.openInvitations.set(mapped);
+      },
+      error: () => undefined,
+    });
+  }
+
+  claimOpenRequest(solicitudId: number): void {
+    if (this.claimingOpenId() !== null) return;
+    this.claimingOpenId.set(solicitudId);
+    this.api.acceptOpenBroadcastRequest(solicitudId).subscribe({
+      next: () => {
+        this.claimingOpenId.set(null);
+        this.openInvitations.update((list) => list.filter((i) => i.solicitudId !== solicitudId));
+        this.store.syncContractsFromBackend();
+        this.store.pushToast(
+          'success',
+          '¡Ganaste la solicitud abierta! Revisa el panel de negociación para confirmar el precio con el cliente.',
+        );
+      },
+      error: (err) => {
+        this.claimingOpenId.set(null);
+        const msg =
+          err?.error?.message ||
+          err?.error?.error ||
+          'Otro técnico aceptó primero o existe un conflicto en tu agenda.';
+        this.store.pushToast('error', msg);
+        this.loadOpenInvitations();
+        this.store.syncContractsFromBackend();
+      },
+    });
+  }
+
+  formatSecs(secs: number): string {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
   }
 
   readonly incomingOffers = computed(() =>

@@ -1,3 +1,4 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
@@ -126,7 +127,7 @@ const PRO_STEPS: TourStep[] = [
 
 @Component({
   selector: 'app-onboarding-tour',
-  imports: [AppIcon],
+  imports: [AppIcon, CdkTrapFocus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (store.onboardingActive()) {
@@ -135,6 +136,9 @@ const PRO_STEPS: TourStep[] = [
         role="dialog"
         aria-modal="true"
         aria-label="Tutorial de bienvenida de ServiceHub"
+        cdkTrapFocus
+        [cdkTrapFocusAutoCapture]="true"
+        (keydown.escape)="finish()"
       >
         <div class="w-full max-w-xl bg-white rounded-3xl border border-zinc-200 shadow-2xl overflow-hidden animate-fade-in">
           <!-- Top accent header -->

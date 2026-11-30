@@ -1,3 +1,4 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, PLATFORM_ID, computed, inject, input, output, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import {
@@ -52,7 +53,7 @@ const MAX_BUDGET = 50000;
 
 @Component({
   selector: 'app-request-service-modal',
-  imports: [ReactiveFormsModule, AppIcon, MapView],
+  imports: [ReactiveFormsModule, AppIcon, MapView, CdkTrapFocus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -60,6 +61,9 @@ const MAX_BUDGET = 50000;
       role="dialog"
       aria-modal="true"
       aria-label="Solicitar servicio a domicilio"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      (keydown.escape)="closed.emit()"
     >
       <div class="w-full max-w-2xl bg-white rounded-2xl border border-zinc-200 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
         <div class="px-6 py-4 border-b border-zinc-200 flex items-center justify-between gap-3">

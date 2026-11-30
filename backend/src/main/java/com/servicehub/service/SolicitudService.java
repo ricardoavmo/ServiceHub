@@ -38,6 +38,16 @@ public class SolicitudService {
     private final com.servicehub.repository.DistritoRepository distritoRepository;
     private final com.servicehub.service.storage.FileStorageService fileStorageService;
     private final com.servicehub.service.notification.ExternalNotificationService externalNotificationService;
+    private final com.servicehub.repository.OfertaNegociacionRepository ofertaNegociacionRepository;
+    private final com.servicehub.repository.ConfiguracionPlataformaRepository configuracionPlataformaRepository;
+
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AsignacionInteligenteService asignacionInteligenteService;
+
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AgendaTecnicoService agendaTecnicoService;
 
     /** Lista todas las solicitudes registradas. */
     @Transactional(readOnly = true)
@@ -147,6 +157,17 @@ public class SolicitudService {
         if (dto.getPresupuestoPropuesto() != null && dto.getPresupuestoPropuesto() <= 0) {
             throw new IllegalArgumentException("El presupuesto propuesto debe ser un monto positivo mayor a 0");
         }
+        if (dto.getPresupuestoPropuesto() != null && configuracionPlataformaRepository != null) {
+            var cfg = configuracionPlataformaRepository.findById(1L).orElse(null);
+            double minP = cfg != null && cfg.getMinPresupuestoPlataforma() != null ? cfg.getMinPresupuestoPlataforma() : 30.0;
+            double maxP = cfg != null && cfg.getMaxPresupuestoPlataforma() != null ? cfg.getMaxPresupuestoPlataforma() : 50000.0;
+            if (dto.getPresupuestoPropuesto() < minP || dto.getPresupuestoPropuesto() > maxP) {
+                throw new IllegalArgumentException(
+                        String.format(java.util.Locale.US,
+                                "El presupuesto propuesto debe estar entre S/ %.2f y S/ %.2f.",
+                                minP, maxP));
+            }
+        }
 
         if (dto.getFechaProgramada() != null && !dto.getFechaProgramada().isBlank()) {
             try {
@@ -187,6 +208,16 @@ public class SolicitudService {
         Double destLng = dto.getLongitudServicio() != null ? dto.getLongitudServicio()
                 : (cliente.getLongitud() != null ? cliente.getLongitud() : -77.0295);
 
+        if (tecnicoPreferido != null && agendaTecnicoService != null) {
+            agendaTecnicoService.validarDisponibilidadYSolapamiento(
+                    tecnicoPreferido,
+                    dto.getFechaProgramada(),
+                    dto.getHoraProgramada(),
+                    destLat,
+                    destLng,
+                    null);
+        }
+
         SolicitudServicio solicitud = SolicitudServicio.builder()
                 .titulo(dto.getTitulo()).descripcion(dto.getDescripcion())
                 .direccionServicio(dto.getDireccionServicio())
@@ -197,6 +228,7 @@ public class SolicitudService {
                 .fechaSolicitud(LocalDateTime.now())
                 .cliente(cliente).especialidadRequerida(esp)
                 .tecnicoAsignado(tecnicoPreferido)
+                .esAbierta(tecnicoPreferido == null)
                 .fechaProgramada(dto.getFechaProgramada())
                 .horaProgramada(dto.getHoraProgramada())
                 .presupuestoPropuesto(dto.getPresupuestoPropuesto())
@@ -210,6 +242,33 @@ public class SolicitudService {
                 .build());
         solicitud.setPago(com.servicehub.model.PagoServicio.builder().solicitud(solicitud).build());
         SolicitudServicio saved = solicitudRepository.save(solicitud);
+        if (saved.getTecnicoAsignado() == null && asignacionInteligenteService != null) {
+            asignacionInteligenteService.difundirSolicitudAbierta(saved, 1, null);
+        }
+        if (saved.getTecnicoAsignado() != null
+                && saved.getPresupuestoPropuesto() != null
+                && saved.getPresupuestoPropuesto() > 0
+                && ofertaNegociacionRepository != null) {
+            int vigMin = 60;
+            if (configuracionPlataformaRepository != null) {
+                var cfg = configuracionPlataformaRepository.findById(1L).orElse(null);
+                if (cfg != null && cfg.getVigenciaOfertaMinutos() != null) {
+                    vigMin = cfg.getVigenciaOfertaMinutos();
+                }
+            }
+            LocalDateTime now = LocalDateTime.now();
+            ofertaNegociacionRepository.save(com.servicehub.model.OfertaNegociacion.builder()
+                    .solicitud(saved)
+                    .byRole("cliente")
+                    .byName((cliente.getNombre() + " " + cliente.getApellido()).trim())
+                    .amount(Math.round(saved.getPresupuestoPropuesto() * 100.0) / 100.0)
+                    .comment("Propuesta inicial de presupuesto del cliente")
+                    .estado(com.servicehub.model.EstadoOferta.PENDIENTE)
+                    .ronda(0)
+                    .createdAt(now)
+                    .expiresAt(vigMin > 0 ? now.plusMinutes(vigMin) : null)
+                    .build());
+        }
         if (saved.getTecnicoAsignado() != null && externalNotificationService != null) {
             externalNotificationService.notifyTecnicoAsync(
                     saved.getTecnicoAsignado(),
@@ -228,6 +287,13 @@ public class SolicitudService {
         if (sol.getEstado() != EstadoSolicitud.SOLICITADA) {
             throw new IllegalStateException(
                     "Solo solicitudes SOLICITADAS pueden asignarse. Estado actual: " + sol.getEstado());
+        }
+
+        if (asignacionInteligenteService != null) {
+            Tecnico mejor = asignacionInteligenteService.seleccionarMejorTecnico(sol);
+            if (mejor != null) {
+                return asignarTecnico(sol, mejor);
+            }
         }
 
         Long espId = sol.getEspecialidadRequerida().getId();
@@ -605,6 +671,9 @@ public class SolicitudService {
                 .horaProgramada(s.getHoraProgramada())
                 .presupuestoPropuesto(s.getPresupuestoPropuesto())
                 .montoAcordado(s.getMontoAcordado())
+                .esAbierta(s.isEsAbierta())
+                .broadcastOleada(s.getBroadcastOleada())
+                .broadcastExpiresAt(s.getBroadcastExpiresAt())
                 .ajusteExtraMonto(pg != null ? pg.getAjusteExtraMonto() : 0.0)
                 .ajusteExtraAprobado(pg != null && pg.isAjusteExtraAprobado())
                 .ajusteExtraMotivo(pg != null ? pg.getAjusteExtraMotivo() : null)

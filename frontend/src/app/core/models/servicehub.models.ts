@@ -15,9 +15,9 @@ export type ContractStatus =
   | 'cancelada'
   | 'en_disputa';
 
-export type ProApprovalStatus = 'pendiente' | 'aprobado' | 'rechazado' | 'mas_info';
+export type ProApprovalStatus = 'pendiente' | 'aprobado' | 'rechazado' | 'mas_info' | 'observado';
 
-export type AccountStatus = 'activo' | 'suspendido' | 'bloqueado';
+export type AccountStatus = 'activo' | 'suspendido' | 'bloqueado' | 'pendiente' | 'rechazado' | 'eliminado';
 
 export type UrgencyLevel = 'normal' | 'prioritario' | 'emergencia';
 
@@ -49,11 +49,14 @@ export interface PortfolioWork {
 export interface ProDocumentSet {
   dniUrl: string;
   dniVerified: boolean;
+  dniBackUrl?: string;
+  dniBackVerified?: boolean;
   policeRecordUrl: string;
   policeRecordVerified: boolean;
   specialtyCertUrl: string;
   specialtyCertVerified: boolean;
   selfieUrl: string;
+  selfieVerified?: boolean;
 }
 
 export interface ReviewItem {
@@ -84,6 +87,13 @@ export interface ProfessionalProfile {
   approvalStatus: ProApprovalStatus;
   approvalNote?: string;
   accountStatus: AccountStatus;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
+  identityProvider?: string;
+  identityStatus?: string;
+  identityVerifiedName?: string;
+  resubmissionCount?: number;
+  resubmittedAt?: string;
   availableNow: boolean;
   rating: number;
   reviewCount: number;
@@ -127,13 +137,43 @@ export interface ClientProfile {
   joinedAt: string;
 }
 
+export type NegotiationOfferStatus =
+  | 'PENDIENTE'
+  | 'ACEPTADA'
+  | 'RECHAZADA'
+  | 'REEMPLAZADA'
+  | 'EXPIRADA';
+
 export interface NegotiationOffer {
   id: string;
   byRole: 'cliente' | 'profesional';
   byName: string;
   amount: number;
   comment: string;
+  estado?: NegotiationOfferStatus;
+  ronda?: number;
+  expiresAt?: string | null;
+  respondedAt?: string | null;
+  respondedByRol?: string | null;
+  remainingSeconds?: number | null;
   createdAt: string;
+}
+
+export interface ContractNegotiationState {
+  solicitudId: number;
+  estadoContrato: string;
+  ofertaVigente: NegotiationOffer | null;
+  turnoDe: 'cliente' | 'profesional' | 'cualquiera' | 'ninguno';
+  maxContraofertasPorParte: number;
+  vigenciaOfertaMinutos: number;
+  minPresupuesto: number;
+  maxPresupuesto: number;
+  commissionPercent: number;
+  rondasUsadasCliente: number;
+  rondasRestantesCliente: number;
+  rondasUsadasProfesional: number;
+  rondasRestantesProfesional: number;
+  historial: NegotiationOffer[];
 }
 
 export interface ExecutionChecklistItem {
@@ -203,6 +243,7 @@ export interface ServiceContract {
   diagnosis?: string;
   executionNotes: string;
   negotiationHistory: NegotiationOffer[];
+  negotiationState?: ContractNegotiationState;
   paymentMethod?: PaymentMethod;
   paidAt?: string;
   receiptNumber?: string;
@@ -283,12 +324,77 @@ export interface AuditLogEntry {
   timestamp: string;
 }
 
+export interface WeeklyScheduleSlot {
+  id?: number;
+  diaSemana: number; // 1 (Lun) .. 7 (Dom)
+  horaInicio: string; // HH:mm
+  horaFin: string; // HH:mm
+  activo: boolean;
+}
+
+export interface AgendaBlockout {
+  id: number;
+  fechaInicio: string;
+  fechaFin: string;
+  motivo: string;
+}
+
+export interface RescheduleProposal {
+  id: number;
+  solicitudId: number;
+  proposedByRole: 'cliente' | 'profesional';
+  proposedByName: string;
+  nuevaFecha: string;
+  nuevaHora: string;
+  motivo?: string;
+  estado: 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA' | 'REEMPLAZADA';
+  createdAt: string;
+  respondedAt?: string | null;
+  respondedByRol?: string | null;
+}
+
+export interface OpenBroadcastInvitation {
+  invitacionId: number;
+  solicitudId: number;
+  codigo: string;
+  titulo: string;
+  descripcion: string;
+  distrito: string;
+  direccionServicio: string;
+  especialidadNombre: string;
+  clienteNombre: string;
+  fechaProgramada: string;
+  horaProgramada: string;
+  presupuestoPropuesto: number;
+  puntaje: number;
+  distanciaKm: number;
+  oleada: number;
+  estado: string;
+  expiraEn: string;
+  remainingSeconds: number;
+}
+
 export interface PlatformConfig {
   commissionPercent: number;
   categories: string[];
   coverageZones: string[];
   cancellationPolicy: string;
   dataProtectionText: string;
+  privacyPolicyVersion?: string;
+  maxContraofertasPorParte?: number;
+  vigenciaOfertaMinutos?: number;
+  minPresupuestoPlataforma?: number;
+  maxPresupuestoPlataforma?: number;
+  broadcastTopN?: number;
+  broadcastTimeoutMinutes?: number;
+  broadcastInitialRadiusKm?: number;
+  broadcastExpandedRadiusKm?: number;
+  travelBufferMinutes?: number;
+  estimatedServiceDurationMinutes?: number;
+  weightDistance?: number;
+  weightRating?: number;
+  weightAcceptanceRate?: number;
+  weightResponseTime?: number;
 }
 
 export interface CatalogFilterState {

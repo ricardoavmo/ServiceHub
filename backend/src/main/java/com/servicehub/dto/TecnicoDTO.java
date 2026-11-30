@@ -71,13 +71,26 @@ public class TecnicoDTO {
     private String approvalStatus;
     private String approvalNote;
     private String accountStatus;
+    private boolean emailVerified;
+    private boolean phoneVerified;
 
     private String dniUrl;
     private boolean dniVerified;
+    private String dniBackUrl;
+    private boolean dniBackVerified;
     private String policeRecordUrl;
     private boolean policeRecordVerified;
     private String specialtyCertUrl;
     private boolean specialtyCertVerified;
     private String selfieUrl;
+    private boolean selfieVerified;
+
+    private String identityProvider;
+    private String identityStatus;
+    private String identityVerifiedName;
+    private java.time.LocalDateTime identityCheckedAt;
+    private java.time.LocalDateTime resubmittedAt;
+    private Integer resubmissionCount;
+
     private String joinedAt;
 }

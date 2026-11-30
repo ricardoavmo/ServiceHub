@@ -2,18 +2,25 @@ package com.servicehub.repository;
 
 import com.servicehub.model.EstadoSolicitud;
 import com.servicehub.model.SolicitudServicio;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Repositorio JPA para la entidad SolicitudServicio con consultas JPQL
  * personalizadas.
  */
 public interface SolicitudRepository extends JpaRepository<SolicitudServicio, Long> {
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("SELECT s FROM SolicitudServicio s WHERE s.id = :id")
+        Optional<SolicitudServicio> findByIdWithLock(@Param("id") Long id);
 
         List<SolicitudServicio> findByEstado(EstadoSolicitud estado);
 

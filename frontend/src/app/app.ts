@@ -1,8 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { I18nService } from './core/i18n/i18n.service';
+import { TranslatePipe } from './core/i18n/translate.pipe';
 import { ServiceHubStore } from './core/services/servicehub-store';
 import { AppIcon } from './shared/icon/icon';
 import { OnboardingTour } from './shared/onboarding-tour/onboarding-tour';
+import { PwaBanner } from './shared/pwa-banner/pwa-banner';
 
 interface NavLinkItem {
   label: string;
@@ -14,12 +17,13 @@ interface NavLinkItem {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppIcon, OnboardingTour],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppIcon, OnboardingTour, PwaBanner, TranslatePipe],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
 export class App {
   readonly store = inject(ServiceHubStore);
+  readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
 
   readonly showNotifications = signal(false);
@@ -46,43 +50,44 @@ export class App {
   });
 
   readonly navLinks = computed<NavLinkItem[]>(() => {
+    this.i18n.lang();
     if (!this.store.isAuthenticated()) {
       return [
-        { label: 'Catálogo', route: '/cliente', icon: 'search', exact: true },
-        { label: 'Acceso', route: '/acceso', icon: 'user' },
+        { label: this.i18n.t('nav.catalog'), route: '/cliente', icon: 'search', exact: true },
+        { label: this.i18n.t('nav.access'), route: '/acceso', icon: 'user' },
       ];
     }
     switch (this.store.activeRole()) {
       case 'cliente':
         return [
-          { label: 'Catálogo', route: '/cliente', icon: 'search', exact: true },
-          { label: 'Solicitudes', route: '/cliente/solicitudes', icon: 'navigation' },
-          { label: 'Favoritos', route: '/cliente/favoritos', icon: 'heart' },
-          { label: 'Mi perfil', route: '/cliente/perfil', icon: 'user' },
+          { label: this.i18n.t('nav.catalog'), route: '/cliente', icon: 'search', exact: true },
+          { label: this.i18n.t('nav.requests'), route: '/cliente/solicitudes', icon: 'navigation' },
+          { label: this.i18n.t('nav.favorites'), route: '/cliente/favoritos', icon: 'heart' },
+          { label: this.i18n.t('nav.myProfile'), route: '/cliente/perfil', icon: 'user' },
         ];
       case 'profesional': {
         const activeJob = this.store
           .proContracts()
           .find((c) => ['aceptada', 'en_camino', 'en_ejecucion'].includes(c.status));
         return [
-          { label: 'Panel', route: '/profesional', icon: 'briefcase', exact: true },
+          { label: this.i18n.t('nav.proPanel'), route: '/profesional', icon: 'briefcase', exact: true },
           {
-            label: 'Ejecución',
+            label: this.i18n.t('nav.execution'),
             route: `/profesional/ejecucion/${activeJob?.id ?? 'sin-servicio'}`,
             icon: 'navigation',
           },
-          { label: 'Perfil', route: '/profesional/perfil', icon: 'user' },
-          { label: 'Billetera', route: '/profesional/billetera', icon: 'wallet' },
+          { label: this.i18n.t('nav.profile'), route: '/profesional/perfil', icon: 'user' },
+          { label: this.i18n.t('nav.wallet'), route: '/profesional/billetera', icon: 'wallet' },
         ];
       }
       case 'admin':
         return [
-          { label: 'Resumen', route: '/admin', icon: 'bar-chart', exact: true },
-          { label: 'Validación', route: '/admin/validacion', icon: 'shield-check' },
-          { label: 'Usuarios', route: '/admin/usuarios', icon: 'users' },
-          { label: 'Reportes', route: '/admin/reportes', icon: 'shield-alert' },
-          { label: 'Contratos', route: '/admin/contratos', icon: 'file-text' },
-          { label: 'Config', route: '/admin/configuracion', icon: 'settings' },
+          { label: this.i18n.t('nav.summary'), route: '/admin', icon: 'bar-chart', exact: true },
+          { label: this.i18n.t('nav.validation'), route: '/admin/validacion', icon: 'shield-check' },
+          { label: this.i18n.t('nav.users'), route: '/admin/usuarios', icon: 'users' },
+          { label: this.i18n.t('nav.reports'), route: '/admin/reportes', icon: 'shield-alert' },
+          { label: this.i18n.t('nav.contracts'), route: '/admin/contratos', icon: 'file-text' },
+          { label: this.i18n.t('nav.config'), route: '/admin/configuracion', icon: 'settings' },
         ];
     }
   });

@@ -12,6 +12,9 @@ export interface BackendAuthResponse {
   tecnicoId?: number;
   nombre?: string;
   mensaje?: string;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
+  preferredLanguage?: 'es' | 'en' | string;
 }
 
 export interface BackendTecnicoDTO {
@@ -45,13 +48,24 @@ export interface BackendTecnicoDTO {
   approvalStatus?: string;
   approvalNote?: string;
   accountStatus?: string;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
   dniUrl?: string;
   dniVerified?: boolean;
+  dniBackUrl?: string;
+  dniBackVerified?: boolean;
   policeRecordUrl?: string;
   policeRecordVerified?: boolean;
   specialtyCertUrl?: string;
   specialtyCertVerified?: boolean;
   selfieUrl?: string;
+  selfieVerified?: boolean;
+  identityProvider?: string;
+  identityStatus?: string;
+  identityVerifiedName?: string;
+  identityCheckedAt?: string;
+  resubmittedAt?: string;
+  resubmissionCount?: number;
   joinedAt?: string;
 }
 
@@ -174,6 +188,8 @@ export interface BackendClienteDTO {
   latitud?: number;
   longitud?: number;
   accountStatus?: string;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
   joinedAt?: string;
 }
 
@@ -186,16 +202,42 @@ export interface BackendPortfolioWork {
   distrito?: { id?: number; nombre?: string } | null;
 }
 
+export interface BackendNegotiationOffer {
+  id: number;
+  byRole: 'cliente' | 'profesional';
+  byName: string;
+  amount: number;
+  comment: string;
+  estado?: 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA' | 'REEMPLAZADA' | 'EXPIRADA';
+  ronda?: number;
+  createdAt?: string;
+  expiresAt?: string | null;
+  respondedAt?: string | null;
+  respondedByRol?: string | null;
+  remainingSeconds?: number | null;
+}
+
+export interface BackendNegotiationState {
+  solicitudId: number;
+  estadoContrato: string;
+  ofertaVigente: BackendNegotiationOffer | null;
+  turnoDe: 'cliente' | 'profesional' | 'cualquiera' | 'ninguno';
+  maxContraofertasPorParte: number;
+  vigenciaOfertaMinutos: number;
+  minPresupuesto: number;
+  maxPresupuesto: number;
+  commissionPercent: number;
+  rondasUsadasCliente: number;
+  rondasRestantesCliente: number;
+  rondasUsadasProfesional: number;
+  rondasRestantesProfesional: number;
+  historial: BackendNegotiationOffer[];
+}
+
 export interface BackendContractDetail {
   contrato: BackendSolicitudResponse;
-  ofertas: {
-    id: number;
-    byRole: 'cliente' | 'profesional';
-    byName: string;
-    amount: number;
-    comment: string;
-    createdAt?: string;
-  }[];
+  ofertas: BackendNegotiationOffer[];
+  negociacion?: BackendNegotiationState;
   checklist: { id: number; label: string; done: boolean }[];
   materiales: { id: number; name: string; cost: number }[];
   timeline: {
@@ -303,6 +345,10 @@ export class ApiService {
 
   me(): Observable<BackendAuthResponse> {
     return this.http.get<BackendAuthResponse>(`${this.base}/auth/me`);
+  }
+
+  updatePreferredLanguage(preferredLanguage: 'es' | 'en'): Observable<{ preferredLanguage: string }> {
+    return this.http.patch<{ preferredLanguage: string }>(`${this.base}/auth/idioma`, { preferredLanguage });
   }
 
   getAvailablePros(): Observable<BackendTecnicoDTO[]> {
@@ -454,12 +500,22 @@ export class ApiService {
     return this.http.post<BackendSolicitudResponse>(`${this.base}/solicitudes`, payload);
   }
 
-  sendCounterOffer(id: number, payload: { byRole: string; byName: string; amount: number; comment: string }): Observable<BackendSolicitudResponse> {
+  getContractNegotiation(id: number): Observable<BackendNegotiationState> {
+    return this.http.get<BackendNegotiationState>(`${this.base}/contratos/${id}/negociacion`);
+  }
+
+  sendCounterOffer(id: number, payload: { amount: number; comment: string }): Observable<BackendSolicitudResponse> {
     return this.http.post<BackendSolicitudResponse>(`${this.base}/contratos/${id}/contraoferta`, payload);
   }
 
-  acceptOffer(id: number, actor: string, montoAcordado?: number): Observable<BackendSolicitudResponse> {
-    return this.http.put<BackendSolicitudResponse>(`${this.base}/contratos/${id}/aceptar`, { actor, montoAcordado });
+  acceptOffer(id: number, ofertaId: number): Observable<BackendSolicitudResponse> {
+    return this.http.put<BackendSolicitudResponse>(`${this.base}/contratos/${id}/aceptar`, { ofertaId });
+  }
+
+  rejectNegotiation(id: number, motivo?: string): Observable<BackendSolicitudResponse> {
+    return this.http.put<BackendSolicitudResponse>(`${this.base}/contratos/${id}/rechazar`, {
+      motivo: motivo ?? '',
+    });
   }
 
   startRoute(id: number): Observable<BackendSolicitudResponse> {
@@ -800,12 +856,484 @@ export class ApiService {
     return this.http.patch<BackendTecnicoDTO>(`${this.base}/admin/tecnicos/${id}/validar`, { decision, note });
   }
 
+  verifyProIdentityAdmin(id: number): Observable<BackendTecnicoDTO> {
+    return this.http.post<BackendTecnicoDTO>(`${this.base}/admin/tecnicos/${id}/verificar-identidad`, {});
+  }
+
+  sendVerificationOtp(
+    canal: 'EMAIL' | 'TELEFONO',
+    username?: string,
+  ): Observable<{
+    canal: string;
+    maskedDestination: string;
+    expiresInSeconds: number;
+    resendCooldownSeconds: number;
+    sandboxCode?: string;
+  }> {
+    return this.http.post<{
+      canal: string;
+      maskedDestination: string;
+      expiresInSeconds: number;
+      resendCooldownSeconds: number;
+      sandboxCode?: string;
+    }>(`${this.base}/auth/verificacion/enviar`, { canal, username });
+  }
+
+  confirmVerificationOtp(
+    canal: 'EMAIL' | 'TELEFONO',
+    codigo: string,
+    username?: string,
+  ): Observable<{ verified: boolean; canal: string; emailVerified: boolean; phoneVerified: boolean }> {
+    return this.http.post<{ verified: boolean; canal: string; emailVerified: boolean; phoneVerified: boolean }>(
+      `${this.base}/auth/verificacion/confirmar`,
+      { canal, codigo, username },
+    );
+  }
+
+  getPendingApplicationStatus(
+    username: string,
+    password: string,
+  ): Observable<{
+    tecnicoId: number;
+    nombre: string;
+    approvalStatus: string;
+    approvalNote?: string | null;
+    emailVerified: boolean;
+    phoneVerified: boolean;
+    maskedEmail: string;
+    maskedPhone: string;
+    resubmissionCount: number;
+    resubmittedAt?: string | null;
+    identityStatus?: string | null;
+    documents: {
+      dniUrl?: string | null;
+      dniBackUrl?: string | null;
+      selfieUrl?: string | null;
+      policeRecordUrl?: string | null;
+      specialtyCertUrl?: string | null;
+    };
+  }> {
+    return this.http.post<{
+      tecnicoId: number;
+      nombre: string;
+      approvalStatus: string;
+      approvalNote?: string | null;
+      emailVerified: boolean;
+      phoneVerified: boolean;
+      maskedEmail: string;
+      maskedPhone: string;
+      resubmissionCount: number;
+      resubmittedAt?: string | null;
+      identityStatus?: string | null;
+      documents: {
+        dniUrl?: string | null;
+        dniBackUrl?: string | null;
+        selfieUrl?: string | null;
+        policeRecordUrl?: string | null;
+        specialtyCertUrl?: string | null;
+      };
+    }>(`${this.base}/auth/verificacion/estado-postulacion`, { username, password });
+  }
+
+  resubmitVerificationDocuments(payload: {
+    username?: string;
+    password?: string;
+    dniUrl?: string;
+    dniBackUrl?: string;
+    selfieUrl?: string;
+    policeRecordUrl?: string;
+    specialtyCertUrl?: string;
+  }): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/auth/verificacion/reenviar-documentos`, payload);
+  }
+
+  getPrivacyPolicy(): Observable<{ policyVersion: string; dataProtectionText: string; lawReference: string }> {
+    return this.http.get<{ policyVersion: string; dataProtectionText: string; lawReference: string }>(
+      `${this.base}/privacidad/politica`,
+    );
+  }
+
+  getMyPrivacyStatus(): Observable<{
+    currentPolicyVersion: string;
+    lawReference: string;
+    requiresReconsent: boolean;
+    latestConsent?: {
+      id: number;
+      accepted: boolean;
+      policyVersion: string;
+      ipAddress: string;
+      acceptedAt: string;
+    } | null;
+    deletionRequests: {
+      id: number;
+      motivo: string;
+      estado: string;
+      requestedAt: string;
+      processedAt?: string | null;
+      resolutionNote?: string | null;
+    }[];
+  }> {
+    return this.http.get<{
+      currentPolicyVersion: string;
+      lawReference: string;
+      requiresReconsent: boolean;
+      latestConsent?: {
+        id: number;
+        accepted: boolean;
+        policyVersion: string;
+        ipAddress: string;
+        acceptedAt: string;
+      } | null;
+      deletionRequests: {
+        id: number;
+        motivo: string;
+        estado: string;
+        requestedAt: string;
+        processedAt?: string | null;
+        resolutionNote?: string | null;
+      }[];
+    }>(`${this.base}/privacidad/mi-estado`);
+  }
+
+  recordPrivacyConsent(): Observable<{ id: number; accepted: boolean; policyVersion: string; acceptedAt: string }> {
+    return this.http.post<{ id: number; accepted: boolean; policyVersion: string; acceptedAt: string }>(
+      `${this.base}/privacidad/consentimiento`,
+      {},
+    );
+  }
+
+  requestDataDeletion(motivo: string): Observable<{ id: number; estado: string; requestedAt: string }> {
+    return this.http.post<{ id: number; estado: string; requestedAt: string }>(
+      `${this.base}/privacidad/solicitar-eliminacion`,
+      { motivo },
+    );
+  }
+
+  getOpenBroadcastInvitations(): Observable<Record<string, unknown>[]> {
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/solicitudes/abiertas-invitadas`);
+  }
+
+  acceptOpenBroadcastRequest(solicitudId: number): Observable<BackendSolicitudResponse> {
+    return this.http.post<BackendSolicitudResponse>(`${this.base}/solicitudes/${solicitudId}/aceptar-abierta`, {});
+  }
+
+  getTechnicianAgenda(tecnicoId: number): Observable<{
+    tecnicoId: number;
+    estimatedServiceDurationMinutes: number;
+    travelBufferMinutes: number;
+    disponibilidad: { id?: number; diaSemana: number; horaInicio: string; horaFin: string; activo: boolean }[];
+    bloqueos: { id: number; fechaInicio: string; fechaFin: string; motivo: string }[];
+    citasActivas: {
+      solicitudId: number;
+      codigo: string;
+      titulo: string;
+      estado: string;
+      fechaProgramada: string;
+      horaProgramada: string;
+      duracionEstimadaMin: number;
+      distrito: string;
+      direccion: string;
+    }[];
+  }> {
+    return this.http.get<{
+      tecnicoId: number;
+      estimatedServiceDurationMinutes: number;
+      travelBufferMinutes: number;
+      disponibilidad: { id?: number; diaSemana: number; horaInicio: string; horaFin: string; activo: boolean }[];
+      bloqueos: { id: number; fechaInicio: string; fechaFin: string; motivo: string }[];
+      citasActivas: {
+        solicitudId: number;
+        codigo: string;
+        titulo: string;
+        estado: string;
+        fechaProgramada: string;
+        horaProgramada: string;
+        duracionEstimadaMin: number;
+        distrito: string;
+        direccion: string;
+      }[];
+    }>(`${this.base}/agenda/tecnico/${tecnicoId}`);
+  }
+
+  getMyAgenda(): Observable<{
+    tecnicoId: number;
+    estimatedServiceDurationMinutes: number;
+    travelBufferMinutes: number;
+    disponibilidad: { id?: number; diaSemana: number; horaInicio: string; horaFin: string; activo: boolean }[];
+    bloqueos: { id: number; fechaInicio: string; fechaFin: string; motivo: string }[];
+    citasActivas: {
+      solicitudId: number;
+      codigo: string;
+      titulo: string;
+      estado: string;
+      fechaProgramada: string;
+      horaProgramada: string;
+      duracionEstimadaMin: number;
+      distrito: string;
+      direccion: string;
+    }[];
+  }> {
+    return this.http.get<{
+      tecnicoId: number;
+      estimatedServiceDurationMinutes: number;
+      travelBufferMinutes: number;
+      disponibilidad: { id?: number; diaSemana: number; horaInicio: string; horaFin: string; activo: boolean }[];
+      bloqueos: { id: number; fechaInicio: string; fechaFin: string; motivo: string }[];
+      citasActivas: {
+        solicitudId: number;
+        codigo: string;
+        titulo: string;
+        estado: string;
+        fechaProgramada: string;
+        horaProgramada: string;
+        duracionEstimadaMin: number;
+        distrito: string;
+        direccion: string;
+      }[];
+    }>(`${this.base}/agenda/mi-agenda`);
+  }
+
+  updateMyWeeklyAvailability(
+    slots: { diaSemana: number; horaInicio: string; horaFin: string; activo: boolean }[],
+  ): Observable<{ id?: number; diaSemana: number; horaInicio: string; horaFin: string; activo: boolean }[]> {
+    return this.http.put<{ id?: number; diaSemana: number; horaInicio: string; horaFin: string; activo: boolean }[]>(
+      `${this.base}/agenda/mi-disponibilidad`,
+      slots,
+    );
+  }
+
+  createAgendaBlockout(payload: {
+    fechaInicio: string;
+    fechaFin: string;
+    motivo: string;
+  }): Observable<{ id: number; fechaInicio: string; fechaFin: string; motivo: string }> {
+    return this.http.post<{ id: number; fechaInicio: string; fechaFin: string; motivo: string }>(
+      `${this.base}/agenda/bloqueos`,
+      payload,
+    );
+  }
+
+  deleteAgendaBlockout(id: number): Observable<{ status: string }> {
+    return this.http.delete<{ status: string }>(`${this.base}/agenda/bloqueos/${id}`);
+  }
+
+  getContractReschedules(contractId: number): Observable<{
+    id: number;
+    solicitudId: number;
+    proposedByRole: 'cliente' | 'profesional';
+    proposedByName: string;
+    nuevaFecha: string;
+    nuevaHora: string;
+    motivo?: string;
+    estado: 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA' | 'REEMPLAZADA';
+    createdAt: string;
+    respondedAt?: string | null;
+    respondedByRol?: string | null;
+  }[]> {
+    return this.http.get<{
+      id: number;
+      solicitudId: number;
+      proposedByRole: 'cliente' | 'profesional';
+      proposedByName: string;
+      nuevaFecha: string;
+      nuevaHora: string;
+      motivo?: string;
+      estado: 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA' | 'REEMPLAZADA';
+      createdAt: string;
+      respondedAt?: string | null;
+      respondedByRol?: string | null;
+    }[]>(`${this.base}/contratos/${contractId}/reprogramaciones`);
+  }
+
+  proposeContractReschedule(
+    contractId: number,
+    payload: { nuevaFecha: string; nuevaHora: string; motivo: string },
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/contratos/${contractId}/reprogramar`, payload);
+  }
+
+  respondContractReschedule(
+    contractId: number,
+    propuestaId: number,
+    aceptar: boolean,
+    motivo?: string,
+  ): Observable<BackendSolicitudResponse> {
+    return this.http.put<BackendSolicitudResponse>(
+      `${this.base}/contratos/${contractId}/reprogramar/${propuestaId}/responder`,
+      { aceptar, motivo },
+    );
+  }
+
+  getAdminDashboardMetrics(params: {
+    desde?: string;
+    hasta?: string;
+    agrupacion?: 'DIA' | 'SEMANA' | 'MES';
+  }): Observable<Record<string, unknown>> {
+    const qs = new URLSearchParams();
+    if (params.desde) qs.set('desde', params.desde);
+    if (params.hasta) qs.set('hasta', params.hasta);
+    if (params.agrupacion) qs.set('agrupacion', params.agrupacion);
+    const query = qs.toString();
+    return this.http.get<Record<string, unknown>>(
+      `${this.base}/admin/metricas/dashboard${query ? '?' + query : ''}`,
+    );
+  }
+
+  downloadAdminReportExcel(tipo: string, desde?: string, hasta?: string): Observable<Blob> {
+    const qs = new URLSearchParams({ tipo });
+    if (desde) qs.set('desde', desde);
+    if (hasta) qs.set('hasta', hasta);
+    return this.http.get(`${this.base}/admin/metricas/export/excel?${qs.toString()}`, {
+      responseType: 'blob',
+    });
+  }
+
+  downloadAdminReportPdf(tipo: string, desde?: string, hasta?: string): Observable<Blob> {
+    const qs = new URLSearchParams({ tipo });
+    if (desde) qs.set('desde', desde);
+    if (hasta) qs.set('hasta', hasta);
+    return this.http.get(`${this.base}/admin/metricas/export/pdf?${qs.toString()}`, {
+      responseType: 'blob',
+    });
+  }
+
+  getAdminUsersPaged(params: {
+    page: number;
+    size: number;
+    rol?: string;
+    estado?: string;
+    q?: string;
+  }): Observable<{
+    content: Record<string, unknown>[];
+    page: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
+  }> {
+    const qs = new URLSearchParams({
+      page: String(params.page),
+      size: String(params.size),
+    });
+    if (params.rol) qs.set('rol', params.rol);
+    if (params.estado) qs.set('estado', params.estado);
+    if (params.q) qs.set('q', params.q);
+    return this.http.get<{
+      content: Record<string, unknown>[];
+      page: number;
+      size: number;
+      totalElements: number;
+      totalPages: number;
+    }>(`${this.base}/admin/listados/usuarios?${qs.toString()}`);
+  }
+
+  getAdminContractsPaged(params: {
+    page: number;
+    size: number;
+    estado?: string;
+    distrito?: string;
+    especialidadId?: number | null;
+    desde?: string;
+    hasta?: string;
+    q?: string;
+  }): Observable<{
+    content: Record<string, unknown>[];
+    page: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
+  }> {
+    const qs = new URLSearchParams({
+      page: String(params.page),
+      size: String(params.size),
+    });
+    if (params.estado) qs.set('estado', params.estado);
+    if (params.distrito) qs.set('distrito', params.distrito);
+    if (params.especialidadId) qs.set('especialidadId', String(params.especialidadId));
+    if (params.desde) qs.set('desde', params.desde);
+    if (params.hasta) qs.set('hasta', params.hasta);
+    if (params.q) qs.set('q', params.q);
+    return this.http.get<{
+      content: Record<string, unknown>[];
+      page: number;
+      size: number;
+      totalElements: number;
+      totalPages: number;
+    }>(`${this.base}/admin/listados/contratos?${qs.toString()}`);
+  }
+
+  getAdminWithdrawalsPaged(params: {
+    page: number;
+    size: number;
+    estado?: string;
+    desde?: string;
+    hasta?: string;
+    q?: string;
+  }): Observable<{
+    content: BackendWithdrawalRequest[];
+    page: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
+  }> {
+    const qs = new URLSearchParams({
+      page: String(params.page),
+      size: String(params.size),
+    });
+    if (params.estado) qs.set('estado', params.estado);
+    if (params.desde) qs.set('desde', params.desde);
+    if (params.hasta) qs.set('hasta', params.hasta);
+    if (params.q) qs.set('q', params.q);
+    return this.http.get<{
+      content: BackendWithdrawalRequest[];
+      page: number;
+      size: number;
+      totalElements: number;
+      totalPages: number;
+    }>(`${this.base}/admin/listados/retiros?${qs.toString()}`);
+  }
+
+  getAdminAuditPaged(params: {
+    page: number;
+    size: number;
+    actor?: string;
+    accion?: string;
+    desde?: string;
+    hasta?: string;
+  }): Observable<{
+    content: { id: number; actor: string; action: string; target: string; timestamp: string }[];
+    page: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
+  }> {
+    const qs = new URLSearchParams({
+      page: String(params.page),
+      size: String(params.size),
+    });
+    if (params.actor) qs.set('actor', params.actor);
+    if (params.accion) qs.set('accion', params.accion);
+    if (params.desde) qs.set('desde', params.desde);
+    if (params.hasta) qs.set('hasta', params.hasta);
+    return this.http.get<{
+      content: { id: number; actor: string; action: string; target: string; timestamp: string }[];
+      page: number;
+      size: number;
+      totalElements: number;
+      totalPages: number;
+    }>(`${this.base}/admin/listados/auditoria?${qs.toString()}`);
+  }
+
   getPublicConfig(): Observable<{
     commissionPercent: number;
     categories: string[];
     coverageZones: string[];
     cancellationPolicy: string;
     dataProtectionText: string;
+    privacyPolicyVersion?: string;
+    maxContraofertasPorParte?: number;
+    vigenciaOfertaMinutos?: number;
+    minPresupuestoPlataforma?: number;
+    maxPresupuestoPlataforma?: number;
   }> {
     return this.http.get<{
       commissionPercent: number;
@@ -813,6 +1341,11 @@ export class ApiService {
       coverageZones: string[];
       cancellationPolicy: string;
       dataProtectionText: string;
+      privacyPolicyVersion?: string;
+      maxContraofertasPorParte?: number;
+      vigenciaOfertaMinutos?: number;
+      minPresupuestoPlataforma?: number;
+      maxPresupuestoPlataforma?: number;
     }>(`${this.base}/config/public`);
   }
 }

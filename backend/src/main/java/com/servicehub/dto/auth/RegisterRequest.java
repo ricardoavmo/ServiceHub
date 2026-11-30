@@ -43,7 +43,13 @@ public class RegisterRequest {
     private Double tarifaBase;
     private String horario;
     private String dniUrl;
+    private String dniBackUrl;
     private String policeRecordUrl;
     private String specialtyCertUrl;
     private String selfieUrl;
+
+    // Cumplimiento Ley N° 29733 - Protección de Datos Personales (Perú)
+    private Boolean privacyAccepted;
+    private String privacyPolicyVersion;
+    private String preferredLanguage;
 }

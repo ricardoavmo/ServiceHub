@@ -72,6 +72,66 @@ public class ConfiguracionPlataforma {
     @Builder.Default
     private Integer disputeWindowHours = 48;
 
+    @Column(name = "max_contraofertas_por_parte")
+    @Builder.Default
+    private Integer maxContraofertasPorParte = 3;
+
+    @Column(name = "vigencia_oferta_minutos")
+    @Builder.Default
+    private Integer vigenciaOfertaMinutos = 60;
+
+    @Column(name = "min_presupuesto_plataforma")
+    @Builder.Default
+    private Double minPresupuestoPlataforma = 30.0;
+
+    @Column(name = "max_presupuesto_plataforma")
+    @Builder.Default
+    private Double maxPresupuestoPlataforma = 50000.0;
+
+    @Column(name = "broadcast_top_n")
+    @Builder.Default
+    private Integer broadcastTopN = 5;
+
+    @Column(name = "broadcast_timeout_minutes")
+    @Builder.Default
+    private Integer broadcastTimeoutMinutes = 5;
+
+    @Column(name = "broadcast_initial_radius_km")
+    @Builder.Default
+    private Double broadcastInitialRadiusKm = 8.0;
+
+    @Column(name = "broadcast_expanded_radius_km")
+    @Builder.Default
+    private Double broadcastExpandedRadiusKm = 20.0;
+
+    @Column(name = "travel_buffer_minutes")
+    @Builder.Default
+    private Integer travelBufferMinutes = 30;
+
+    @Column(name = "estimated_service_duration_minutes")
+    @Builder.Default
+    private Integer estimatedServiceDurationMinutes = 90;
+
+    @Column(name = "weight_distance")
+    @Builder.Default
+    private Double weightDistance = 35.0;
+
+    @Column(name = "weight_rating")
+    @Builder.Default
+    private Double weightRating = 30.0;
+
+    @Column(name = "weight_acceptance_rate")
+    @Builder.Default
+    private Double weightAcceptanceRate = 20.0;
+
+    @Column(name = "weight_response_time")
+    @Builder.Default
+    private Double weightResponseTime = 15.0;
+
+    @Column(name = "privacy_policy_version", length = 30)
+    @Builder.Default
+    private String privacyPolicyVersion = "v1.0-2026";
+
     @Column(length = 2000)
     private String cancellationPolicy;
 

@@ -121,9 +121,10 @@ type TxFilter = 'todos' | 'ingreso' | 'retiro' | 'pendiente';
             } @else if (store.proBankAccounts().length > 0) {
               <div class="space-y-2">
                 @for (acc of store.proBankAccounts(); track acc.id) {
-                  <div
+                  <button
+                    type="button"
                     (click)="selectBankAccount(acc.id)"
-                    class="p-3 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-2"
+                    class="w-full text-left p-3 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-2"
                     [class.border-orange-500]="selectedAccountId() === acc.id"
                     [class.bg-orange-50/40]="selectedAccountId() === acc.id"
                     [class.border-zinc-200]="selectedAccountId() !== acc.id"
@@ -141,7 +142,7 @@ type TxFilter = 'todos' | 'ingreso' | 'retiro' | 'pendiente';
                         Activa
                       </span>
                     }
-                  </div>
+                  </button>
                 }
               </div>
             }
@@ -154,8 +155,9 @@ type TxFilter = 'todos' | 'ingreso' | 'retiro' | 'pendiente';
               >
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="block text-[11px] font-semibold text-zinc-700 mb-1">Banco</label>
+                    <label for="wal-bank" class="block text-[11px] font-semibold text-zinc-700 mb-1">Banco</label>
                     <select
+                      id="wal-bank"
                       formControlName="banco"
                       class="w-full min-h-[38px] px-2.5 rounded-xl border border-zinc-200 bg-white text-xs"
                     >
@@ -165,8 +167,9 @@ type TxFilter = 'todos' | 'ingreso' | 'retiro' | 'pendiente';
                     </select>
                   </div>
                   <div>
-                    <label class="block text-[11px] font-semibold text-zinc-700 mb-1">Tipo</label>
+                    <label for="wal-acct-type" class="block text-[11px] font-semibold text-zinc-700 mb-1">Tipo</label>
                     <select
+                      id="wal-acct-type"
                       formControlName="tipoCuenta"
                       class="w-full min-h-[38px] px-2.5 rounded-xl border border-zinc-200 bg-white text-xs"
                     >
@@ -179,10 +182,11 @@ type TxFilter = 'todos' | 'ingreso' | 'retiro' | 'pendiente';
                 </div>
 
                 <div>
-                  <label class="block text-[11px] font-semibold text-zinc-700 mb-1">
+                  <label for="wal-acct-num" class="block text-[11px] font-semibold text-zinc-700 mb-1">
                     Número de cuenta, CCI o celular
                   </label>
                   <input
+                    id="wal-acct-num"
                     type="text"
                     inputmode="numeric"
                     maxlength="24"
@@ -194,8 +198,9 @@ type TxFilter = 'todos' | 'ingreso' | 'retiro' | 'pendiente';
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
-                    <label class="block text-[11px] font-semibold text-zinc-700 mb-1">Titular</label>
+                    <label for="wal-holder" class="block text-[11px] font-semibold text-zinc-700 mb-1">Titular</label>
                     <input
+                      id="wal-holder"
                       type="text"
                       formControlName="titular"
                       placeholder="Nombre completo"
@@ -203,8 +208,9 @@ type TxFilter = 'todos' | 'ingreso' | 'retiro' | 'pendiente';
                     />
                   </div>
                   <div>
-                    <label class="block text-[11px] font-semibold text-zinc-700 mb-1">DNI del titular</label>
+                    <label for="wal-holder-dni" class="block text-[11px] font-semibold text-zinc-700 mb-1">DNI del titular</label>
                     <input
+                      id="wal-holder-dni"
                       type="text"
                       inputmode="numeric"
                       maxlength="12"

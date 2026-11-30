@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { ApiService } from '../../core/services/api.service';
+import { PwaService } from '../../core/services/pwa.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../icon/icon';
 
@@ -43,15 +44,26 @@ const EVENT_LABELS: Record<string, string> = {
             Elige por qué canal (Correo, Push Web o WhatsApp) deseas recibir avisos de cada evento.
           </p>
         </div>
-        <button
-          type="button"
-          (click)="save()"
-          [disabled]="saving()"
-          class="min-h-[38px] px-4 sh-btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-        >
-          <app-icon name="check" [size]="14" />
-          <span>{{ saving() ? 'Guardando...' : 'Guardar preferencias' }}</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            (click)="activatePush()"
+            [disabled]="pwa.pushBusy()"
+            class="min-h-[42px] px-3.5 rounded-xl border border-orange-200 bg-orange-50 text-xs font-semibold text-orange-800 hover:bg-orange-100 inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+          >
+            <app-icon name="bell" [size]="14" />
+            <span>{{ pwa.pushSubscribed() ? 'Web Push vinculado' : 'Activar Push en este dispositivo' }}</span>
+          </button>
+          <button
+            type="button"
+            (click)="save()"
+            [disabled]="saving()"
+            class="min-h-[42px] px-4 sh-btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+          >
+            <app-icon name="check" [size]="14" />
+            <span>{{ saving() ? 'Guardando...' : 'Guardar preferencias' }}</span>
+          </button>
+        </div>
       </div>
 
       @if (loading()) {
@@ -94,6 +106,7 @@ const EVENT_LABELS: Record<string, string> = {
 export class NotificationPreferencesPanel implements OnInit {
   private readonly api = inject(ApiService);
   private readonly store = inject(ServiceHubStore);
+  readonly pwa = inject(PwaService);
 
   readonly channels = ['EMAIL', 'WEB_PUSH', 'WHATSAPP'];
   readonly loading = signal(false);
@@ -152,5 +165,10 @@ export class NotificationPreferencesPanel implements OnInit {
         this.store.pushToast('error', 'No se pudieron guardar las preferencias.');
       },
     });
+  }
+
+  async activatePush(): Promise<void> {
+    const res = await this.pwa.enableWebPush();
+    this.store.pushToast(res.ok ? 'success' : 'error', res.message);
   }
 }

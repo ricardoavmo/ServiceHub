@@ -137,6 +137,14 @@ public class Tecnico {
         @Builder.Default
         private boolean availableNow = true;
 
+        @Column(name = "email_verified", nullable = false)
+        @Builder.Default
+        private boolean emailVerified = false;
+
+        @Column(name = "phone_verified", nullable = false)
+        @Builder.Default
+        private boolean phoneVerified = false;
+
         @Column(length = 20)
         @Builder.Default
         private String accountStatus = "activo";

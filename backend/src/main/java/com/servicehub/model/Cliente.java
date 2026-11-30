@@ -87,10 +87,10 @@ public class Cliente {
         private Double longitud = -77.0282;
 
         @Builder.Default
-        private boolean emailVerified = true;
+        private boolean emailVerified = false;
 
         @Builder.Default
-        private boolean phoneVerified = true;
+        private boolean phoneVerified = false;
 
         @Column(length = 20)
         private String joinedAt;

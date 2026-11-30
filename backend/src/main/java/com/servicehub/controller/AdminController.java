@@ -33,6 +33,7 @@ public class AdminController {
     private final EspecialidadRepository especialidadRepo;
     private final DistritoRepository distritoRepo;
     private final com.servicehub.service.notification.ExternalNotificationService externalNotificationService;
+    private final com.servicehub.service.identity.IdentityVerificationProvider identityVerificationProvider;
 
     @PatchMapping("/api/admin/tecnicos/{id}/validar")
     @PreAuthorize("hasRole('ADMIN')")
@@ -43,32 +44,75 @@ public class AdminController {
             t.setVerificacion(TecnicoVerificacion.builder().tecnico(t).build());
         }
         TecnicoVerificacion v = t.getVerificacion();
-        v.setApprovalStatus(req.getDecision());
-        v.setApprovalNote(req.getNote());
-        if ("aprobado".equalsIgnoreCase(req.getDecision())) {
+        String decision = req.getDecision() != null ? req.getDecision().trim().toLowerCase() : "pendiente";
+
+        if ("aprobado".equalsIgnoreCase(decision)) {
+            TecnicoService.exigirContactoVerificado(t);
+            v.setApprovalStatus("aprobado");
+            v.setApprovalNote(req.getNote());
             t.setEstado(EstadoTecnico.DISPONIBLE);
             t.setAvailableNow(true);
             t.setAccountStatus("activo");
             t.setVerificadoPorHub(true);
             v.setDniVerified(true);
+            v.setDniBackVerified(true);
+            v.setSelfieVerified(true);
             v.setPoliceRecordVerified(true);
             v.setSpecialtyCertVerified(true);
             usuarioRepo.findByTecnicoId(id).ifPresent(u -> {
                 u.setActivo(true);
                 usuarioRepo.save(u);
             });
-        } else if ("rechazado".equalsIgnoreCase(req.getDecision())) {
-            t.setEstado(EstadoTecnico.INACTIVO);
+        } else if ("rechazado".equalsIgnoreCase(decision)
+                || "observado".equalsIgnoreCase(decision)
+                || "mas_info".equalsIgnoreCase(decision)) {
+            String cleanNote = TecnicoService.validarMotivoRechazo(req.getNote());
+            v.setApprovalStatus(decision);
+            v.setApprovalNote(cleanNote);
+            if ("rechazado".equalsIgnoreCase(decision)) {
+                t.setEstado(EstadoTecnico.INACTIVO);
+                t.setAccountStatus("rechazado");
+            } else {
+                t.setEstado(EstadoTecnico.PENDIENTE);
+                t.setAccountStatus("pendiente");
+            }
             t.setAvailableNow(false);
-            t.setAccountStatus("bloqueado");
+            usuarioRepo.findByTecnicoId(id).ifPresent(u -> {
+                u.setActivo(false);
+                usuarioRepo.save(u);
+            });
+        } else {
+            v.setApprovalStatus(decision);
+            v.setApprovalNote(req.getNote());
         }
-        registrarAudit(auth.getName(), "Validación técnico (" + req.getDecision() + ")", t.getNombre() + " " + t.getApellido());
+        registrarAudit(auth.getName(), "Validación técnico (" + decision + ")", t.getNombre() + " " + t.getApellido());
         externalNotificationService.notifyTecnicoAsync(
                 t,
                 TipoEventoNotificacion.VALIDACION_TECNICO,
                 Map.of(
-                        "estado", req.getDecision() != null ? req.getDecision() : "actualizada",
-                        "detalle", req.getNote() != null ? req.getNote() : ""));
+                        "estado", decision,
+                        "detalle", v.getApprovalNote() != null ? v.getApprovalNote() : ""));
+        return ResponseEntity.ok(tecnicoService.toDTO(tecnicoRepo.save(t)));
+    }
+
+    @PostMapping("/api/admin/tecnicos/{id}/verificar-identidad")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(rollbackFor = Exception.class)
+    public ResponseEntity<TecnicoDTO> verificarIdentidadTecnico(@PathVariable Long id, Authentication auth) {
+        Tecnico t = tecnicoService.findEntity(id);
+        if (t.getVerificacion() == null) {
+            t.setVerificacion(TecnicoVerificacion.builder().tecnico(t).build());
+        }
+        var check = identityVerificationProvider.verifyDni(t.getDni(), t.getNombre(), t.getApellido());
+        TecnicoVerificacion v = t.getVerificacion();
+        v.setIdentityProvider(check.providerName());
+        v.setIdentityStatus(check.status());
+        v.setIdentityVerifiedName(check.registeredFullName());
+        v.setIdentityCheckedAt(check.checkedAt());
+        registrarAudit(
+                auth.getName(),
+                "Verificación DNI (" + check.providerName() + " -> " + check.status() + ")",
+                "Técnico #" + t.getId());
         return ResponseEntity.ok(tecnicoService.toDTO(tecnicoRepo.save(t)));
     }
 
@@ -157,18 +201,67 @@ public class AdminController {
         res.put("clientNoShowVisitFee", cfg.getClientNoShowVisitFee() != null ? cfg.getClientNoShowVisitFee() : 35.0);
         res.put("clientNoShowMaxDistanceMeters", cfg.getClientNoShowMaxDistanceMeters() != null ? cfg.getClientNoShowMaxDistanceMeters() : 100.0);
         res.put("disputeWindowHours", cfg.getDisputeWindowHours() != null ? cfg.getDisputeWindowHours() : 48);
+        res.put("maxContraofertasPorParte", cfg.getMaxContraofertasPorParte() != null ? cfg.getMaxContraofertasPorParte() : 3);
+        res.put("vigenciaOfertaMinutos", cfg.getVigenciaOfertaMinutos() != null ? cfg.getVigenciaOfertaMinutos() : 60);
+        res.put("minPresupuestoPlataforma", cfg.getMinPresupuestoPlataforma() != null ? cfg.getMinPresupuestoPlataforma() : 30.0);
+        res.put("maxPresupuestoPlataforma", cfg.getMaxPresupuestoPlataforma() != null ? cfg.getMaxPresupuestoPlataforma() : 50000.0);
+        res.put("broadcastTopN", cfg.getBroadcastTopN() != null ? cfg.getBroadcastTopN() : 5);
+        res.put("broadcastTimeoutMinutes", cfg.getBroadcastTimeoutMinutes() != null ? cfg.getBroadcastTimeoutMinutes() : 5);
+        res.put("broadcastInitialRadiusKm", cfg.getBroadcastInitialRadiusKm() != null ? cfg.getBroadcastInitialRadiusKm() : 8.0);
+        res.put("broadcastExpandedRadiusKm", cfg.getBroadcastExpandedRadiusKm() != null ? cfg.getBroadcastExpandedRadiusKm() : 20.0);
+        res.put("travelBufferMinutes", cfg.getTravelBufferMinutes() != null ? cfg.getTravelBufferMinutes() : 30);
+        res.put("estimatedServiceDurationMinutes", cfg.getEstimatedServiceDurationMinutes() != null ? cfg.getEstimatedServiceDurationMinutes() : 90);
+        res.put("weightDistance", cfg.getWeightDistance() != null ? cfg.getWeightDistance() : 35.0);
+        res.put("weightRating", cfg.getWeightRating() != null ? cfg.getWeightRating() : 30.0);
+        res.put("weightAcceptanceRate", cfg.getWeightAcceptanceRate() != null ? cfg.getWeightAcceptanceRate() : 20.0);
+        res.put("weightResponseTime", cfg.getWeightResponseTime() != null ? cfg.getWeightResponseTime() : 15.0);
         res.put("categories", especialidadRepo.findAll().stream().map(Especialidad::getNombre).toList());
         res.put("coverageZones", distritoRepo.findByActivoTrueOrderByNombreAsc().stream().map(Distrito::getNombre).toList());
         res.put("cancellationPolicy", cfg.getCancellationPolicy() != null ? cfg.getCancellationPolicy() : "");
-        res.put("dataProtectionText", cfg.getDataProtectionText() != null ? cfg.getDataProtectionText() : "");
+        res.put("privacyPolicyVersion", cfg.getPrivacyPolicyVersion() != null && !cfg.getPrivacyPolicyVersion().isBlank()
+                ? cfg.getPrivacyPolicyVersion() : com.servicehub.service.PrivacyComplianceService.DEFAULT_POLICY_VERSION);
+        res.put("dataProtectionText", cfg.getDataProtectionText() != null && !cfg.getDataProtectionText().isBlank()
+                ? cfg.getDataProtectionText() : com.servicehub.service.PrivacyComplianceService.DEFAULT_DATA_PROTECTION_TEXT);
         return ResponseEntity.ok(res);
     }
 
     @PutMapping("/api/admin/config")
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(rollbackFor = Exception.class)
-    public ResponseEntity<ConfiguracionPlataforma> actualizarConfig(@RequestBody ConfiguracionPlataforma cfg, Authentication auth) {
+    public ResponseEntity<ConfiguracionPlataforma> actualizarConfig(@RequestBody Map<String, Object> body, Authentication auth) {
+        ConfiguracionPlataforma cfg = configRepo.findById(1L)
+                .orElseGet(() -> ConfiguracionPlataforma.builder().id(1L).build());
         cfg.setId(1L);
+        if (body.get("commissionPercent") instanceof Number n) cfg.setCommissionPercent(n.doubleValue());
+        if (body.get("escrowReleaseHours") instanceof Number n) cfg.setEscrowReleaseHours(n.intValue());
+        if (body.get("minWithdrawalAmount") instanceof Number n) cfg.setMinWithdrawalAmount(n.doubleValue());
+        if (body.get("cancelFreeWindowMinutes") instanceof Number n) cfg.setCancelFreeWindowMinutes(n.intValue());
+        if (body.get("cancelPartialWindowMinutes") instanceof Number n) cfg.setCancelPartialWindowMinutes(n.intValue());
+        if (body.get("cancelPartialPenaltyPercent") instanceof Number n) cfg.setCancelPartialPenaltyPercent(n.doubleValue());
+        if (body.get("cancelLatePenaltyPercent") instanceof Number n) cfg.setCancelLatePenaltyPercent(n.doubleValue());
+        if (body.get("noShowGraceMinutes") instanceof Number n) cfg.setNoShowGraceMinutes(n.intValue());
+        if (body.get("noShowMaxStrikes") instanceof Number n) cfg.setNoShowMaxStrikes(n.intValue());
+        if (body.get("noShowSuspensionDays") instanceof Number n) cfg.setNoShowSuspensionDays(n.intValue());
+        if (body.get("clientNoShowVisitFee") instanceof Number n) cfg.setClientNoShowVisitFee(n.doubleValue());
+        if (body.get("clientNoShowMaxDistanceMeters") instanceof Number n) cfg.setClientNoShowMaxDistanceMeters(n.doubleValue());
+        if (body.get("disputeWindowHours") instanceof Number n) cfg.setDisputeWindowHours(n.intValue());
+        if (body.get("maxContraofertasPorParte") instanceof Number n) cfg.setMaxContraofertasPorParte(n.intValue());
+        if (body.get("vigenciaOfertaMinutos") instanceof Number n) cfg.setVigenciaOfertaMinutos(n.intValue());
+        if (body.get("minPresupuestoPlataforma") instanceof Number n) cfg.setMinPresupuestoPlataforma(n.doubleValue());
+        if (body.get("maxPresupuestoPlataforma") instanceof Number n) cfg.setMaxPresupuestoPlataforma(n.doubleValue());
+        if (body.get("broadcastTopN") instanceof Number n) cfg.setBroadcastTopN(n.intValue());
+        if (body.get("broadcastTimeoutMinutes") instanceof Number n) cfg.setBroadcastTimeoutMinutes(n.intValue());
+        if (body.get("broadcastInitialRadiusKm") instanceof Number n) cfg.setBroadcastInitialRadiusKm(n.doubleValue());
+        if (body.get("broadcastExpandedRadiusKm") instanceof Number n) cfg.setBroadcastExpandedRadiusKm(n.doubleValue());
+        if (body.get("travelBufferMinutes") instanceof Number n) cfg.setTravelBufferMinutes(n.intValue());
+        if (body.get("estimatedServiceDurationMinutes") instanceof Number n) cfg.setEstimatedServiceDurationMinutes(n.intValue());
+        if (body.get("weightDistance") instanceof Number n) cfg.setWeightDistance(n.doubleValue());
+        if (body.get("weightRating") instanceof Number n) cfg.setWeightRating(n.doubleValue());
+        if (body.get("weightAcceptanceRate") instanceof Number n) cfg.setWeightAcceptanceRate(n.doubleValue());
+        if (body.get("weightResponseTime") instanceof Number n) cfg.setWeightResponseTime(n.doubleValue());
+        if (body.get("privacyPolicyVersion") instanceof String s && !s.isBlank()) cfg.setPrivacyPolicyVersion(s.trim());
+        if (body.get("cancellationPolicy") instanceof String s) cfg.setCancellationPolicy(s);
+        if (body.get("dataProtectionText") instanceof String s) cfg.setDataProtectionText(s);
         registrarAudit(auth.getName(), "Actualización configuración plataforma", "Comisión " + cfg.getCommissionPercent() + "%");
         return ResponseEntity.ok(configRepo.save(cfg));
     }

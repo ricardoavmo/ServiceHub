@@ -43,7 +43,21 @@ public class S3FileStorageService implements FileStorageService {
     private final String secretKey;
     private final String publicBaseUrl;
     private final ImageSanitizerAndValidator validator;
-    private final HttpClient httpClient;
+    private volatile HttpClient httpClient;
+
+    private HttpClient httpClient() {
+        HttpClient client = this.httpClient;
+        if (client == null) {
+            synchronized (this) {
+                client = this.httpClient;
+                if (client == null) {
+                    client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+                    this.httpClient = client;
+                }
+            }
+        }
+        return client;
+    }
 
     public S3FileStorageService(
             @Value("${app.storage.s3.endpoint:}") String endpoint,
@@ -60,7 +74,6 @@ public class S3FileStorageService implements FileStorageService {
         this.secretKey = secretKey != null ? secretKey.trim() : "";
         this.publicBaseUrl = publicBaseUrl != null ? publicBaseUrl.trim().replaceAll("/+$", "") : "";
         this.validator = validator;
-        this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
     @Override
@@ -111,7 +124,7 @@ public class S3FileStorageService implements FileStorageService {
         String url = generatePresignedUrl(objectKey, MIN_PRESIGN_TTL);
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(url)).GET().build();
-            HttpResponse<byte[]> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            HttpResponse<byte[]> resp = httpClient().send(req, HttpResponse.BodyHandlers.ofByteArray());
             if (resp.statusCode() == 404) {
                 throw new ResourceNotFoundException("Objeto no encontrado en S3/R2: " + objectKey);
             }
@@ -252,7 +265,7 @@ public class S3FileStorageService implements FileStorageService {
         }
 
         try {
-            return httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofByteArray());
+            return httpClient().send(reqBuilder.build(), HttpResponse.BodyHandlers.ofByteArray());
         } catch (Exception ex) {
             throw new IllegalStateException("Fallo comunicándose con almacenamiento S3/R2: " + ex.getMessage(), ex);
         }

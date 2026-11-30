@@ -33,6 +33,27 @@ public final class NotificationTemplates {
             case ACEPTACION -> new RenderedTemplate(
                     "Servicio " + codigo + " confirmado",
                     "La propuesta para el servicio " + codigo + " fue aceptada" + (!monto.isBlank() ? " (S/ " + monto + ")" : "") + ".");
+            case OFERTA_RECHAZADA -> new RenderedTemplate(
+                    "Negociación cerrada en " + codigo,
+                    "La negociación de precio para la solicitud " + codigo + " fue rechazada y cerrada sin penalidad. " + detalle);
+            case OFERTA_POR_VENCER -> new RenderedTemplate(
+                    "La oferta de " + codigo + " está por vencer",
+                    "Tienes una oferta pendiente" + (!monto.isBlank() ? " por S/ " + monto : "") + " en " + codigo + " que vencerá en pocos minutos. Ingresa para responder.");
+            case OFERTA_VENCIDA -> new RenderedTemplate(
+                    "Oferta expirada en " + codigo,
+                    "La oferta pendiente en " + codigo + " venció por falta de respuesta. La solicitud volvió a estado SOLICITADA.");
+            case REPROGRAMACION_PROPUESTA -> new RenderedTemplate(
+                    "Propuesta de reprogramación en " + codigo,
+                    "Se propuso un nuevo horario para el servicio " + codigo + ". " + detalle + " Ingresa a la app para aceptar o rechazar.");
+            case REPROGRAMACION_CONFIRMADA -> new RenderedTemplate(
+                    "Nuevo horario confirmado en " + codigo,
+                    "Ambas partes confirmaron la reprogramación de " + codigo + ". " + detalle);
+            case REPROGRAMACION_RECHAZADA -> new RenderedTemplate(
+                    "Reprogramación rechazada en " + codigo,
+                    "La propuesta de cambio de horario en " + codigo + " fue rechazada. Se mantiene la cita original. " + detalle);
+            case RECORDATORIO_CITA -> new RenderedTemplate(
+                    "Recordatorio de cita próxima (" + codigo + ")",
+                    "Recordatorio automático para tu servicio " + codigo + ". " + detalle);
             case TECNICO_EN_CAMINO -> new RenderedTemplate(
                     "Tu técnico está en camino (" + codigo + ")",
                     "El técnico inició la ruta hacia tu domicilio para el servicio " + codigo + ". Puedes seguir su llegada en vivo en el mapa.");

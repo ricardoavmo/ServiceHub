@@ -25,4 +25,7 @@ public class AuthResponse {
     private Long tecnicoId;
     private String nombre;
     private String mensaje;
+    private Boolean emailVerified;
+    private Boolean phoneVerified;
+    private String preferredLanguage;
 }

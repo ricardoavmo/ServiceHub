@@ -48,6 +48,9 @@ class TecnicoServiceTest {
     private com.servicehub.repository.DistritoRepository distritoRepository;
 
     @Mock
+    private com.servicehub.service.storage.FileStorageService fileStorageService;
+
+    @Mock
     private SecurityContext securityContext;
 
     @Mock
@@ -108,6 +111,8 @@ class TecnicoServiceTest {
     @Test
     @DisplayName("Aprobar técnico debe cambiar estado a DISPONIBLE y activar la cuenta del usuario")
     void testAprobarTecnicoExitoso() {
+        tecnicoPendiente.setEmailVerified(true);
+        tecnicoPendiente.setPhoneVerified(true);
         when(tecnicoRepository.findById(1L)).thenReturn(Optional.of(tecnicoPendiente));
         when(usuarioRepository.findByTecnicoId(1L)).thenReturn(Optional.of(usuarioTecnico));
         when(tecnicoRepository.save(any(Tecnico.class))).thenAnswer(i -> i.getArgument(0));
@@ -120,6 +125,16 @@ class TecnicoServiceTest {
     }
 
     @Test
+    @DisplayName("Aprobar técnico sin correo o teléfono verificado debe lanzar IllegalStateException")
+    void testAprobarTecnicoSinVerificarLanzaExcepcion() {
+        tecnicoPendiente.setEmailVerified(true);
+        tecnicoPendiente.setPhoneVerified(false);
+        when(tecnicoRepository.findById(1L)).thenReturn(Optional.of(tecnicoPendiente));
+
+        assertThrows(IllegalStateException.class, () -> tecnicoService.aprobar(1L));
+    }
+
+    @Test
     @DisplayName("Aprobar técnico que no está PENDIENTE debe lanzar IllegalStateException")
     void testAprobarTecnicoNoPendienteLanzaExcepcion() {
         when(tecnicoRepository.findById(2L)).thenReturn(Optional.of(tecnicoDisponible));
@@ -128,14 +143,17 @@ class TecnicoServiceTest {
     }
 
     @Test
-    @DisplayName("Rechazar técnico debe cambiar estado a INACTIVO y mantener usuario inactivo")
+    @DisplayName("Rechazar técnico debe exigir motivo y cambiar estado a INACTIVO")
     void testRechazarTecnicoExitoso() {
         when(tecnicoRepository.findById(1L)).thenReturn(Optional.of(tecnicoPendiente));
         when(tecnicoRepository.save(any(Tecnico.class))).thenAnswer(i -> i.getArgument(0));
 
-        TecnicoDTO dto = tecnicoService.rechazar(1L);
+        assertThrows(IllegalArgumentException.class, () -> tecnicoService.rechazar(1L, ""));
+
+        TecnicoDTO dto = tecnicoService.rechazar(1L, "Documento DNI ilegible en el reverso");
 
         assertEquals(EstadoTecnico.INACTIVO.name(), dto.getEstado());
+        assertEquals("Documento DNI ilegible en el reverso", dto.getApprovalNote());
     }
 
     @Test

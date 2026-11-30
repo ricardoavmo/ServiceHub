@@ -47,6 +47,13 @@ public class TecnicoVerificacion {
     @Builder.Default
     private boolean dniVerified = false;
 
+    @Column(name = "dni_back_url", length = 300)
+    private String dniBackUrl;
+
+    @Column(name = "dni_back_verified", nullable = false)
+    @Builder.Default
+    private boolean dniBackVerified = false;
+
     @Column(length = 300)
     private String policeRecordUrl;
 
@@ -61,4 +68,27 @@ public class TecnicoVerificacion {
 
     @Column(length = 300)
     private String selfieUrl;
+
+    @Column(name = "selfie_verified", nullable = false)
+    @Builder.Default
+    private boolean selfieVerified = false;
+
+    @Column(name = "identity_provider", length = 50)
+    private String identityProvider;
+
+    @Column(name = "identity_status", length = 40)
+    private String identityStatus;
+
+    @Column(name = "identity_verified_name", length = 220)
+    private String identityVerifiedName;
+
+    @Column(name = "identity_checked_at")
+    private java.time.LocalDateTime identityCheckedAt;
+
+    @Column(name = "resubmitted_at")
+    private java.time.LocalDateTime resubmittedAt;
+
+    @Column(name = "resubmission_count", nullable = false)
+    @Builder.Default
+    private int resubmissionCount = 0;
 }

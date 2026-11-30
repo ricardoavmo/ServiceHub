@@ -56,6 +56,12 @@ class AuthServiceTest {
     @Mock
     private AuthenticationManager authenticationManager;
 
+    @Mock
+    private PrivacyComplianceService privacyComplianceService;
+
+    @Mock
+    private com.servicehub.service.identity.IdentityVerificationProvider identityVerificationProvider;
+
     @InjectMocks
     private AuthService authService;
 
@@ -155,6 +161,7 @@ class AuthServiceTest {
                 .bio("Especialista en reparación de hardware y redes domiciliarias")
                 .aniosExperiencia(5)
                 .tarifaBase(95.0)
+                .privacyAccepted(true)
                 .build();
 
         AuthResponse res = authService.register(req);

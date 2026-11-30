@@ -37,14 +37,26 @@ public class CulqiPaymentGateway implements PaymentGateway {
     private final String webhookSecret;
     private final boolean liveHttp;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
+    private volatile HttpClient httpClient;
+
+    private HttpClient httpClient() {
+        HttpClient client = this.httpClient;
+        if (client == null) {
+            synchronized (this) {
+                client = this.httpClient;
+                if (client == null) {
+                    client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+                    this.httpClient = client;
+                }
+            }
+        }
+        return client;
+    }
 
     public CulqiPaymentGateway(
             @Value("${app.payment.culqi.secret-key:}") String secretKey,
             @Value("${app.payment.culqi.api-url:https://api.culqi.com/v2}") String apiUrl,
-            @Value("${app.payment.culqi.webhook-secret:dev-culqi-webhook-secret}") String webhookSecret,
+            @Value("${app.payment.culqi.webhook-secret:}") String webhookSecret,
             @Value("${app.payment.culqi.live-http:false}") boolean liveHttp) {
         this.secretKey = secretKey;
         this.apiUrl = apiUrl;
@@ -166,7 +178,7 @@ public class CulqiPaymentGateway implements PaymentGateway {
                     .header("Idempotency-Key", request.idempotencyKey())
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
-            HttpResponse<String> resp = httpClient.send(httpReq, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> resp = httpClient().send(httpReq, HttpResponse.BodyHandlers.ofString());
             JsonNode json = objectMapper.readTree(resp.body());
             if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
                 String id = json.path("id").asText();
@@ -195,7 +207,7 @@ public class CulqiPaymentGateway implements PaymentGateway {
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
-            HttpResponse<String> resp = httpClient.send(httpReq, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> resp = httpClient().send(httpReq, HttpResponse.BodyHandlers.ofString());
             JsonNode json = objectMapper.readTree(resp.body());
             if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
                 return new RefundResult(true, json.path("id").asText(), amountSoles, "Reembolso aprobado en Culqi.");

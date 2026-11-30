@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, PLATFORM_ID, signal } from '@angular/core';
 import { ServiceContract } from '../../core/models/servicehub.models';
+import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { StatusBadge } from '../../shared/status-badge/status-badge';
 import { ContractDetailSummary } from '../../shared/contract-detail-summary/contract-detail-summary';
@@ -18,24 +20,48 @@ import { ContractDetailSummary } from '../../shared/contract-detail-summary/cont
           </p>
         </div>
 
-        <select
-          aria-label="Filtrar contratos por estado"
-          [value]="filterStatus()"
-          (change)="filterStatus.set($any($event.target).value)"
-          class="min-h-[40px] px-3 rounded-xl border border-zinc-200 bg-white text-xs font-medium self-start"
-        >
-          <option value="todos">Todos los estados ({{ store.contracts().length }})</option>
-          <option value="enviada">Enviada</option>
-          <option value="negociacion">Negociación</option>
-          <option value="aceptada">Aceptada</option>
-          <option value="en_camino">En camino</option>
-          <option value="en_ejecucion">En ejecución</option>
-          <option value="completada">Completada</option>
-          <option value="pagada">Pagada</option>
-          <option value="calificada">Calificada</option>
-          <option value="en_disputa">En disputa</option>
-          <option value="cancelada">Cancelada</option>
-        </select>
+        <div class="flex flex-wrap items-center gap-2 self-start">
+          <input
+            type="search"
+            aria-label="Buscar contrato por código, cliente o distrito"
+            [value]="searchQuery()"
+            (input)="searchQuery.set($any($event.target).value); currentPage.set(0)"
+            placeholder="Buscar código, cliente, distrito..."
+            class="min-h-[40px] px-3 rounded-xl border border-zinc-200 bg-white text-xs"
+          />
+          <select
+            aria-label="Filtrar contratos por estado"
+            [value]="filterStatus()"
+            (change)="filterStatus.set($any($event.target).value); currentPage.set(0)"
+            class="min-h-[40px] px-3 rounded-xl border border-zinc-200 bg-white text-xs font-medium"
+          >
+            <option value="todos">Todos los estados ({{ store.contracts().length }})</option>
+            <option value="enviada">Enviada</option>
+            <option value="negociacion">Negociación</option>
+            <option value="aceptada">Aceptada</option>
+            <option value="en_camino">En camino</option>
+            <option value="en_ejecucion">En ejecución</option>
+            <option value="completada">Completada</option>
+            <option value="pagada">Pagada</option>
+            <option value="calificada">Calificada</option>
+            <option value="en_disputa">En disputa</option>
+            <option value="cancelada">Cancelada</option>
+          </select>
+          <button
+            type="button"
+            (click)="exportContracts('excel')"
+            class="min-h-[40px] px-3 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-800 cursor-pointer"
+          >
+            Excel
+          </button>
+          <button
+            type="button"
+            (click)="exportContracts('pdf')"
+            class="min-h-[40px] px-3 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 cursor-pointer"
+          >
+            PDF
+          </button>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -52,7 +78,7 @@ import { ContractDetailSummary } from '../../shared/contract-detail-summary/cont
                 </tr>
               </thead>
               <tbody class="divide-y divide-zinc-100">
-                @for (c of filtered(); track c.id) {
+                @for (c of pagedContracts(); track c.id) {
                   <tr
                     (click)="selected.set(c)"
                     class="cursor-pointer hover:bg-orange-50/40 transition-colors"
@@ -72,6 +98,31 @@ import { ContractDetailSummary } from '../../shared/contract-detail-summary/cont
                 }
               </tbody>
             </table>
+          </div>
+          <div class="px-4 py-3 bg-zinc-50 border-t border-zinc-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-zinc-600">
+              Página <strong class="font-mono-tabular text-zinc-900">{{ currentPage() + 1 }}</strong> de
+              <strong class="font-mono-tabular text-zinc-900">{{ totalPages() }}</strong>
+              ({{ filtered().length }} contratos)
+            </span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                [disabled]="currentPage() === 0"
+                (click)="prevPage()"
+                class="min-h-[34px] px-3 rounded-lg border border-zinc-200 bg-white font-semibold text-zinc-700 disabled:opacity-45 cursor-pointer"
+              >
+                Anterior
+              </button>
+              <button
+                type="button"
+                [disabled]="currentPage() + 1 >= totalPages()"
+                (click)="nextPage()"
+                class="min-h-[34px] px-3 rounded-lg border border-zinc-200 bg-white font-semibold text-zinc-700 disabled:opacity-45 cursor-pointer"
+              >
+                Siguiente
+              </button>
+            </div>
           </div>
         </div>
 
@@ -107,14 +158,65 @@ import { ContractDetailSummary } from '../../shared/contract-detail-summary/cont
 })
 export class AdminContracts {
   readonly store = inject(ServiceHubStore);
+  private readonly api = inject(ApiService);
+  private readonly platformId = inject(PLATFORM_ID);
   readonly filterStatus = signal<string>('todos');
+  readonly searchQuery = signal('');
+  readonly currentPage = signal(0);
+  readonly pageSize = signal(8);
   readonly selected = signal<ServiceContract | null>(null);
 
   readonly filtered = computed(() => {
     const f = this.filterStatus();
-    if (f === 'todos') return this.store.contracts();
-    return this.store.contracts().filter((c) => c.status === f);
+    const q = this.searchQuery().trim().toLowerCase();
+    return this.store.contracts().filter((c) => {
+      if (f !== 'todos' && c.status !== f) return false;
+      if (q) {
+        return (
+          c.code.toLowerCase().includes(q) ||
+          c.clientName.toLowerCase().includes(q) ||
+          c.proName.toLowerCase().includes(q) ||
+          c.district.toLowerCase().includes(q) ||
+          c.title.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
   });
+
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filtered().length / this.pageSize())),
+  );
+
+  readonly pagedContracts = computed(() => {
+    const p = Math.min(this.currentPage(), this.totalPages() - 1);
+    const start = Math.max(0, p) * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
+  });
+
+  prevPage(): void {
+    this.currentPage.update((p) => Math.max(0, p - 1));
+  }
+
+  nextPage(): void {
+    this.currentPage.update((p) => Math.min(this.totalPages() - 1, p + 1));
+  }
+
+  exportContracts(fmt: 'excel' | 'pdf'): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const obs = fmt === 'excel' ? this.api.downloadAdminReportExcel('contratos') : this.api.downloadAdminReportPdf('contratos');
+    obs.subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `contratos_servicehub.${fmt === 'excel' ? 'xlsx' : 'pdf'}`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => this.store.pushToast('error', 'No se pudo exportar contratos.'),
+    });
+  }
 
   readonly selectedContract = computed(() => this.selected() ?? this.filtered()[0] ?? null);
   private lastLoadedId = '';

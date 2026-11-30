@@ -96,6 +96,52 @@ import { AppIcon } from '../../shared/icon/icon';
               <app-icon name="file-text" [size]="13" />
               <span>Exportar lote CSV</span>
             </button>
+            <button
+              type="button"
+              (click)="exportWithdrawalsBinary('excel')"
+              class="min-h-[34px] px-3 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-800 cursor-pointer"
+            >
+              Excel
+            </button>
+            <button
+              type="button"
+              (click)="exportWithdrawalsBinary('pdf')"
+              class="min-h-[34px] px-3 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 cursor-pointer"
+            >
+              PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <input
+            type="search"
+            [value]="withdrawalSearch()"
+            (input)="onWithdrawalSearch($any($event.target).value)"
+            placeholder="Filtrar retiro por técnico o DNI..."
+            aria-label="Filtrar retiros por técnico o DNI"
+            class="min-h-[36px] px-3 rounded-xl border border-zinc-200 bg-white text-xs w-64"
+          />
+          <div class="flex items-center gap-2">
+            <span class="text-zinc-600">
+              Pág. <strong class="font-mono-tabular">{{ withdrawalPage() + 1 }}</strong>/{{ withdrawalTotalPages() }}
+            </span>
+            <button
+              type="button"
+              [disabled]="withdrawalPage() === 0"
+              (click)="changeWithdrawalPage(-1)"
+              class="min-h-[32px] px-2.5 rounded-lg border border-zinc-200 bg-white font-semibold disabled:opacity-45 cursor-pointer"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              [disabled]="withdrawalPage() + 1 >= withdrawalTotalPages()"
+              (click)="changeWithdrawalPage(1)"
+              class="min-h-[32px] px-2.5 rounded-lg border border-zinc-200 bg-white font-semibold disabled:opacity-45 cursor-pointer"
+            >
+              Siguiente
+            </button>
           </div>
         </div>
 
@@ -511,6 +557,9 @@ export class AdminReports implements OnInit {
   readonly resolutionNotes = signal<Record<string, string>>({});
   readonly withdrawals = signal<BackendWithdrawalRequest[]>([]);
   readonly withdrawalFilter = signal<string>('PENDIENTE');
+  readonly withdrawalSearch = signal('');
+  readonly withdrawalPage = signal(0);
+  readonly withdrawalTotalPages = signal(1);
   readonly withdrawalStatuses = ['PENDIENTE', 'APROBADO', 'PAGADO', 'RECHAZADO', 'TODOS'];
   readonly withdrawalNotes = signal<Record<number, string>>({});
   readonly operationNumbers = signal<Record<number, string>>({});
@@ -533,11 +582,11 @@ export class AdminReports implements OnInit {
   loadDisputesAndMetrics(): void {
     this.api.getDisputes().subscribe({
       next: (list) => this.backendDisputes.set(list),
-      error: () => {},
+      error: () => undefined,
     });
     this.api.getAdminDisputeMetrics().subscribe({
       next: (list) => this.disputeMetrics.set(list),
-      error: () => {},
+      error: () => undefined,
     });
   }
 
@@ -656,15 +705,58 @@ export class AdminReports implements OnInit {
   }
 
   loadWithdrawals(): void {
-    this.api.getAdminWithdrawals(this.withdrawalFilter()).subscribe({
-      next: (list) => this.withdrawals.set(list),
-      error: () => {},
-    });
+    this.api
+      .getAdminWithdrawalsPaged({
+        page: this.withdrawalPage(),
+        size: 8,
+        estado: this.withdrawalFilter(),
+        q: this.withdrawalSearch(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.withdrawals.set(res.content ?? []);
+          this.withdrawalTotalPages.set(Math.max(1, res.totalPages ?? 1));
+        },
+        error: () => {
+          this.api.getAdminWithdrawals(this.withdrawalFilter()).subscribe({
+            next: (list) => this.withdrawals.set(list),
+            error: () => undefined,
+          });
+        },
+      });
   }
 
   filterWithdrawals(status: string): void {
     this.withdrawalFilter.set(status);
+    this.withdrawalPage.set(0);
     this.loadWithdrawals();
+  }
+
+  onWithdrawalSearch(q: string): void {
+    this.withdrawalSearch.set(q);
+    this.withdrawalPage.set(0);
+    this.loadWithdrawals();
+  }
+
+  changeWithdrawalPage(delta: number): void {
+    this.withdrawalPage.update((p) => Math.max(0, Math.min(this.withdrawalTotalPages() - 1, p + delta)));
+    this.loadWithdrawals();
+  }
+
+  exportWithdrawalsBinary(fmt: 'excel' | 'pdf'): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const obs = fmt === 'excel' ? this.api.downloadAdminReportExcel('retiros') : this.api.downloadAdminReportPdf('retiros');
+    obs.subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `retiros_servicehub.${fmt === 'excel' ? 'xlsx' : 'pdf'}`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => this.store.pushToast('error', 'No se pudo exportar retiros.'),
+    });
   }
 
   getWithdrawalNote(id: number): string {

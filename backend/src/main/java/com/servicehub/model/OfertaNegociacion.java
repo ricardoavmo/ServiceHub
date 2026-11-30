@@ -3,6 +3,8 @@ package com.servicehub.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -46,6 +48,29 @@ public class OfertaNegociacion {
 
     @Column(length = 500)
     private String comment;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private EstadoOferta estado = EstadoOferta.PENDIENTE;
+
+    /** Número secuencial de ronda: 0 = propuesta inicial al crear la solicitud; >= 1 = contraofertas. */
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer ronda = 1;
+
+    @Column(name = "expires_at")
+    private LocalDateTime expiresAt;
+
+    @Column(name = "responded_at")
+    private LocalDateTime respondedAt;
+
+    @Column(name = "responded_by_rol", length = 20)
+    private String respondedByRol;
+
+    @Column(name = "expiry_notified", nullable = false)
+    @Builder.Default
+    private boolean expiryNotified = false;
 
     @Column(nullable = false)
     @Builder.Default

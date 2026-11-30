@@ -14,6 +14,7 @@ import com.servicehub.service.AuthService;
 import com.servicehub.service.PasswordResetService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -21,23 +22,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 
 /** Controlador REST que expone los endpoints públicos de registro, login, recuperación y perfil. */
 @RestController
@@ -45,7 +41,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AuthController {
 
-    private static final Set<String> ALLOWED_EXT = Set.of(".pdf", ".jpg", ".jpeg", ".png", ".webp", ".avif");
     private static final Duration RATE_LIMIT_WINDOW = Duration.ofMinutes(15);
     private static final int LOGIN_MAX_ATTEMPTS = 5;
     private static final int FORGOT_MAX_ATTEMPTS = 5;
@@ -53,6 +48,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
+    private final com.servicehub.service.AccountVerificationService accountVerificationService;
     private final AuthRateLimiter rateLimiter;
     private final AuditLogRepository auditLogRepository;
     private final com.servicehub.service.storage.FileStorageService fileStorageService;
@@ -91,9 +87,102 @@ public class AuthController {
                     decision.retryAfterSeconds());
         }
 
-        AuthResponse resp = authService.register(request);
+        AuthResponse resp = authService.register(request, ip, httpRequest.getHeader("User-Agent"));
         HttpStatus status = resp.getToken() == null ? HttpStatus.ACCEPTED : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(resp);
+    }
+
+    /** Envía un código OTP de 6 dígitos (vigencia 10 min, 1 solo uso) al correo o teléfono registrado. */
+    @PostMapping("/verificacion/enviar")
+    public ResponseEntity<Map<String, Object>> enviarVerificacion(
+            @RequestBody com.servicehub.service.AccountVerificationService.EnviarVerificacionRequest request,
+            Authentication authentication) {
+        String authName = extractAuthenticatedUsername(authentication);
+        var target = accountVerificationService.resolveTargetUsuario(
+                authName, request != null ? request.getUsername() : null);
+        return ResponseEntity.ok(accountVerificationService.enviarCodigo(
+                target, request != null ? request.getCanal() : null));
+    }
+
+    /** Confirma un código OTP de 6 dígitos y marca como verificado el correo o teléfono de la cuenta. */
+    @PostMapping("/verificacion/confirmar")
+    public ResponseEntity<Map<String, Object>> confirmarVerificacion(
+            @RequestBody com.servicehub.service.AccountVerificationService.ConfirmarVerificacionRequest request,
+            Authentication authentication) {
+        String authName = extractAuthenticatedUsername(authentication);
+        var target = accountVerificationService.resolveTargetUsuario(
+                authName, request != null ? request.getUsername() : null);
+        return ResponseEntity.ok(accountVerificationService.confirmarCodigo(
+                target,
+                request != null ? request.getCanal() : null,
+                request != null ? request.getCodigo() : null));
+    }
+
+    /** Permite a un técnico pendiente/rechazado consultar el estado y motivo de observación con sus credenciales. */
+    @PostMapping("/verificacion/estado-postulacion")
+    public ResponseEntity<Map<String, Object>> consultarEstadoPostulacion(
+            @RequestBody com.servicehub.service.AccountVerificationService.EstadoPostulacionRequest request,
+            HttpServletRequest httpRequest) {
+        String ip = extractClientIp(httpRequest);
+        String userKey = (request != null && request.getUsername() != null
+                ? request.getUsername().trim().toLowerCase(Locale.ROOT) : "anon") + "|" + ip;
+        AuthRateLimiter.Decision preCheck = rateLimiter.check(
+                "postulacion-status", userKey, LOGIN_MAX_ATTEMPTS, RATE_LIMIT_WINDOW);
+        if (!preCheck.allowed()) {
+            logRateLimitBlock("postulacion-status", userKey);
+            throw new RateLimitExceededException(
+                    "Demasiados intentos fallidos. Intenta nuevamente más tarde.",
+                    preCheck.retryAfterSeconds());
+        }
+        try {
+            Map<String, Object> resp = accountVerificationService.consultarEstadoPostulacion(
+                    request != null ? request.getUsername() : null,
+                    request != null ? request.getPassword() : null);
+            rateLimiter.reset("postulacion-status", userKey);
+            return ResponseEntity.ok(resp);
+        } catch (BadCredentialsException ex) {
+            rateLimiter.recordAttempt("postulacion-status", userKey, LOGIN_MAX_ATTEMPTS, RATE_LIMIT_WINDOW);
+            throw ex;
+        }
+    }
+
+    /** Permite a un técnico rechazado u observado reenviar su documentación privada corregida. */
+    @PostMapping("/verificacion/reenviar-documentos")
+    public ResponseEntity<Map<String, Object>> reenviarDocumentos(
+            @RequestBody com.servicehub.service.AccountVerificationService.ReenviarDocumentosRequest request,
+            Authentication authentication,
+            HttpServletRequest httpRequest) {
+        String authName = extractAuthenticatedUsername(authentication);
+        if (authName == null) {
+            String ip = extractClientIp(httpRequest);
+            String userKey = (request != null && request.getUsername() != null
+                    ? request.getUsername().trim().toLowerCase(Locale.ROOT) : "anon") + "|" + ip;
+            AuthRateLimiter.Decision preCheck = rateLimiter.check(
+                    "reenviar-docs", userKey, LOGIN_MAX_ATTEMPTS, RATE_LIMIT_WINDOW);
+            if (!preCheck.allowed()) {
+                logRateLimitBlock("reenviar-docs", userKey);
+                throw new RateLimitExceededException(
+                        "Demasiados intentos fallidos. Intenta nuevamente más tarde.",
+                        preCheck.retryAfterSeconds());
+            }
+            try {
+                Map<String, Object> resp = accountVerificationService.reenviarDocumentos(null, request);
+                rateLimiter.reset("reenviar-docs", userKey);
+                return ResponseEntity.ok(resp);
+            } catch (BadCredentialsException ex) {
+                rateLimiter.recordAttempt("reenviar-docs", userKey, LOGIN_MAX_ATTEMPTS, RATE_LIMIT_WINDOW);
+                throw ex;
+            }
+        }
+        return ResponseEntity.ok(accountVerificationService.reenviarDocumentos(authName, request));
+    }
+
+    private String extractAuthenticatedUsername(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getPrincipal())) {
+            return null;
+        }
+        return authentication.getName();
     }
 
     /** Endpoint público de autenticación (login) con límite anti fuerza bruta por usuario + IP. */
@@ -166,14 +255,27 @@ public class AuthController {
     }
 
     /** Actualiza el perfil del usuario autenticado (Cliente o Técnico) sin modificar DNI ni nombre. */
-    @org.springframework.web.bind.annotation.PutMapping("/mi-perfil")
+    @PutMapping("/mi-perfil")
     public ResponseEntity<AuthResponse> actualizarMiPerfil(
             Authentication authentication,
-            @RequestBody com.servicehub.dto.auth.UpdateProfileRequest request) {
+            @Valid @RequestBody com.servicehub.dto.auth.UpdateProfileRequest request) {
         if (authentication == null || !authentication.isAuthenticated() || "anonymousUser".equals(authentication.getPrincipal())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         return ResponseEntity.ok(authService.actualizarMiPerfil(authentication.getName(), request));
+    }
+
+    /** Persiste el idioma preferido ('es' o 'en') en el perfil del usuario autenticado. */
+    @PatchMapping("/idioma")
+    public ResponseEntity<Map<String, String>> actualizarIdiomaPreferido(
+            Authentication authentication,
+            @Valid @RequestBody(required = false) IdiomaPreferidoRequest body) {
+        if (authentication == null || !authentication.isAuthenticated() || "anonymousUser".equals(authentication.getPrincipal())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        String rawLang = body != null ? body.getPreferredLanguage() : null;
+        String updated = authService.actualizarIdiomaPreferido(authentication.getName(), rawLang);
+        return ResponseEntity.ok(Map.of("preferredLanguage", updated));
     }
 
     private String extractClientIp(HttpServletRequest request) {
@@ -191,5 +293,10 @@ public class AuthController {
                 .action("AUTH_RATE_LIMIT_BLOCKED_" + scope.toUpperCase(Locale.ROOT).replace('-', '_'))
                 .target(target.length() > 190 ? target.substring(0, 190) : target)
                 .build());
+    }
+
+    @Data
+    public static class IdiomaPreferidoRequest {
+        private String preferredLanguage;
     }
 }

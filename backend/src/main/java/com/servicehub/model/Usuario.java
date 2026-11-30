@@ -54,6 +54,10 @@ public class Usuario implements UserDetails {
     @Builder.Default
     private boolean activo = true;
 
+    @Column(name = "preferred_language", nullable = false, length = 10)
+    @Builder.Default
+    private String preferredLanguage = "es";
+
     /** Fecha del último cambio/reseteo de contraseña para invalidar JWTs emitidos previamente. */
     private LocalDateTime passwordChangedAt;
 

@@ -15,8 +15,10 @@ import java.util.Map;
 
 /**
  * Canal de notificaciones vía WhatsApp Cloud API (Meta Graph API).
- * Por defecto opera en modo sandbox (registra el envío en log sin exponer secretos).
- * Cuando {@code WHATSAPP_LIVE_HTTP=true} y se configuran {@code WHATSAPP_PHONE_NUMBER_ID} y
+ * Por defecto opera en modo sandbox (registra el envío en log sin exponer
+ * secretos).
+ * Cuando {@code WHATSAPP_LIVE_HTTP=true} y se configuran
+ * {@code WHATSAPP_PHONE_NUMBER_ID} y
  * {@code WHATSAPP_ACCESS_TOKEN}, envía mensajes reales por HTTPS.
  */
 @Slf4j
@@ -24,7 +26,21 @@ import java.util.Map;
 public class WhatsAppNotificationChannel implements NotificationChannel {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private volatile HttpClient httpClient;
+
+    private HttpClient httpClient() {
+        HttpClient client = this.httpClient;
+        if (client == null) {
+            synchronized (this) {
+                client = this.httpClient;
+                if (client == null) {
+                    client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+                    this.httpClient = client;
+                }
+            }
+        }
+        return client;
+    }
 
     @Value("${app.notifications.whatsapp.enabled:false}")
     private boolean enabled;
@@ -59,8 +75,9 @@ public class WhatsAppNotificationChannel implements NotificationChannel {
         }
         String normalizedPhone = normalizePeruPhone(rawPhone);
         if (!liveHttp || phoneNumberId.isBlank() || accessToken.isBlank()) {
+            String safeBody = payload.body() != null ? payload.body().replaceAll("\\b\\d{6}\\b", "******") : "";
             log.info("[WHATSAPP-SANDBOX] destino=****{} | {}: {}",
-                    lastFour(normalizedPhone), payload.subject(), payload.body());
+                    lastFour(normalizedPhone), payload.subject(), safeBody);
             return;
         }
 
@@ -76,7 +93,7 @@ public class WhatsAppNotificationChannel implements NotificationChannel {
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
                     .build();
-            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> resp = httpClient().send(req, HttpResponse.BodyHandlers.ofString());
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                 throw new IllegalStateException("WhatsApp Cloud API respondió HTTP " + resp.statusCode());
             }

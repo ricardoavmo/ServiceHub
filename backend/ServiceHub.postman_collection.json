@@ -1829,6 +1829,179 @@
           }
         }
       ]
+    },
+    {
+      "name": "10 Nuevos Flujos (OTP, Privacidad, Negociación Bilateral, Agenda, Métricas y Salud)",
+      "item": [
+        {
+          "name": "Enviar OTP de verificación (EMAIL o TELEFONO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenCliente}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"canal\": \"EMAIL\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/verificacion/enviar", "host": ["{{baseUrl}}"], "path": ["api", "auth", "verificacion", "enviar"] }
+          }
+        },
+        {
+          "name": "Confirmar código OTP de 6 dígitos",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenCliente}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"canal\": \"EMAIL\",\n  \"codigo\": \"123456\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/verificacion/confirmar", "host": ["{{baseUrl}}"], "path": ["api", "auth", "verificacion", "confirmar"] }
+          }
+        },
+        {
+          "name": "Consultar Política de Privacidad vigente (Ley N° 29733)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/privacidad/politica", "host": ["{{baseUrl}}"], "path": ["api", "privacidad", "politica"] }
+          }
+        },
+        {
+          "name": "Solicitar eliminación de datos personales (ARCO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenCliente}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Solicitud voluntaria de supresión de datos\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/privacidad/solicitar-eliminacion", "host": ["{{baseUrl}}"], "path": ["api", "privacidad", "solicitar-eliminacion"] }
+          }
+        },
+        {
+          "name": "Actualizar idioma preferido del perfil (es | en)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenCliente}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"preferredLanguage\": \"en\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/idioma", "host": ["{{baseUrl}}"], "path": ["api", "auth", "idioma"] }
+          }
+        },
+        {
+          "name": "Consultar estado de negociación bilateral",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenCliente}}" }],
+            "url": { "raw": "{{baseUrl}}/api/contratos/1/negociacion", "host": ["{{baseUrl}}"], "path": ["api", "contratos", "1", "negociacion"] }
+          }
+        },
+        {
+          "name": "Enviar contraoferta bilateral (turno y rondas validadas)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenTecnico}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 140,\n  \"comment\": \"Incluye materiales certificados\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/contratos/1/contraoferta", "host": ["{{baseUrl}}"], "path": ["api", "contratos", "1", "contraoferta"] }
+          }
+        },
+        {
+          "name": "Aceptar oferta vigente de la contraparte (cierra precio)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenCliente}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ofertaId\": 1\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/contratos/1/aceptar", "host": ["{{baseUrl}}"], "path": ["api", "contratos", "1", "aceptar"] }
+          }
+        },
+        {
+          "name": "Rechazar y cerrar negociación sin penalidad",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenCliente}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Presupuesto fuera de rango\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/contratos/1/rechazar", "host": ["{{baseUrl}}"], "path": ["api", "contratos", "1", "rechazar"] }
+          }
+        },
+        {
+          "name": "Publicar solicitud abierta multi-técnico (Top N)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenCliente}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"especialidadId\": 1,\n  \"descripcion\": \"Revisión urgente de tablero: salta llave diferencial\",\n  \"direccion\": \"Av. Larco 450\",\n  \"distrito\": \"Miraflores\",\n  \"latitud\": -12.1219,\n  \"longitud\": -77.0297,\n  \"fechaProgramada\": \"2026-12-20T10:00:00\",\n  \"presupuestoCliente\": 120,\n  \"asignacionAbierta\": true\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/solicitudes", "host": ["{{baseUrl}}"], "path": ["api", "solicitudes"] }
+          }
+        },
+        {
+          "name": "Consultar agenda semanal del técnico",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/agenda/tecnico/1", "host": ["{{baseUrl}}"], "path": ["api", "agenda", "tecnico", "1"] }
+          }
+        },
+        {
+          "name": "Dashboard de métricas administrativas (JPQL optimizado)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }],
+            "url": { "raw": "{{baseUrl}}/api/admin/metricas/dashboard?agrupacion=mes", "host": ["{{baseUrl}}"], "path": ["api", "admin", "metricas", "dashboard"], "query": [{ "key": "agrupacion", "value": "mes" }] }
+          }
+        },
+        {
+          "name": "Exportar reporte administrativo a Excel (.xlsx)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }],
+            "url": { "raw": "{{baseUrl}}/api/admin/metricas/export/excel?tipo=negociacion", "host": ["{{baseUrl}}"], "path": ["api", "admin", "metricas", "export", "excel"], "query": [{ "key": "tipo", "value": "negociacion" }] }
+          }
+        },
+        {
+          "name": "Healthcheck público (Spring Boot Actuator + X-Correlation-Id)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Correlation-Id", "value": "postman-health-check-01" }],
+            "url": { "raw": "{{baseUrl}}/actuator/health", "host": ["{{baseUrl}}"], "path": ["actuator", "health"] }
+          }
+        }
+      ]
     }
   ]
 }
