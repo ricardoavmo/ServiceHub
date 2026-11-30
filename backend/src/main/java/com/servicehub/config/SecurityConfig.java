@@ -61,10 +61,11 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
                     if (!isProd) {
-                        auth.requestMatchers("/h2-console/**").permitAll();
+                        auth.requestMatchers("/h2-console/**", "/uploads/public/**").permitAll();
                     }
                     auth
-                            .requestMatchers("/", "/api/auth/**", "/api/pagos/webhook", "/ws/**", "/uploads/**").permitAll()
+                            .requestMatchers("/", "/api/auth/**", "/api/pagos/webhook", "/ws/**").permitAll()
+                            .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/archivos/privados").permitAll()
                             .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/mi-perfil").hasRole("TECNICO")
                             .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/pendientes").hasRole("ADMIN")
                             .requestMatchers(org.springframework.http.HttpMethod.GET,

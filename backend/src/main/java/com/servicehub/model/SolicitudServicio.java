@@ -99,6 +99,18 @@ public class SolicitudServicio {
     @Column(length = 500)
     private String fotoUrl;
 
+    @Column(name = "foto_storage_key", length = 300)
+    private String fotoStorageKey;
+
+    @Column(name = "cancel_penalty_amount")
+    private Double cancelPenaltyAmount;
+
+    @Column(name = "cancel_refund_amount")
+    private Double cancelRefundAmount;
+
+    @Column(name = "no_show_type", length = 30)
+    private String noShowType;
+
     @Column(length = 20)
     private String fechaProgramada;
 

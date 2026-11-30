@@ -36,6 +36,8 @@ public class SolicitudService {
     private final TecnicoRepository tecnicoRepository;
     private final UsuarioRepository usuarioRepository;
     private final com.servicehub.repository.DistritoRepository distritoRepository;
+    private final com.servicehub.service.storage.FileStorageService fileStorageService;
+    private final com.servicehub.service.notification.ExternalNotificationService externalNotificationService;
 
     /** Lista todas las solicitudes registradas. */
     @Transactional(readOnly = true)
@@ -207,7 +209,16 @@ public class SolicitudService {
                 .clienteLng(destLng)
                 .build());
         solicitud.setPago(com.servicehub.model.PagoServicio.builder().solicitud(solicitud).build());
-        return toResponse(solicitudRepository.save(solicitud));
+        SolicitudServicio saved = solicitudRepository.save(solicitud);
+        if (saved.getTecnicoAsignado() != null && externalNotificationService != null) {
+            externalNotificationService.notifyTecnicoAsync(
+                    saved.getTecnicoAsignado(),
+                    com.servicehub.model.TipoEventoNotificacion.SOLICITUD_NUEVA,
+                    java.util.Map.of(
+                            "codigo", saved.getCodigo() != null ? saved.getCodigo() : "#" + saved.getId(),
+                            "detalle", saved.getTitulo()));
+        }
+        return toResponse(saved);
     }
 
     /** Asignación automática: prioriza cercanía por Haversine (y luego calificación), con fallback a distrito. */
@@ -381,7 +392,14 @@ public class SolicitudService {
             sol.getTracking().setProLng(null);
             sol.getTracking().setUltimaActualizacion(null);
         }
-        return toResponse(solicitudRepository.save(sol));
+        SolicitudServicio saved = solicitudRepository.save(sol);
+        if (externalNotificationService != null) {
+            externalNotificationService.notifyClienteAsync(
+                    saved.getCliente(),
+                    com.servicehub.model.TipoEventoNotificacion.SERVICIO_COMPLETADO,
+                    java.util.Map.of("codigo", saved.getCodigo() != null ? saved.getCodigo() : "#" + saved.getId()));
+        }
+        return toResponse(saved);
     }
 
     private void validarTecnicoAsignadoEnSesion(SolicitudServicio sol) {
@@ -481,7 +499,7 @@ public class SolicitudService {
         }
     }
 
-    /** Guarda la fotografía del problema subida por el cliente y actualiza fotoUrl. */
+    /** Guarda la fotografía privada de avería usando FileStorageService (validación magic bytes, strip EXIF, compresión). */
     @Transactional
     public SolicitudDTO.Response guardarFoto(Long id, org.springframework.web.multipart.MultipartFile archivo) {
         SolicitudServicio sol = findEntity(id);
@@ -491,45 +509,32 @@ public class SolicitudService {
             throw new IllegalArgumentException("El archivo de imagen no puede estar vacío");
         }
 
-        try {
-            byte[] bytes = archivo.getBytes();
-            String extension = detectarTipoImagen(bytes);
-            if (extension == null) {
-                throw new IllegalArgumentException("Formato no permitido. Solo se aceptan imágenes JPG, PNG o WEBP reales");
-            }
-
-            java.nio.file.Path carpetaUploads = java.nio.file.Paths.get("uploads", "solicitudes");
-            if (!java.nio.file.Files.exists(carpetaUploads)) {
-                java.nio.file.Files.createDirectories(carpetaUploads);
-            }
-
-            // Eliminar foto anterior si existía para mantener exactamente un archivo por solicitud
-            try (java.util.stream.Stream<java.nio.file.Path> stream = java.nio.file.Files.list(carpetaUploads)) {
-                stream.filter(p -> p.getFileName().toString().startsWith("solicitud-" + id + "."))
-                      .forEach(p -> {
-                          try { java.nio.file.Files.deleteIfExists(p); } catch (Exception ignored) {}
-                      });
-            }
-
-            String nombreArchivo = "solicitud-" + id + extension;
-            java.nio.file.Path rutaDestino = carpetaUploads.resolve(nombreArchivo);
-            java.nio.file.Files.write(rutaDestino, bytes);
-
-            sol.setFotoUrl("/api/solicitudes/" + id + "/foto");
-            return toResponse(solicitudRepository.save(sol));
-        } catch (java.io.IOException e) {
-            throw new IllegalStateException("Error al almacenar la imagen en el servidor: " + e.getMessage());
+        if (sol.getFotoStorageKey() != null && !sol.getFotoStorageKey().isBlank()) {
+            fileStorageService.delete(sol.getFotoStorageKey());
         }
+        var stored = fileStorageService.store(
+                archivo,
+                com.servicehub.service.storage.StorageScope.PRIVATE,
+                "solicitudes",
+                false);
+        sol.setFotoStorageKey(stored.objectKey());
+        sol.setFotoUrl("/api/solicitudes/" + id + "/foto");
+        return toResponse(solicitudRepository.save(sol));
     }
 
-    /** Obtiene el recurso de la fotografía asociada a la solicitud. */
+    /** Obtiene el recurso de la fotografía asociada a la solicitud desde FileStorageService. */
     @Transactional(readOnly = true)
     public org.springframework.core.io.Resource obtenerFoto(Long id) {
         SolicitudServicio sol = findEntity(id);
         validarAccesoFoto(sol);
 
-        if (sol.getFotoUrl() == null) {
+        if (sol.getFotoUrl() == null && sol.getFotoStorageKey() == null) {
             throw new ResourceNotFoundException("La solicitud id: " + id + " no tiene fotografía adjunta");
+        }
+
+        if (sol.getFotoStorageKey() != null && !sol.getFotoStorageKey().isBlank()) {
+            byte[] bytes = fileStorageService.load(sol.getFotoStorageKey());
+            return new org.springframework.core.io.ByteArrayResource(bytes);
         }
 
         try {

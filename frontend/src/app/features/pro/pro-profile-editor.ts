@@ -11,10 +11,11 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
+import { NotificationPreferencesPanel } from '../../shared/notification-preferences-panel/notification-preferences-panel';
 
 @Component({
   selector: 'app-pro-profile-editor',
-  imports: [ReactiveFormsModule, AppIcon],
+  imports: [ReactiveFormsModule, AppIcon, NotificationPreferencesPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -436,6 +437,8 @@ import { AppIcon } from '../../shared/icon/icon';
             </form>
           </div>
         </div>
+
+        <app-notification-preferences-panel />
       }
     </section>
   `,

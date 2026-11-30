@@ -47,6 +47,7 @@ public class ContratoFlowController {
     private final NotificacionRepository notificacionRepo;
     private final SimpMessagingTemplate messagingTemplate;
     private final PagoEscrowService pagoEscrowService;
+    private final com.servicehub.service.notification.ExternalNotificationService externalNotificationService;
 
     @Value("${app.tracking.average-speed-kmh:22.0}")
     private double averageSpeedKmh = 22.0;
@@ -96,6 +97,14 @@ public class ContratoFlowController {
                 .title("Nueva contraoferta")
                 .message(req.getByName() + " propuso S/ " + req.getAmount() + " para " + sol.getTitulo())
                 .build());
+        Map<String, String> vars = Map.of(
+                "codigo", sol.getCodigo() != null ? sol.getCodigo() : "#" + id,
+                "monto", String.format(java.util.Locale.US, "%.2f", req.getAmount()));
+        if ("cliente".equalsIgnoreCase(req.getByRole())) {
+            externalNotificationService.notifyTecnicoAsync(sol.getTecnicoAsignado(), TipoEventoNotificacion.CONTRAOFERTA, vars);
+        } else {
+            externalNotificationService.notifyClienteAsync(sol.getCliente(), TipoEventoNotificacion.CONTRAOFERTA, vars);
+        }
         return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
     }
 
@@ -120,6 +129,11 @@ public class ContratoFlowController {
         }
         String actor = body != null && body.get("actor") != null ? body.get("actor").toString() : "Sistema";
         registrarTimeline(sol, "ASIGNADA", "Oferta aceptada (S/ " + sol.getMontoAcordado() + ")", actor, null);
+        Map<String, String> vars = Map.of(
+                "codigo", sol.getCodigo() != null ? sol.getCodigo() : "#" + id,
+                "monto", String.format(java.util.Locale.US, "%.2f", sol.getMontoAcordado()));
+        externalNotificationService.notifyClienteAsync(sol.getCliente(), TipoEventoNotificacion.ACEPTACION, vars);
+        externalNotificationService.notifyTecnicoAsync(sol.getTecnicoAsignado(), TipoEventoNotificacion.ACEPTACION, vars);
         return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
     }
 
@@ -138,6 +152,10 @@ public class ContratoFlowController {
         tr.setUltimaActualizacion(null);
         registrarTimeline(sol, "EN_CAMINO", "Técnico en camino",
                 sol.getTecnicoAsignado() != null ? sol.getTecnicoAsignado().getNombre() : "Técnico", null);
+        externalNotificationService.notifyClienteAsync(
+                sol.getCliente(),
+                TipoEventoNotificacion.TECNICO_EN_CAMINO,
+                Map.of("codigo", sol.getCodigo() != null ? sol.getCodigo() : "#" + id));
         SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
         messagingTemplate.convertAndSend("/topic/contratos/" + id + "/tracking", resp);
         return ResponseEntity.ok(broadcast(resp));
@@ -182,8 +200,17 @@ public class ContratoFlowController {
         tr.setUltimaActualizacion(now);
 
         if (distKm < ARRIVAL_THRESHOLD_KM) {
+            boolean wasAlreadyArrived = tr.getProgresoRuta() != null && tr.getProgresoRuta() >= 100;
             tr.setProgresoRuta(100);
             tr.setEtaMinutos(0);
+            if (!wasAlreadyArrived) {
+                externalNotificationService.notifyClienteAsync(
+                        sol.getCliente(),
+                        TipoEventoNotificacion.TECNICO_LLEGO,
+                        Map.of(
+                                "codigo", sol.getCodigo() != null ? sol.getCodigo() : "#" + id,
+                                "codigoVerificacion", sol.getCodigoVerificacion() != null ? sol.getCodigoVerificacion() : ""));
+            }
         } else {
             if (tr.getDistanciaInicialKm() == null || tr.getDistanciaInicialKm() < distKm) {
                 tr.setDistanciaInicialKm(Math.max(distKm, 0.1));

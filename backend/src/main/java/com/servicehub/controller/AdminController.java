@@ -32,6 +32,7 @@ public class AdminController {
     private final SolicitudRepository solicitudRepo;
     private final EspecialidadRepository especialidadRepo;
     private final DistritoRepository distritoRepo;
+    private final com.servicehub.service.notification.ExternalNotificationService externalNotificationService;
 
     @PatchMapping("/api/admin/tecnicos/{id}/validar")
     @PreAuthorize("hasRole('ADMIN')")
@@ -62,6 +63,12 @@ public class AdminController {
             t.setAccountStatus("bloqueado");
         }
         registrarAudit(auth.getName(), "Validación técnico (" + req.getDecision() + ")", t.getNombre() + " " + t.getApellido());
+        externalNotificationService.notifyTecnicoAsync(
+                t,
+                TipoEventoNotificacion.VALIDACION_TECNICO,
+                Map.of(
+                        "estado", req.getDecision() != null ? req.getDecision() : "actualizada",
+                        "detalle", req.getNote() != null ? req.getNote() : ""));
         return ResponseEntity.ok(tecnicoService.toDTO(tecnicoRepo.save(t)));
     }
 
@@ -127,45 +134,6 @@ public class AdminController {
         return ResponseEntity.ok(reporteRepo.save(r));
     }
 
-    @GetMapping("/api/disputas")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Transactional(readOnly = true)
-    public ResponseEntity<List<Disputa>> listarDisputas() {
-        return ResponseEntity.ok(disputaRepo.findAllByOrderByCreatedAtDesc());
-    }
-
-    @PostMapping("/api/disputas")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
-    @Transactional(rollbackFor = Exception.class)
-    public ResponseEntity<Disputa> abrirDisputa(@RequestBody DisputaRequest req) {
-        SolicitudServicio sol = solicitudRepo.findById(req.getContractId())
-                .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
-        sol.setEstado(EstadoSolicitud.EN_DISPUTA);
-        solicitudRepo.save(sol);
-        return ResponseEntity.ok(disputaRepo.save(Disputa.builder()
-                .solicitud(sol)
-                .amountInDispute(req.getAmountInDispute())
-                .reason(req.getReason())
-                .clientStatement(req.getClientStatement())
-                .proStatement(req.getProStatement())
-                .build()));
-    }
-
-    @PatchMapping("/api/disputas/{id}/resolver")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Transactional(rollbackFor = Exception.class)
-    public ResponseEntity<Disputa> resolverDisputa(@PathVariable Long id, @RequestBody Map<String, Object> body, Authentication auth) {
-        Disputa d = disputaRepo.findById(id).orElseThrow(() -> new ResourceNotFoundException("Disputa no encontrada"));
-        d.setStatus(body.getOrDefault("status", "cerrada").toString());
-        d.setResolutionNote(body.get("note") != null ? body.get("note").toString() : null);
-        if (body.get("refundPercent") != null) {
-            d.setRefundPercent(Integer.valueOf(body.get("refundPercent").toString()));
-        }
-        registrarAudit(auth.getName(), "Resolución disputa #" + id,
-                d.getSolicitud().getCodigo() != null ? d.getSolicitud().getCodigo() : "#" + d.getSolicitud().getId());
-        return ResponseEntity.ok(disputaRepo.save(d));
-    }
-
     @GetMapping("/api/config/public")
     @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> obtenerConfig() {
@@ -175,13 +143,25 @@ public class AdminController {
                         .cancellationPolicy("Cancelación gratuita hasta 2 horas antes de la cita programada.")
                         .dataProtectionText("Conforme a la Ley N° 29733 de Protección de Datos Personales, ServiceHub resguarda los datos únicamente para validación y seguridad del servicio.")
                         .build());
-        return ResponseEntity.ok(Map.of(
-                "commissionPercent", cfg.getCommissionPercent(),
-                "categories", especialidadRepo.findAll().stream().map(Especialidad::getNombre).toList(),
-                "coverageZones", distritoRepo.findByActivoTrueOrderByNombreAsc().stream().map(Distrito::getNombre).toList(),
-                "cancellationPolicy", cfg.getCancellationPolicy() != null ? cfg.getCancellationPolicy() : "",
-                "dataProtectionText", cfg.getDataProtectionText() != null ? cfg.getDataProtectionText() : ""
-        ));
+        java.util.Map<String, Object> res = new java.util.LinkedHashMap<>();
+        res.put("commissionPercent", cfg.getCommissionPercent());
+        res.put("escrowReleaseHours", cfg.getEscrowReleaseHours() != null ? cfg.getEscrowReleaseHours() : 48);
+        res.put("minWithdrawalAmount", cfg.getMinWithdrawalAmount() != null ? cfg.getMinWithdrawalAmount() : 20.0);
+        res.put("cancelFreeWindowMinutes", cfg.getCancelFreeWindowMinutes() != null ? cfg.getCancelFreeWindowMinutes() : 120);
+        res.put("cancelPartialWindowMinutes", cfg.getCancelPartialWindowMinutes() != null ? cfg.getCancelPartialWindowMinutes() : 30);
+        res.put("cancelPartialPenaltyPercent", cfg.getCancelPartialPenaltyPercent() != null ? cfg.getCancelPartialPenaltyPercent() : 50.0);
+        res.put("cancelLatePenaltyPercent", cfg.getCancelLatePenaltyPercent() != null ? cfg.getCancelLatePenaltyPercent() : 100.0);
+        res.put("noShowGraceMinutes", cfg.getNoShowGraceMinutes() != null ? cfg.getNoShowGraceMinutes() : 30);
+        res.put("noShowMaxStrikes", cfg.getNoShowMaxStrikes() != null ? cfg.getNoShowMaxStrikes() : 3);
+        res.put("noShowSuspensionDays", cfg.getNoShowSuspensionDays() != null ? cfg.getNoShowSuspensionDays() : 7);
+        res.put("clientNoShowVisitFee", cfg.getClientNoShowVisitFee() != null ? cfg.getClientNoShowVisitFee() : 35.0);
+        res.put("clientNoShowMaxDistanceMeters", cfg.getClientNoShowMaxDistanceMeters() != null ? cfg.getClientNoShowMaxDistanceMeters() : 100.0);
+        res.put("disputeWindowHours", cfg.getDisputeWindowHours() != null ? cfg.getDisputeWindowHours() : 48);
+        res.put("categories", especialidadRepo.findAll().stream().map(Especialidad::getNombre).toList());
+        res.put("coverageZones", distritoRepo.findByActivoTrueOrderByNombreAsc().stream().map(Distrito::getNombre).toList());
+        res.put("cancellationPolicy", cfg.getCancellationPolicy() != null ? cfg.getCancellationPolicy() : "");
+        res.put("dataProtectionText", cfg.getDataProtectionText() != null ? cfg.getDataProtectionText() : "");
+        return ResponseEntity.ok(res);
     }
 
     @PutMapping("/api/admin/config")

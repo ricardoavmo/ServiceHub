@@ -14,6 +14,7 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
 import { ContractChatDrawer } from '../../shared/contract-chat-drawer/contract-chat-drawer';
 import { ContractDetailSummary } from '../../shared/contract-detail-summary/contract-detail-summary';
 import { PaymentCardPreview } from '../../shared/payment-card-preview/payment-card-preview';
+import { DisputePanel } from '../../shared/dispute-panel/dispute-panel';
 
 @Component({
   selector: 'app-client-contracts',
@@ -26,6 +27,7 @@ import { PaymentCardPreview } from '../../shared/payment-card-preview/payment-ca
     ContractChatDrawer,
     ContractDetailSummary,
     PaymentCardPreview,
+    DisputePanel,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -761,20 +763,30 @@ import { PaymentCardPreview } from '../../shared/payment-card-preview/payment-ca
                   </div>
                 }
 
-                <!-- Cancel / Report problem actions -->
+                <!-- Cancel / Report problem / No-show actions -->
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-zinc-100">
-                  @if (['enviada', 'negociacion', 'aceptada'].includes(c.status)) {
-                    <button
-                      type="button"
-                      (click)="store.rejectOrCancelContract(c.id, c.clientName, 'Cancelado por cliente')"
-                      class="min-h-[38px] px-3.5 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition-colors inline-flex items-center gap-1.5"
-                    >
-                      <app-icon name="x-circle" [size]="15" />
-                      <span>Cancelar solicitud</span>
-                    </button>
-                  } @else {
-                    <span></span>
-                  }
+                  <div class="flex flex-wrap items-center gap-2">
+                    @if (['enviada', 'negociacion', 'aceptada', 'en_camino'].includes(c.status)) {
+                      <button
+                        type="button"
+                        (click)="openCancelPreview(c)"
+                        class="min-h-[38px] px-3.5 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <app-icon name="x-circle" [size]="15" />
+                        <span>Cancelar solicitud</span>
+                      </button>
+                    }
+                    @if (['aceptada', 'en_camino'].includes(c.status)) {
+                      <button
+                        type="button"
+                        (click)="reportTechNoShow(c)"
+                        class="min-h-[38px] px-3.5 rounded-xl border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-900 hover:bg-amber-100 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <app-icon name="clock" [size]="14" />
+                        <span>Reportar no-show técnico</span>
+                      </button>
+                    }
+                  </div>
 
                   @if (c.status !== 'enviada' && c.status !== 'cancelada') {
                     <button
@@ -787,6 +799,58 @@ import { PaymentCardPreview } from '../../shared/payment-card-preview/payment-ca
                     </button>
                   }
                 </div>
+
+                @if (cancelPreview(); as cp) {
+                  <div class="p-4 rounded-xl bg-amber-50 border border-amber-300 space-y-3 text-xs">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="font-bold text-amber-950">Confirmar cancelación ({{ cp.window }})</p>
+                        <p class="text-amber-900 mt-0.5">{{ cp.explanation }}</p>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="cancelPreview.set(null)"
+                        class="text-zinc-500 hover:text-zinc-900 font-bold px-2 cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 font-mono-tabular">
+                      <div class="p-2 rounded-lg bg-white border border-amber-200">
+                        <p class="text-[10px] text-zinc-500">Penalidad ({{ cp.penaltyPercent }}%)</p>
+                        <p class="font-bold text-rose-700">S/ {{ cp.penaltyAmount.toFixed(2) }}</p>
+                      </div>
+                      <div class="p-2 rounded-lg bg-white border border-amber-200">
+                        <p class="text-[10px] text-zinc-500">Reembolso estimado</p>
+                        <p class="font-bold text-emerald-700">S/ {{ cp.refundAmount.toFixed(2) }}</p>
+                      </div>
+                      <div class="p-2 rounded-lg bg-white border border-amber-200">
+                        <p class="text-[10px] text-zinc-500">Compensación técnico</p>
+                        <p class="font-bold text-zinc-800">S/ {{ cp.technicianCompensation.toFixed(2) }}</p>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        (click)="confirmCancelWithPolicy(c)"
+                        class="min-h-[38px] px-4 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 cursor-pointer"
+                      >
+                        Confirmar cancelación
+                      </button>
+                      <button
+                        type="button"
+                        (click)="cancelPreview.set(null)"
+                        class="min-h-[38px] px-3 rounded-lg bg-white border border-zinc-200 text-zinc-700 font-semibold cursor-pointer"
+                      >
+                        Mantener servicio
+                      </button>
+                    </div>
+                  </div>
+                }
+
+                @if (c.status === 'en_disputa') {
+                  <app-dispute-panel [contractId]="c.id" />
+                }
 
                 @if (showProblemModal()) {
                   <form
@@ -841,6 +905,57 @@ export class ClientContracts implements OnInit {
   private readonly api = inject(ApiService);
   private readonly platformId = inject(PLATFORM_ID);
   readonly isTokenizingPayment = signal(false);
+  readonly cancelPreview = signal<{
+    solicitudId: number;
+    window: string;
+    penaltyPercent: number;
+    baseAmount: number;
+    paidAmount: number;
+    penaltyAmount: number;
+    refundAmount: number;
+    technicianCompensation: number;
+    explanation: string;
+  } | null>(null);
+
+  openCancelPreview(contract: ServiceContract): void {
+    const id = Number(contract.id);
+    if (!Number.isFinite(id) || id <= 0) {
+      this.store.rejectOrCancelContract(contract.id, contract.clientName, 'Cancelado por cliente');
+      return;
+    }
+    this.api.getCancellationPreview(id).subscribe({
+      next: (preview) => this.cancelPreview.set(preview),
+      error: (err) =>
+        this.store.pushToast('error', err?.error?.message || 'No se pudo calcular la política de cancelación.'),
+    });
+  }
+
+  confirmCancelWithPolicy(contract: ServiceContract): void {
+    const id = Number(contract.id);
+    if (!Number.isFinite(id) || id <= 0) return;
+    this.api.cancelContractWithPolicy(id, 'Cancelado por cliente tras revisar política').subscribe({
+      next: (res) => {
+        this.cancelPreview.set(null);
+        this.store.syncContractsFromBackend();
+        this.store.pushToast('info', String(res['message'] || 'Solicitud cancelada aplicando la política vigente.'));
+      },
+      error: (err) =>
+        this.store.pushToast('error', err?.error?.message || 'No se pudo cancelar el servicio.'),
+    });
+  }
+
+  reportTechNoShow(contract: ServiceContract): void {
+    const id = Number(contract.id);
+    if (!Number.isFinite(id) || id <= 0) return;
+    this.api.reportTechNoShow(id, 'El técnico no llegó tras el tiempo de tolerancia').subscribe({
+      next: (res) => {
+        this.store.syncContractsFromBackend();
+        this.store.pushToast('info', String(res['message'] || 'No-show del técnico registrado.'));
+      },
+      error: (err) =>
+        this.store.pushToast('error', err?.error?.message || 'Aún no se cumple el plazo para reportar no-show.'),
+    });
+  }
 
   downloadReceiptPdf(contract: ServiceContract): void {
     if (!isPlatformBrowser(this.platformId)) return;
@@ -1184,14 +1299,28 @@ export class ClientContracts implements OnInit {
   submitProblem(contractId: string): void {
     if (this.problemForm.invalid) return;
     const v = this.problemForm.getRawValue();
-    this.store.submitReport({
-      contractId,
-      reporterRole: 'cliente',
-      reason: v.reason,
-      description: v.description,
-      evidenceFiles: ['captura_cliente.jpg'],
-    });
-    this.store.openDispute(contractId, v.reason, v.description);
+    const numericId = Number(contractId);
+    if (Number.isFinite(numericId) && numericId > 0) {
+      this.api
+        .openDispute({
+          solicitudId: numericId,
+          reason: v.reason,
+          statement: v.description,
+        })
+        .subscribe({
+          next: () => {
+            this.store.syncContractsFromBackend();
+            this.store.pushToast(
+              'info',
+              'Disputa abierta correctamente. La liberación del pago quedó congelada hasta resolución.',
+            );
+          },
+          error: (err) =>
+            this.store.pushToast('error', err?.error?.message || 'No se pudo abrir la disputa.'),
+        });
+    } else {
+      this.store.openDispute(contractId, v.reason, v.description);
+    }
     this.showProblemModal.set(false);
     this.problemForm.reset();
   }

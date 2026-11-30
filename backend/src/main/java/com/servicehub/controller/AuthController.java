@@ -55,33 +55,25 @@ public class AuthController {
     private final PasswordResetService passwordResetService;
     private final AuthRateLimiter rateLimiter;
     private final AuditLogRepository auditLogRepository;
+    private final com.servicehub.service.storage.FileStorageService fileStorageService;
 
-    /** Sube un documento de verificación (DNI, antecedentes, certificado o foto) para el registro de técnicos. */
+    /** Sube un documento de verificación privado (DNI, antecedentes, certificado o foto) para el registro de técnicos. */
     @PostMapping(value = "/documentos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, String>> subirDocumento(@RequestParam("archivo") MultipartFile archivo) {
         if (archivo == null || archivo.isEmpty()) {
             throw new IllegalArgumentException("El archivo es obligatorio");
         }
         String original = archivo.getOriginalFilename() != null ? archivo.getOriginalFilename() : "documento.pdf";
-        String cleanName = original.replaceAll("[^a-zA-Z0-9._-]", "_");
-        int dot = cleanName.lastIndexOf('.');
-        String ext = dot >= 0 ? cleanName.substring(dot).toLowerCase() : "";
-        if (!ALLOWED_EXT.contains(ext)) {
-            throw new IllegalArgumentException("Formato no permitido. Usa PDF, JPG, PNG, WEBP o AVIF.");
-        }
-        try {
-            Path dir = Paths.get("uploads", "documentos").toAbsolutePath().normalize();
-            Files.createDirectories(dir);
-            String storedName = UUID.randomUUID().toString().substring(0, 8) + "_" + cleanName;
-            Path target = dir.resolve(storedName);
-            Files.copy(archivo.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
-            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
-                    "url", "/uploads/documentos/" + storedName,
-                    "fileName", original
-            ));
-        } catch (IOException e) {
-            throw new IllegalStateException("No se pudo guardar el archivo: " + e.getMessage());
-        }
+        var stored = fileStorageService.store(
+                archivo,
+                com.servicehub.service.storage.StorageScope.PRIVATE,
+                "documentos",
+                true);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "url", stored.url(),
+                "objectKey", stored.objectKey(),
+                "fileName", original
+        ));
     }
 
     /** Endpoint público de registro de usuarios con límite de intentos por IP. */

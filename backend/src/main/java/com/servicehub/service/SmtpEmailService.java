@@ -58,4 +58,20 @@ public class SmtpEmailService implements EmailService {
             throw new IllegalStateException("No se pudo enviar el correo de recuperación.");
         }
     }
+
+    @Override
+    public void sendNotificationEmail(String toEmail, String subject, String plainBody) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
+            helper.setFrom(fromAddress);
+            helper.setTo(toEmail);
+            helper.setSubject(subject);
+            helper.setText(plainBody, false);
+            mailSender.send(message);
+        } catch (MessagingException e) {
+            log.error("Error enviando correo de notificación a {}", toEmail, e);
+            throw new IllegalStateException("No se pudo enviar el correo de notificación.");
+        }
+    }
 }

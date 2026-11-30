@@ -25,6 +25,7 @@ import { MapView } from '../../shared/map-view/map-view';
 import { StatusBadge } from '../../shared/status-badge/status-badge';
 import { ContractChatDrawer } from '../../shared/contract-chat-drawer/contract-chat-drawer';
 import { ContractDetailSummary } from '../../shared/contract-detail-summary/contract-detail-summary';
+import { DisputePanel } from '../../shared/dispute-panel/dispute-panel';
 
 @Component({
   selector: 'app-pro-execution',
@@ -36,6 +37,7 @@ import { ContractDetailSummary } from '../../shared/contract-detail-summary/cont
     StatusBadge,
     ContractChatDrawer,
     ContractDetailSummary,
+    DisputePanel,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -194,6 +196,14 @@ import { ContractDetailSummary } from '../../shared/contract-detail-summary/cont
                       <app-icon name="lock" [size]="13" customClass="text-zinc-500 shrink-0" />
                       <span>La llegada se marcará automáticamente cuando tu GPS esté a menos de 50 metros del domicilio para ingresar el código del cliente.</span>
                     </p>
+                    <button
+                      type="button"
+                      (click)="reportClientNoShowWithGps(c.id)"
+                      class="mt-2 min-h-[36px] px-3.5 rounded-xl border border-amber-300 bg-white text-xs font-semibold text-amber-900 hover:bg-amber-50 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <app-icon name="map-pin" [size]="13" />
+                      <span>Reportar cliente ausente (No-show con GPS)</span>
+                    </button>
                   </div>
                 } @else {
                   <!-- Step 3: Arrived at client address -> Enter 4-digit code to start work -->
@@ -643,6 +653,10 @@ import { ContractDetailSummary } from '../../shared/contract-detail-summary/cont
                 </form>
               }
             </div>
+
+            @if (c.status === 'en_disputa') {
+              <app-dispute-panel [contractId]="c.id" />
+            }
           </div>
         </div>
 
@@ -690,6 +704,32 @@ export class ProExecution {
   readonly gpsConsentGranted = signal(false);
   readonly gpsActive = signal(false);
   readonly gpsError = signal('');
+
+  reportClientNoShowWithGps(contractId: string): void {
+    if (!isPlatformBrowser(this.platformId) || !('geolocation' in navigator)) {
+      this.store.pushToast('error', 'Se requiere GPS del navegador para acreditar que estás a menos de 100 m.');
+      return;
+    }
+    const id = Number(contractId);
+    if (!Number.isFinite(id) || id <= 0) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        this.api
+          .reportClientNoShow(id, pos.coords.latitude, pos.coords.longitude, 'Cliente no atiende en el domicilio')
+          .subscribe({
+            next: (res) => {
+              this.store.syncContractsFromBackend();
+              this.store.syncWalletFromBackend();
+              this.store.pushToast('success', String(res['message'] || 'No-show del cliente registrado.'));
+            },
+            error: (err) =>
+              this.store.pushToast('error', err?.error?.message || 'No se pudo validar tu ubicación GPS (<100 m).'),
+          });
+      },
+      () => this.store.pushToast('error', 'No se pudo obtener tu posición GPS actual.'),
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  }
   readonly attachedEvidence = signal<string[]>(['captura_chat_evidencia.png', 'audio_respaldo.mp3']);
   private lastLoadedContractId = '';
   private gpsWatchId: number | null = null;

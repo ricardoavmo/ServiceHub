@@ -11,10 +11,11 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
+import { NotificationPreferencesPanel } from '../../shared/notification-preferences-panel/notification-preferences-panel';
 
 @Component({
   selector: 'app-client-profile',
-  imports: [ReactiveFormsModule, AppIcon],
+  imports: [ReactiveFormsModule, AppIcon, NotificationPreferencesPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -192,6 +193,8 @@ import { AppIcon } from '../../shared/icon/icon';
             </button>
           </div>
         </form>
+
+        <app-notification-preferences-panel />
       }
     </section>
   `,
@@ -255,7 +258,7 @@ export class ClientProfileView implements OnInit {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
     this.uploadingPhoto.set(true);
-    this.api.uploadVerificationDocument(file).subscribe({
+    this.api.uploadPublicFile(file, 'avatares').subscribe({
       next: (resp) => {
         this.avatarPreview.set(resp.url);
         this.uploadingPhoto.set(false);

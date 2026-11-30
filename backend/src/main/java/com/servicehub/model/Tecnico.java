@@ -127,6 +127,13 @@ public class Tecnico {
         @Builder.Default
         private Integer porcentajeRecomendacion = 100;
 
+        @Column(name = "no_show_strikes")
+        @Builder.Default
+        private Integer noShowStrikes = 0;
+
+        @Column(name = "suspended_until")
+        private java.time.LocalDateTime suspendedUntil;
+
         @Builder.Default
         private boolean availableNow = true;
 

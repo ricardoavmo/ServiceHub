@@ -42,6 +42,7 @@ public class PagoEscrowService {
     private final EventoTimelineRepository timelineRepository;
     private final AuditLogRepository auditLogRepository;
     private final PaymentGateway paymentGateway;
+    private final com.servicehub.service.notification.ExternalNotificationService externalNotificationService;
     private final SimpMessagingTemplate messagingTemplate;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -137,6 +138,12 @@ public class PagoEscrowService {
             pg.setFechaPago(LocalDateTime.now());
             pg.setNumeroRecibo("REC-" + String.format("%06d", Math.abs((solicitudId * 7919 + System.currentTimeMillis()) % 1_000_000)));
             sol.setEstado(EstadoSolicitud.PAGADA);
+            java.util.Map<String, String> notifVars = java.util.Map.of(
+                    "codigo", sol.getCodigo() != null ? sol.getCodigo() : "#" + solicitudId,
+                    "monto", String.format(java.util.Locale.US, "%.2f", gross),
+                    "detalle", "Fondos retenidos en garantía hasta confirmación del servicio.");
+            externalNotificationService.notifyClienteAsync(sol.getCliente(), TipoEventoNotificacion.PAGO_CONFIRMADO, notifVars);
+            externalNotificationService.notifyTecnicoAsync(sol.getTecnicoAsignado(), TipoEventoNotificacion.PAGO_CONFIRMADO, notifVars);
             timelineRepository.save(EventoTimeline.builder()
                     .solicitud(sol)
                     .status("PAGADA")
@@ -178,10 +185,10 @@ public class PagoEscrowService {
         }
 
         boolean tieneDisputaAbierta = disputaRepository.findBySolicitudId(solicitudId)
-                .map(d -> "abierta".equalsIgnoreCase(d.getStatus()))
+                .map(d -> "ABIERTA".equalsIgnoreCase(d.getStatus()) || "EN_REVISION".equalsIgnoreCase(d.getStatus()))
                 .orElse(false);
         if (tieneDisputaAbierta) {
-            throw new IllegalStateException("No se pueden liberar los fondos mientras exista una disputa abierta.");
+            throw new IllegalStateException("No se pueden liberar los fondos mientras exista una disputa abierta o en revisión.");
         }
 
         double montoALiberar = pg.getMontoRetenido() != null && pg.getMontoRetenido() > 0
@@ -376,7 +383,7 @@ public class PagoEscrowService {
         for (PagoServicio pg : vencidos) {
             try {
                 boolean tieneDisputa = disputaRepository.findBySolicitudId(pg.getSolicitudId())
-                        .map(d -> "abierta".equalsIgnoreCase(d.getStatus()))
+                        .map(d -> "ABIERTA".equalsIgnoreCase(d.getStatus()) || "EN_REVISION".equalsIgnoreCase(d.getStatus()))
                         .orElse(false);
                 if (!tieneDisputa) {
                     liberarFondos(pg.getSolicitudId(), "SCHEDULER_ESCROW");

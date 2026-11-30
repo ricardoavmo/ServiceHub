@@ -22,4 +22,9 @@ public class LogEmailService implements EmailService {
         log.info("[DEV EMAIL] Enlace temporal (30 min): {}", resetLink);
         log.info("==================================================================");
     }
+
+    @Override
+    public void sendNotificationEmail(String toEmail, String subject, String plainBody) {
+        log.info("[DEV EMAIL NOTIF] Para <{}> | Asunto: {} | Mensaje: {}", toEmail, subject, plainBody);
+    }
 }

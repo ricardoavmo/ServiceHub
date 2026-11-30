@@ -283,65 +283,221 @@ import { AppIcon } from '../../shared/icon/icon';
         }
       </div>
 
-      <!-- Disputes & Refunds -->
+      <!-- Métricas de disputas por técnico (detección de reincidentes) -->
+      @if (disputeMetrics().length > 0) {
+        <div class="sh-card overflow-hidden">
+          <div class="px-5 py-4 border-b border-zinc-200">
+            <h2 class="text-base font-bold text-zinc-900">Métricas de disputas por técnico (Reincidencia)</h2>
+            <p class="text-xs text-zinc-500 mt-0.5">
+              Identifica técnicos reincidentes por disputas resueltas en contra, reembolsos acumulados y strikes de no-show.
+            </p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-zinc-50 border-b border-zinc-200 text-zinc-600">
+                <tr>
+                  <th class="px-4 py-2.5 font-semibold">Técnico</th>
+                  <th class="px-4 py-2.5 font-semibold text-center">Total</th>
+                  <th class="px-4 py-2.5 font-semibold text-center">Abiertas</th>
+                  <th class="px-4 py-2.5 font-semibold text-center">En contra</th>
+                  <th class="px-4 py-2.5 font-semibold text-center">Parciales</th>
+                  <th class="px-4 py-2.5 font-semibold text-center">Strikes</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Reembolsado</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Riesgo</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-zinc-100">
+                @for (m of disputeMetrics(); track m['tecnicoId']) {
+                  <tr class="hover:bg-zinc-50/70">
+                    <td class="px-4 py-2.5 font-bold text-zinc-900">
+                      {{ m['tecnicoNombre'] }} <span class="font-normal text-zinc-500">(DNI {{ m['tecnicoDni'] }})</span>
+                    </td>
+                    <td class="px-4 py-2.5 text-center font-mono-tabular font-bold">{{ m['totalDisputas'] }}</td>
+                    <td class="px-4 py-2.5 text-center font-mono-tabular">{{ m['abiertas'] }}</td>
+                    <td class="px-4 py-2.5 text-center font-mono-tabular text-rose-700 font-bold">{{ m['resueltasContraTecnico'] }}</td>
+                    <td class="px-4 py-2.5 text-center font-mono-tabular">{{ m['resueltasParcial'] }}</td>
+                    <td class="px-4 py-2.5 text-center font-mono-tabular">{{ m['noShowStrikes'] }}</td>
+                    <td class="px-4 py-2.5 text-right font-mono-tabular">S/ {{ (+(m['totalReembolsadoClientes'] ?? 0)).toFixed(2) }}</td>
+                    <td class="px-4 py-2.5 text-right">
+                      <span
+                        class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase"
+                        [class.bg-rose-100]="m['riesgoReincidencia'] === 'ALTO_REINCIDENTE'"
+                        [class.text-rose-800]="m['riesgoReincidencia'] === 'ALTO_REINCIDENTE'"
+                        [class.bg-amber-100]="m['riesgoReincidencia'] === 'MEDIO'"
+                        [class.text-amber-800]="m['riesgoReincidencia'] === 'MEDIO'"
+                        [class.bg-emerald-100]="m['riesgoReincidencia'] === 'BAJO'"
+                        [class.text-emerald-800]="m['riesgoReincidencia'] === 'BAJO'"
+                      >
+                        {{ m['riesgoReincidencia'] }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+
+      <!-- Disputes & Refunds (Backend completo: evidencias privadas, chat solo texto, timeline, resolución financiera) -->
       <div class="space-y-4">
         <h2 class="text-lg font-bold text-zinc-900">
-          Disputas y reembolsos ({{ store.disputes().length }})
+          Disputas y mediación ({{ backendDisputes().length }})
         </h2>
 
-        @for (d of store.disputes(); track d.id) {
-          <article class="sh-card p-5 space-y-3">
-            <div class="flex items-center justify-between gap-3">
-              <div>
-                <span class="font-mono-tabular text-xs font-semibold text-zinc-500">{{ d.contractCode }}</span>
-                <h3 class="text-base font-bold text-zinc-900">{{ d.reason }}</h3>
+        @if (backendDisputes().length === 0) {
+          <div class="sh-card p-6 text-center text-xs text-zinc-500">
+            No hay disputas registradas actualmente.
+          </div>
+        } @else {
+          @for (d of backendDisputes(); track d['id']) {
+            <article class="sh-card p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span class="font-mono-tabular text-xs font-semibold text-zinc-500">
+                    Disputa #{{ d['id'] }} · {{ d['contractCode'] }} · {{ d['status'] }}
+                  </span>
+                  <h3 class="text-base font-bold text-zinc-900">{{ d['reason'] }}</h3>
+                  <p class="text-xs text-zinc-500">
+                    Cliente: {{ d['clientName'] }} · Técnico: {{ d['proName'] }}
+                  </p>
+                </div>
+                <span class="font-mono-tabular text-base font-extrabold text-orange-700">
+                  En disputa: S/ {{ (+(d['amountInDispute'] ?? 0)).toFixed(2) }}
+                </span>
               </div>
-              <span class="font-mono-tabular text-base font-extrabold text-orange-700">
-                En disputa: S/ {{ d.amountInDispute }}
-              </span>
-            </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200">
-                <p class="font-bold text-zinc-800">Versión cliente ({{ d.clientName }})</p>
-                <p class="text-zinc-600 mt-1">{{ d.clientStatement }}</p>
-              </div>
-              <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200">
-                <p class="font-bold text-zinc-800">Versión profesional ({{ d.proName }})</p>
-                <p class="text-zinc-600 mt-1">{{ d.proStatement }}</p>
-              </div>
-            </div>
+              <!-- Evidencias de ambas partes -->
+              @if (asArray(d['evidencias']).length > 0) {
+                <div class="space-y-2">
+                  <p class="text-xs font-bold text-zinc-800">Evidencias privadas ({{ asArray(d['evidencias']).length }})</p>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                    @for (ev of asArray(d['evidencias']); track ev['id']) {
+                      <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200 space-y-1">
+                        <p class="font-bold text-zinc-800">{{ ev['authorRole'] }} · {{ ev['authorName'] }}</p>
+                        @if (ev['texto']) {
+                          <p class="text-zinc-600">{{ ev['texto'] }}</p>
+                        }
+                        @if (ev['presignedUrl']) {
+                          <a
+                            [href]="resolveBackendUrl(ev['presignedUrl'])"
+                            target="_blank"
+                            rel="noopener"
+                            class="inline-block text-orange-700 font-semibold hover:underline"
+                          >
+                            Ver archivo privado (URL prefirmada 10 min)
+                          </a>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
 
-            @if (d.status === 'abierta') {
-              <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100">
-                <button
-                  type="button"
-                  (click)="store.resolveDispute(d.id, 'resuelta_reembolso', 100, 'Reembolso 100% al cliente')"
-                  class="min-h-[40px] px-3.5 rounded-xl bg-orange-700 text-white text-xs font-semibold"
-                >
-                  Reembolsar 100% al cliente
-                </button>
-                <button
-                  type="button"
-                  (click)="store.resolveDispute(d.id, 'resuelta_tecnico', 0, 'Pago liberado al técnico según evidencia')"
-                  class="min-h-[40px] px-3.5 sh-btn-primary text-xs"
-                >
-                  Liberar pago al técnico
-                </button>
-                <button
-                  type="button"
-                  (click)="store.resolveDispute(d.id, 'cerrada', 50, 'Acuerdo parcial 50/50')"
-                  class="min-h-[40px] px-3.5 rounded-xl border border-zinc-200 text-xs font-semibold text-zinc-700"
-                >
-                  Acuerdo parcial 50%
-                </button>
+              <!-- Línea de tiempo de la disputa -->
+              @if (asArray(d['timeline']).length > 0) {
+                <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200 space-y-1.5 text-xs">
+                  <p class="font-bold text-zinc-800">Línea de tiempo</p>
+                  @for (ev of asArray(d['timeline']); track ev['id']) {
+                    <p class="text-zinc-600">
+                      <span class="font-semibold text-zinc-800">[{{ ev['estado'] }}]</span>
+                      {{ ev['etiqueta'] }} — {{ ev['actor'] }}
+                      @if (ev['nota']) { · {{ ev['nota'] }} }
+                    </p>
+                  }
+                </div>
+              }
+
+              <!-- Chat de disputa (solo texto) -->
+              <div class="p-3 rounded-xl bg-white border border-zinc-200 space-y-2 text-xs">
+                <p class="font-bold text-zinc-800">Chat de mediación (solo texto)</p>
+                <div class="space-y-1 max-h-40 overflow-y-auto">
+                  @for (msg of asArray(d['mensajes']); track msg['id']) {
+                    <p class="text-zinc-700">
+                      <span class="font-bold text-orange-800">{{ msg['senderRole'] }} ({{ msg['senderName'] }}):</span>
+                      {{ msg['mensaje'] }}
+                    </p>
+                  }
+                </div>
+                <div class="flex gap-2">
+                  <input
+                    type="text"
+                    [value]="getDisputeChatText(+(d['id'] ?? 0))"
+                    (input)="setDisputeChatText(+(d['id'] ?? 0), $event)"
+                    placeholder="Escribir mensaje de mediación..."
+                    class="flex-1 min-h-[36px] px-3 rounded-lg border border-zinc-200 text-xs"
+                  />
+                  <button
+                    type="button"
+                    (click)="sendDisputeChat(+(d['id'] ?? 0))"
+                    class="px-3 rounded-lg bg-zinc-900 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Enviar
+                  </button>
+                </div>
               </div>
-            } @else {
-              <p class="text-xs font-semibold text-orange-700">
-                Caso cerrado ({{ d.status }}) · {{ d.resolutionNote }}
-              </p>
-            }
-          </article>
+
+              @if (d['status'] !== 'RESUELTA') {
+                <div class="space-y-2 pt-2 border-t border-zinc-100">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      [value]="getDisputeResolveNote(+(d['id'] ?? 0))"
+                      (input)="setDisputeResolveNote(+(d['id'] ?? 0), $event)"
+                      placeholder="Nota de resolución administrativa"
+                      class="flex-1 min-h-[38px] px-3 rounded-xl border border-zinc-200 text-xs"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      max="99"
+                      [value]="getPartialPercent(+(d['id'] ?? 0))"
+                      (input)="setPartialPercent(+(d['id'] ?? 0), $event)"
+                      class="w-24 min-h-[38px] px-2.5 rounded-xl border border-zinc-200 text-xs font-mono-tabular"
+                      title="% reembolso al cliente en resolución parcial"
+                    />
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    @if (d['status'] === 'ABIERTA') {
+                      <button
+                        type="button"
+                        (click)="moveDisputeToReview(+(d['id'] ?? 0))"
+                        class="min-h-[38px] px-3.5 rounded-xl bg-sky-600 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        Pasar a EN_REVISION
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      (click)="resolveDispute(+(d['id'] ?? 0), 'FAVOR_CLIENTE')"
+                      class="min-h-[38px] px-3.5 rounded-xl bg-rose-600 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      A favor del cliente (Reembolso 100%)
+                    </button>
+                    <button
+                      type="button"
+                      (click)="resolveDispute(+(d['id'] ?? 0), 'FAVOR_TECNICO')"
+                      class="min-h-[38px] px-3.5 sh-btn-primary text-xs cursor-pointer"
+                    >
+                      A favor del técnico (Liberar 100%)
+                    </button>
+                    <button
+                      type="button"
+                      (click)="resolveDispute(+(d['id'] ?? 0), 'PARCIAL')"
+                      class="min-h-[38px] px-3.5 rounded-xl border border-orange-300 bg-orange-50 text-orange-900 text-xs font-semibold cursor-pointer"
+                    >
+                      Parcial ({{ getPartialPercent(+(d['id'] ?? 0)) }}% cliente)
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <p class="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 p-2.5 rounded-lg">
+                  Resuelta ({{ d['resultadoResolucion'] }}) · Reembolso cliente: S/ {{ (+(d['montoReembolsoCliente'] ?? 0)).toFixed(2) }} ·
+                  Liberado técnico: S/ {{ (+(d['montoLiberadoTecnico'] ?? 0)).toFixed(2) }} · {{ d['resolutionNote'] }}
+                </p>
+              }
+            </article>
+          }
         }
       </div>
     </section>
@@ -358,6 +514,98 @@ export class AdminReports implements OnInit {
   readonly withdrawalStatuses = ['PENDIENTE', 'APROBADO', 'PAGADO', 'RECHAZADO', 'TODOS'];
   readonly withdrawalNotes = signal<Record<number, string>>({});
   readonly operationNumbers = signal<Record<number, string>>({});
+  readonly backendDisputes = signal<Record<string, unknown>[]>([]);
+  readonly disputeMetrics = signal<Record<string, unknown>[]>([]);
+  readonly disputeChatTexts = signal<Record<number, string>>({});
+  readonly disputeResolveNotes = signal<Record<number, string>>({});
+  readonly disputePartialPercents = signal<Record<number, number>>({});
+
+  asArray(val: unknown): Record<string, unknown>[] {
+    return Array.isArray(val) ? (val as Record<string, unknown>[]) : [];
+  }
+
+  resolveBackendUrl(url: unknown): string {
+    const s = String(url ?? '');
+    if (s.startsWith('http://') || s.startsWith('https://')) return s;
+    return `http://localhost:8080${s.startsWith('/') ? '' : '/'}${s}`;
+  }
+
+  loadDisputesAndMetrics(): void {
+    this.api.getDisputes().subscribe({
+      next: (list) => this.backendDisputes.set(list),
+      error: () => {},
+    });
+    this.api.getAdminDisputeMetrics().subscribe({
+      next: (list) => this.disputeMetrics.set(list),
+      error: () => {},
+    });
+  }
+
+  getDisputeChatText(id: number): string {
+    return this.disputeChatTexts()[id] ?? '';
+  }
+
+  setDisputeChatText(id: number, ev: Event): void {
+    const val = (ev.target as HTMLInputElement).value;
+    this.disputeChatTexts.update((m) => ({ ...m, [id]: val }));
+  }
+
+  getDisputeResolveNote(id: number): string {
+    return this.disputeResolveNotes()[id] ?? '';
+  }
+
+  setDisputeResolveNote(id: number, ev: Event): void {
+    const val = (ev.target as HTMLInputElement).value;
+    this.disputeResolveNotes.update((m) => ({ ...m, [id]: val }));
+  }
+
+  getPartialPercent(id: number): number {
+    return this.disputePartialPercents()[id] ?? 50;
+  }
+
+  setPartialPercent(id: number, ev: Event): void {
+    const val = Math.max(1, Math.min(99, Number((ev.target as HTMLInputElement).value) || 50));
+    this.disputePartialPercents.update((m) => ({ ...m, [id]: val }));
+  }
+
+  sendDisputeChat(id: number): void {
+    const msg = this.getDisputeChatText(id).trim();
+    if (!msg) return;
+    this.api.sendDisputeMessage(id, msg).subscribe({
+      next: () => {
+        this.disputeChatTexts.update((m) => ({ ...m, [id]: '' }));
+        this.loadDisputesAndMetrics();
+      },
+      error: () => this.store.pushToast('error', 'No se pudo enviar el mensaje.'),
+    });
+  }
+
+  moveDisputeToReview(id: number): void {
+    this.api.markDisputeInReview(id, this.getDisputeResolveNote(id)).subscribe({
+      next: () => {
+        this.store.pushToast('info', `Disputa #${id} en revisión.`);
+        this.loadDisputesAndMetrics();
+      },
+      error: () => this.store.pushToast('error', 'No se pudo cambiar el estado de la disputa.'),
+    });
+  }
+
+  resolveDispute(id: number, resultado: 'FAVOR_CLIENTE' | 'FAVOR_TECNICO' | 'PARCIAL'): void {
+    const refundPercent = resultado === 'PARCIAL' ? this.getPartialPercent(id) : undefined;
+    this.api
+      .resolveDisputeBackend(id, {
+        resultado,
+        refundPercent,
+        nota: this.getDisputeResolveNote(id) || undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.store.pushToast('success', `Disputa #${id} resuelta (${resultado}) y movimientos aplicados.`);
+          this.loadDisputesAndMetrics();
+        },
+        error: (err) => this.store.pushToast('error', err?.error?.message || 'No se pudo resolver la disputa.'),
+      });
+  }
   readonly reportYear = signal<number>(new Date().getFullYear());
   readonly reportMonth = signal<number>(new Date().getMonth() + 1);
   readonly months = [
@@ -404,6 +652,7 @@ export class AdminReports implements OnInit {
 
   ngOnInit(): void {
     this.loadWithdrawals();
+    this.loadDisputesAndMetrics();
   }
 
   loadWithdrawals(): void {

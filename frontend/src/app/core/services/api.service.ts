@@ -261,10 +261,44 @@ export class ApiService {
     });
   }
 
-  uploadVerificationDocument(file: File): Observable<{ url: string; fileName: string }> {
+  uploadVerificationDocument(file: File): Observable<{ url: string; objectKey?: string; fileName: string }> {
     const formData = new FormData();
     formData.append('archivo', file);
-    return this.http.post<{ url: string; fileName: string }>(`${this.base}/auth/documentos`, formData);
+    return this.http.post<{ url: string; objectKey?: string; fileName: string }>(`${this.base}/auth/documentos`, formData);
+  }
+
+  uploadPublicFile(
+    file: File,
+    categoria = 'portafolio',
+  ): Observable<{ objectKey: string; thumbnailKey?: string; url: string; thumbnailUrl?: string }> {
+    const formData = new FormData();
+    formData.append('archivo', file);
+    formData.append('categoria', categoria);
+    return this.http.post<{ objectKey: string; thumbnailKey?: string; url: string; thumbnailUrl?: string }>(
+      `${this.base}/archivos/publicos`,
+      formData,
+    );
+  }
+
+  uploadPrivateFile(
+    file: File,
+    categoria = 'evidencias',
+    permitirPdf = true,
+  ): Observable<{ objectKey: string; thumbnailKey?: string; url: string; expiresInSeconds?: number }> {
+    const formData = new FormData();
+    formData.append('archivo', file);
+    formData.append('categoria', categoria);
+    formData.append('permitirPdf', String(permitirPdf));
+    return this.http.post<{ objectKey: string; thumbnailKey?: string; url: string; expiresInSeconds?: number }>(
+      `${this.base}/archivos/privados`,
+      formData,
+    );
+  }
+
+  getPresignedFileUrl(objectKey: string, ttlMinutes = 10): Observable<{ objectKey: string; url: string; expiresInSeconds: number }> {
+    return this.http.get<{ objectKey: string; url: string; expiresInSeconds: number }>(
+      `${this.base}/archivos/presign?key=${encodeURIComponent(objectKey)}&ttlMinutes=${ttlMinutes}`,
+    );
   }
 
   me(): Observable<BackendAuthResponse> {
@@ -544,6 +578,101 @@ export class ApiService {
     });
   }
 
+  getCancellationPreview(id: number): Observable<{
+    solicitudId: number;
+    window: string;
+    penaltyPercent: number;
+    baseAmount: number;
+    paidAmount: number;
+    penaltyAmount: number;
+    refundAmount: number;
+    technicianCompensation: number;
+    minutesUntilScheduled?: number | null;
+    explanation: string;
+  }> {
+    return this.http.get<{
+      solicitudId: number;
+      window: string;
+      penaltyPercent: number;
+      baseAmount: number;
+      paidAmount: number;
+      penaltyAmount: number;
+      refundAmount: number;
+      technicianCompensation: number;
+      minutesUntilScheduled?: number | null;
+      explanation: string;
+    }>(`${this.base}/contratos/${id}/cancelacion-preview`);
+  }
+
+  cancelContractWithPolicy(id: number, motivo?: string): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/contratos/${id}/cancelar-con-politica`, {
+      motivo: motivo ?? '',
+    });
+  }
+
+  reportTechNoShow(id: number, motivo?: string): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/contratos/${id}/no-show/tecnico`, {
+      motivo: motivo ?? '',
+    });
+  }
+
+  reportClientNoShow(id: number, lat: number, lng: number, motivo?: string): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/contratos/${id}/no-show/cliente`, {
+      lat,
+      lng,
+      motivo: motivo ?? '',
+    });
+  }
+
+  updateAdminConfig(payload: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.put<Record<string, unknown>>(`${this.base}/admin/config`, payload);
+  }
+
+  getDisputes(): Observable<Record<string, unknown>[]> {
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/disputas`);
+  }
+
+  getDisputeDetail(id: number): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/disputas/${id}`);
+  }
+
+  openDispute(payload: {
+    solicitudId: number;
+    reason: string;
+    statement: string;
+    evidenceStorageKey?: string;
+  }): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/disputas`, payload);
+  }
+
+  uploadDisputeEvidence(disputaId: number, texto: string, file?: File): Observable<Record<string, unknown>> {
+    const fd = new FormData();
+    if (texto) fd.append('texto', texto);
+    if (file) fd.append('archivo', file);
+    return this.http.post<Record<string, unknown>>(`${this.base}/disputas/${disputaId}/evidencias`, fd);
+  }
+
+  markDisputeInReview(disputaId: number, nota?: string): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(`${this.base}/disputas/${disputaId}/en-revision`, {
+      nota: nota ?? '',
+    });
+  }
+
+  sendDisputeMessage(disputaId: number, mensaje: string): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/disputas/${disputaId}/mensajes`, { mensaje });
+  }
+
+  resolveDisputeBackend(
+    disputaId: number,
+    payload: { resultado: 'FAVOR_CLIENTE' | 'FAVOR_TECNICO' | 'PARCIAL'; refundPercent?: number; nota?: string },
+  ): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(`${this.base}/disputas/${disputaId}/resolver`, payload);
+  }
+
+  getAdminDisputeMetrics(): Observable<Record<string, unknown>[]> {
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/disputas/admin/metricas-tecnicos`);
+  }
+
   sendChatMessage(id: number, payload: { senderRole: string; senderName: string; text: string }): Observable<BackendChatMessage> {
     return this.http.post<BackendChatMessage>(`${this.base}/contratos/${id}/chat`, payload);
   }
@@ -631,6 +760,36 @@ export class ApiService {
 
   markNotificationsRead(role: string): Observable<void> {
     return this.http.patch<void>(`${this.base}/notificaciones/leer-todas?role=${role}`, {});
+  }
+
+  getNotificationPreferences(): Observable<{
+    preferencias: { canal: string; tipoEvento: string; habilitado: boolean }[];
+    vapidPublicKey: string;
+  }> {
+    return this.http.get<{
+      preferencias: { canal: string; tipoEvento: string; habilitado: boolean }[];
+      vapidPublicKey: string;
+    }>(`${this.base}/notificaciones/preferencias`);
+  }
+
+  updateNotificationPreferences(
+    items: { canal: string; tipoEvento: string; habilitado: boolean }[],
+  ): Observable<{ canal: string; tipoEvento: string; habilitado: boolean }[]> {
+    return this.http.put<{ canal: string; tipoEvento: string; habilitado: boolean }[]>(
+      `${this.base}/notificaciones/preferencias`,
+      items,
+    );
+  }
+
+  registerWebPushSubscription(payload: {
+    endpoint: string;
+    p256dh: string;
+    authSecret: string;
+  }): Observable<{ id: number; endpoint: string }> {
+    return this.http.post<{ id: number; endpoint: string }>(
+      `${this.base}/notificaciones/push-subscription`,
+      payload,
+    );
   }
 
   triggerSos(contractId: number): Observable<unknown> {

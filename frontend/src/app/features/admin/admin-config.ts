@@ -276,6 +276,48 @@ interface CityCoverageRow {
             />
           </div>
 
+          <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200 space-y-3">
+            <h3 class="text-xs font-bold text-zinc-900">Reglas ejecutables de cancelación y No-Show</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Gratis hasta (min antes)</label>
+                <input type="number" formControlName="cancelFreeWindowMinutes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Franja parcial (min antes)</label>
+                <input type="number" formControlName="cancelPartialWindowMinutes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Penalidad parcial (%)</label>
+                <input type="number" formControlName="cancelPartialPenaltyPercent" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Penalidad tardía / ruta (%)</label>
+                <input type="number" formControlName="cancelLatePenaltyPercent" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Tolerancia no-show (min)</label>
+                <input type="number" formControlName="noShowGraceMinutes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Strikes para suspender</label>
+                <input type="number" formControlName="noShowMaxStrikes" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Días suspensión técnico</label>
+                <input type="number" formControlName="noShowSuspensionDays" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Tarifa visita no-show (S/)</label>
+                <input type="number" formControlName="clientNoShowVisitFee" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Radio GPS no-show (m)</label>
+                <input type="number" formControlName="clientNoShowMaxDistanceMeters" class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-200 bg-white font-mono-tabular" />
+              </div>
+            </div>
+          </div>
+
           <div>
             <label for="cfg-cancel" class="block text-xs font-semibold text-zinc-700 mb-1">
               Texto legal · Política de cancelación
@@ -369,6 +411,15 @@ export class AdminConfig implements OnInit {
   private readonly cfg = this.store.config();
   readonly configForm = this.fb.nonNullable.group({
     commissionPercent: [this.cfg.commissionPercent, [Validators.required, Validators.min(1), Validators.max(35)]],
+    cancelFreeWindowMinutes: [120, [Validators.required, Validators.min(0)]],
+    cancelPartialWindowMinutes: [30, [Validators.required, Validators.min(0)]],
+    cancelPartialPenaltyPercent: [50, [Validators.required, Validators.min(0), Validators.max(100)]],
+    cancelLatePenaltyPercent: [100, [Validators.required, Validators.min(0), Validators.max(100)]],
+    noShowGraceMinutes: [30, [Validators.required, Validators.min(5)]],
+    noShowMaxStrikes: [3, [Validators.required, Validators.min(1)]],
+    noShowSuspensionDays: [7, [Validators.required, Validators.min(1)]],
+    clientNoShowVisitFee: [35, [Validators.required, Validators.min(0)]],
+    clientNoShowMaxDistanceMeters: [100, [Validators.required, Validators.min(10)]],
     cancellationPolicy: [this.cfg.cancellationPolicy, [Validators.required]],
     dataProtectionText: [this.cfg.dataProtectionText, [Validators.required]],
   });
@@ -376,6 +427,26 @@ export class AdminConfig implements OnInit {
   ngOnInit(): void {
     this.loadSpecialties();
     this.loadDistricts();
+    this.api.getPublicConfig().subscribe({
+      next: (res) => {
+        const raw = res as unknown as Record<string, unknown>;
+        this.configForm.patchValue({
+          commissionPercent: Number(raw['commissionPercent'] ?? 12),
+          cancelFreeWindowMinutes: Number(raw['cancelFreeWindowMinutes'] ?? 120),
+          cancelPartialWindowMinutes: Number(raw['cancelPartialWindowMinutes'] ?? 30),
+          cancelPartialPenaltyPercent: Number(raw['cancelPartialPenaltyPercent'] ?? 50),
+          cancelLatePenaltyPercent: Number(raw['cancelLatePenaltyPercent'] ?? 100),
+          noShowGraceMinutes: Number(raw['noShowGraceMinutes'] ?? 30),
+          noShowMaxStrikes: Number(raw['noShowMaxStrikes'] ?? 3),
+          noShowSuspensionDays: Number(raw['noShowSuspensionDays'] ?? 7),
+          clientNoShowVisitFee: Number(raw['clientNoShowVisitFee'] ?? 35),
+          clientNoShowMaxDistanceMeters: Number(raw['clientNoShowMaxDistanceMeters'] ?? 100),
+          cancellationPolicy: String(raw['cancellationPolicy'] ?? ''),
+          dataProtectionText: String(raw['dataProtectionText'] ?? ''),
+        });
+      },
+      error: () => {},
+    });
   }
 
   loadSpecialties(): void {
@@ -496,12 +567,30 @@ export class AdminConfig implements OnInit {
   saveConfig(): void {
     if (this.configForm.invalid) return;
     const v = this.configForm.getRawValue();
-    this.store.updatePlatformConfig({
+    this.api.updateAdminConfig({
       commissionPercent: Number(v.commissionPercent),
-      categories: this.store.config().categories,
-      coverageZones: this.store.config().coverageZones,
+      cancelFreeWindowMinutes: Number(v.cancelFreeWindowMinutes),
+      cancelPartialWindowMinutes: Number(v.cancelPartialWindowMinutes),
+      cancelPartialPenaltyPercent: Number(v.cancelPartialPenaltyPercent),
+      cancelLatePenaltyPercent: Number(v.cancelLatePenaltyPercent),
+      noShowGraceMinutes: Number(v.noShowGraceMinutes),
+      noShowMaxStrikes: Number(v.noShowMaxStrikes),
+      noShowSuspensionDays: Number(v.noShowSuspensionDays),
+      clientNoShowVisitFee: Number(v.clientNoShowVisitFee),
+      clientNoShowMaxDistanceMeters: Number(v.clientNoShowMaxDistanceMeters),
       cancellationPolicy: v.cancellationPolicy,
       dataProtectionText: v.dataProtectionText,
+    }).subscribe({
+      next: () => {
+        this.store.updatePlatformConfig({
+          commissionPercent: Number(v.commissionPercent),
+          categories: this.store.config().categories,
+          coverageZones: this.store.config().coverageZones,
+          cancellationPolicy: v.cancellationPolicy,
+          dataProtectionText: v.dataProtectionText,
+        });
+      },
+      error: () => this.store.pushToast('error', 'No se pudo guardar la configuración en el servidor.'),
     });
   }
 }

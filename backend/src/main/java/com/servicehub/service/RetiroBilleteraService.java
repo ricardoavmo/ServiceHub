@@ -30,6 +30,7 @@ public class RetiroBilleteraService {
     private final ConfiguracionPlataformaRepository configRepository;
     private final AuditLogRepository auditLogRepository;
     private final AesGcmCryptoService cryptoService;
+    private final com.servicehub.service.notification.ExternalNotificationService externalNotificationService;
 
     @Transactional(readOnly = true)
     public Map<String, Object> obtenerResumenBilletera(Long tecnicoId) {
@@ -204,6 +205,10 @@ public class RetiroBilleteraService {
         retiro.setFechaResolucion(LocalDateTime.now());
         retiroRepository.save(retiro);
         registrarAudit(actor, "RETIRO_APROBADO", "Retiro #" + retiroId + " · S/ " + retiro.getMonto());
+        externalNotificationService.notifyTecnicoAsync(
+                retiro.getTecnico(),
+                TipoEventoNotificacion.RETIRO_APROBADO,
+                Map.of("monto", String.format(java.util.Locale.US, "%.2f", retiro.getMonto())));
         return toRetiroView(retiro);
     }
 
