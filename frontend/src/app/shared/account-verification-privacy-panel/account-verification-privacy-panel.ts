@@ -2,158 +2,13 @@ import { ChangeDetectionStrategy, Component, inject, input, OnInit, output, sign
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
-import { AppIcon } from '../icon/icon';
 
 @Component({
   selector: 'app-account-verification-privacy-panel',
-  imports: [FormsModule, AppIcon],
+  imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
-      <!-- Verificación OTP de Correo y Teléfono -->
-      <div class="sh-card p-6 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-bold text-zinc-900">Verificación de correo y teléfono</h2>
-            <p class="text-xs text-zinc-600 mt-0.5">
-              Valida ambos medios con un código de 6 dígitos de un solo uso (vigencia 10 minutos).
-            </p>
-          </div>
-          @if (emailVerified() && phoneVerified()) {
-            <span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700 inline-flex items-center gap-1.5">
-              <app-icon name="shield-check" [size]="14" />
-              <span>Contacto 100% verificado</span>
-            </span>
-          }
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- Correo -->
-          <div class="p-4 rounded-xl border border-zinc-200 bg-zinc-50/70 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <p class="text-xs font-bold text-zinc-900">Correo electrónico</p>
-                <p class="text-xs text-zinc-600 truncate">{{ email() || 'Sin correo' }}</p>
-              </div>
-              <span
-                class="px-2 py-0.5 rounded-md text-[11px] font-bold border shrink-0"
-                [class.bg-emerald-50]="emailVerified()"
-                [class.border-emerald-200]="emailVerified()"
-                [class.text-emerald-700]="emailVerified()"
-                [class.bg-amber-50]="!emailVerified()"
-                [class.border-amber-200]="!emailVerified()"
-                [class.text-amber-800]="!emailVerified()"
-              >
-                {{ emailVerified() ? 'Verificado' : 'Pendiente' }}
-              </span>
-            </div>
-
-            @if (!emailVerified()) {
-              <div class="space-y-2">
-                <div class="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    (click)="sendOtp('EMAIL')"
-                    [disabled]="sendingEmailOtp()"
-                    class="min-h-[36px] px-3 rounded-lg bg-white border border-zinc-300 hover:border-orange-400 text-xs font-semibold text-zinc-800 disabled:opacity-50"
-                  >
-                    {{ sendingEmailOtp() ? 'Enviando...' : emailOtpSent() ? 'Reenviar código' : 'Enviar código' }}
-                  </button>
-                  @if (emailSandboxCode()) {
-                    <span class="px-2 py-1 rounded bg-orange-100 text-orange-900 font-mono-tabular text-[11px] font-bold">
-                      Código dev: {{ emailSandboxCode() }}
-                    </span>
-                  }
-                </div>
-                @if (emailOtpSent()) {
-                  <div class="flex items-center gap-2">
-                    <input
-                      type="text"
-                      inputmode="numeric"
-                      maxlength="6"
-                      [(ngModel)]="emailCodeInput"
-                      aria-label="Código OTP de correo"
-                      placeholder="6 dígitos"
-                      class="w-32 min-h-[38px] px-3 rounded-lg border border-zinc-300 bg-white text-xs font-mono-tabular tracking-widest"
-                    />
-                    <button
-                      type="button"
-                      (click)="confirmOtp('EMAIL')"
-                      [disabled]="confirmingEmailOtp() || emailCodeInput.trim().length !== 6"
-                      class="min-h-[38px] px-3.5 sh-btn-primary text-xs disabled:opacity-50"
-                    >
-                      Confirmar
-                    </button>
-                  </div>
-                }
-              </div>
-            }
-          </div>
-
-          <!-- Teléfono -->
-          <div class="p-4 rounded-xl border border-zinc-200 bg-zinc-50/70 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <p class="text-xs font-bold text-zinc-900">Teléfono celular</p>
-                <p class="text-xs text-zinc-600 font-mono-tabular">{{ phone() || 'Sin teléfono' }}</p>
-              </div>
-              <span
-                class="px-2 py-0.5 rounded-md text-[11px] font-bold border shrink-0"
-                [class.bg-emerald-50]="phoneVerified()"
-                [class.border-emerald-200]="phoneVerified()"
-                [class.text-emerald-700]="phoneVerified()"
-                [class.bg-amber-50]="!phoneVerified()"
-                [class.border-amber-200]="!phoneVerified()"
-                [class.text-amber-800]="!phoneVerified()"
-              >
-                {{ phoneVerified() ? 'Verificado' : 'Pendiente' }}
-              </span>
-            </div>
-
-            @if (!phoneVerified()) {
-              <div class="space-y-2">
-                <div class="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    (click)="sendOtp('TELEFONO')"
-                    [disabled]="sendingPhoneOtp()"
-                    class="min-h-[36px] px-3 rounded-lg bg-white border border-zinc-300 hover:border-orange-400 text-xs font-semibold text-zinc-800 disabled:opacity-50"
-                  >
-                    {{ sendingPhoneOtp() ? 'Enviando...' : phoneOtpSent() ? 'Reenviar código' : 'Enviar código' }}
-                  </button>
-                  @if (phoneSandboxCode()) {
-                    <span class="px-2 py-1 rounded bg-orange-100 text-orange-900 font-mono-tabular text-[11px] font-bold">
-                      Código dev: {{ phoneSandboxCode() }}
-                    </span>
-                  }
-                </div>
-                @if (phoneOtpSent()) {
-                  <div class="flex items-center gap-2">
-                    <input
-                      type="text"
-                      inputmode="numeric"
-                      maxlength="6"
-                      [(ngModel)]="phoneCodeInput"
-                      aria-label="Código OTP de teléfono"
-                      placeholder="6 dígitos"
-                      class="w-32 min-h-[38px] px-3 rounded-lg border border-zinc-300 bg-white text-xs font-mono-tabular tracking-widest"
-                    />
-                    <button
-                      type="button"
-                      (click)="confirmOtp('TELEFONO')"
-                      [disabled]="confirmingPhoneOtp() || phoneCodeInput.trim().length !== 6"
-                      class="min-h-[38px] px-3.5 sh-btn-primary text-xs disabled:opacity-50"
-                    >
-                      Confirmar
-                    </button>
-                  </div>
-                }
-              </div>
-            }
-          </div>
-        </div>
-      </div>
-
       <!-- Privacidad y Protección de Datos Personales (Ley N° 29733 - Perú) -->
       <div class="sh-card p-6 space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -280,18 +135,6 @@ export class AccountVerificationPrivacyPanel implements OnInit {
   readonly phoneVerified = input<boolean>(false);
   readonly verifiedChange = output<void>();
 
-  readonly sendingEmailOtp = signal(false);
-  readonly emailOtpSent = signal(false);
-  readonly confirmingEmailOtp = signal(false);
-  readonly emailSandboxCode = signal('');
-  emailCodeInput = '';
-
-  readonly sendingPhoneOtp = signal(false);
-  readonly phoneOtpSent = signal(false);
-  readonly confirmingPhoneOtp = signal(false);
-  readonly phoneSandboxCode = signal('');
-  phoneCodeInput = '';
-
   readonly showPolicyText = signal(false);
   readonly policyVersion = signal('v1.0-2026');
   readonly requiresReconsent = signal(false);
@@ -317,59 +160,6 @@ export class AccountVerificationPrivacyPanel implements OnInit {
         this.pendingDeletion.set(pending);
       },
       error: () => undefined,
-    });
-  }
-
-  sendOtp(canal: 'EMAIL' | 'TELEFONO'): void {
-    if (canal === 'EMAIL') {
-      this.sendingEmailOtp.set(true);
-    } else {
-      this.sendingPhoneOtp.set(true);
-    }
-    this.api.sendVerificationOtp(canal).subscribe({
-      next: (res) => {
-        if (canal === 'EMAIL') {
-          this.sendingEmailOtp.set(false);
-          this.emailOtpSent.set(true);
-          this.emailSandboxCode.set(res.sandboxCode ?? '');
-        } else {
-          this.sendingPhoneOtp.set(false);
-          this.phoneOtpSent.set(true);
-          this.phoneSandboxCode.set(res.sandboxCode ?? '');
-        }
-        this.store.pushToast('success', `Código enviado a ${res.maskedDestination}. Vigencia: 10 minutos.`);
-      },
-      error: (err) => {
-        this.sendingEmailOtp.set(false);
-        this.sendingPhoneOtp.set(false);
-        this.store.pushToast('error', err?.error?.message || err?.error?.error || 'No se pudo enviar el código.');
-      },
-    });
-  }
-
-  confirmOtp(canal: 'EMAIL' | 'TELEFONO'): void {
-    const code = canal === 'EMAIL' ? this.emailCodeInput.trim() : this.phoneCodeInput.trim();
-    if (code.length !== 6) return;
-    if (canal === 'EMAIL') {
-      this.confirmingEmailOtp.set(true);
-    } else {
-      this.confirmingPhoneOtp.set(true);
-    }
-    this.api.confirmVerificationOtp(canal, code).subscribe({
-      next: () => {
-        this.confirmingEmailOtp.set(false);
-        this.confirmingPhoneOtp.set(false);
-        this.store.pushToast(
-          'success',
-          canal === 'EMAIL' ? 'Correo electrónico verificado.' : 'Teléfono celular verificado.',
-        );
-        this.verifiedChange.emit();
-      },
-      error: (err) => {
-        this.confirmingEmailOtp.set(false);
-        this.confirmingPhoneOtp.set(false);
-        this.store.pushToast('error', err?.error?.error || err?.error?.message || 'Código inválido o expirado.');
-      },
     });
   }
 

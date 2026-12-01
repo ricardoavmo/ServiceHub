@@ -265,7 +265,7 @@ public class AuthService {
                                         .emailVerified(false)
                                         .phoneVerified(false)
                                         .preferredLanguage(resolveLanguage(usuario))
-                                        .mensaje("Solicitud recibida. Verifica tu correo y teléfono para que un administrador pueda aprobar tu cuenta.")
+                                        .mensaje("Solicitud recibida. Tu cuenta será revisada y aprobada por un administrador.")
                                         .build();
                 }
 

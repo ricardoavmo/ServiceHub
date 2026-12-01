@@ -47,7 +47,6 @@ public class AdminController {
         String decision = req.getDecision() != null ? req.getDecision().trim().toLowerCase() : "pendiente";
 
         if ("aprobado".equalsIgnoreCase(decision)) {
-            TecnicoService.exigirContactoVerificado(t);
             v.setApprovalStatus("aprobado");
             v.setApprovalNote(req.getNote());
             t.setEstado(EstadoTecnico.DISPONIBLE);

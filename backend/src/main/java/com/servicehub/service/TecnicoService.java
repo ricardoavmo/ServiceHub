@@ -166,17 +166,6 @@ public class TecnicoService {
         return tecnicoRepository.findByEstado(EstadoTecnico.PENDIENTE).stream().map(this::toDTO).toList();
     }
 
-    /** Mensaje único usado cuando se intenta aprobar a un técnico sin correo y teléfono verificados. */
-    public static final String MSG_APROBACION_SIN_VERIFICAR =
-            "No se puede aprobar al técnico hasta que verifique su correo electrónico y su teléfono.";
-
-    /** Lanza 409 si el técnico no tiene correo y teléfono verificados. */
-    public static void exigirContactoVerificado(Tecnico t) {
-        if (!t.isEmailVerified() || !t.isPhoneVerified()) {
-            throw new IllegalStateException(MSG_APROBACION_SIN_VERIFICAR);
-        }
-    }
-
     /** Aprueba un técnico pendiente: pasa a DISPONIBLE y activa su cuenta de usuario. */
     @Transactional
     public TecnicoDTO aprobar(Long id) {
@@ -184,7 +173,6 @@ public class TecnicoService {
         if (t.getEstado() != EstadoTecnico.PENDIENTE) {
             throw new IllegalStateException("El técnico id: " + id + " no está pendiente de aprobación");
         }
-        exigirContactoVerificado(t);
         t.setEstado(EstadoTecnico.DISPONIBLE);
         if (t.getVerificacion() == null) {
             t.setVerificacion(com.servicehub.model.TecnicoVerificacion.builder().tecnico(t).build());

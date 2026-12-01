@@ -15,7 +15,7 @@ import { AppIcon } from '../../shared/icon/icon';
       <div>
         <h1 class="text-2xl font-bold text-zinc-900">Validación de profesionales pendientes</h1>
         <p class="text-sm text-zinc-600 mt-1">
-          Verifica correo y teléfono (OTP), consulta identidad por DNI y revisa los documentos privados firmados antes de aprobar.
+          Consulta la identidad por DNI y revisa los documentos privados firmados antes de aprobar.
         </p>
       </div>
 
@@ -60,31 +60,9 @@ import { AppIcon } from '../../shared/icon/icon';
                 <span class="text-xs text-zinc-500 font-mono-tabular">Postulación: {{ pro.joinedAt }}</span>
               </div>
 
-              <!-- Verificación de contacto + Proveedor de identidad -->
+              <!-- Proveedor de identidad -->
               <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-xs">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span
-                    class="px-2.5 py-1 rounded-lg font-bold border"
-                    [class.bg-emerald-50]="pro.emailVerified"
-                    [class.border-emerald-200]="pro.emailVerified"
-                    [class.text-emerald-700]="pro.emailVerified"
-                    [class.bg-amber-50]="!pro.emailVerified"
-                    [class.border-amber-200]="!pro.emailVerified"
-                    [class.text-amber-800]="!pro.emailVerified"
-                  >
-                    Correo: {{ pro.emailVerified ? 'Verificado' : 'Sin verificar' }}
-                  </span>
-                  <span
-                    class="px-2.5 py-1 rounded-lg font-bold border"
-                    [class.bg-emerald-50]="pro.phoneVerified"
-                    [class.border-emerald-200]="pro.phoneVerified"
-                    [class.text-emerald-700]="pro.phoneVerified"
-                    [class.bg-amber-50]="!pro.phoneVerified"
-                    [class.border-amber-200]="!pro.phoneVerified"
-                    [class.text-amber-800]="!pro.phoneVerified"
-                  >
-                    Teléfono: {{ pro.phoneVerified ? 'Verificado' : 'Sin verificar' }}
-                  </span>
                   <span class="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-semibold text-zinc-700">
                     DNI ({{ pro.identityProvider || 'stub' }}): {{ pro.identityStatus || 'Sin consultar' }}
                     @if (pro.identityVerifiedName) {
@@ -101,12 +79,6 @@ import { AppIcon } from '../../shared/icon/icon';
                   Validar DNI (Stub)
                 </button>
               </div>
-
-              @if (!pro.emailVerified || !pro.phoneVerified) {
-                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
-                  No se puede aprobar a este técnico hasta que haya verificado tanto su correo electrónico como su teléfono celular con código OTP.
-                </div>
-              }
 
               <p class="text-sm text-zinc-700">{{ pro.bio }}</p>
 
@@ -168,9 +140,8 @@ import { AppIcon } from '../../shared/icon/icon';
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    [disabled]="!pro.emailVerified || !pro.phoneVerified"
                     (click)="approve(pro)"
-                    class="min-h-[42px] px-4 sh-btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="min-h-[42px] px-4 sh-btn-primary text-xs inline-flex items-center gap-1.5"
                   >
                     <app-icon name="check-circle" [size]="15" />
                     <span>Aprobar</span>
@@ -306,10 +277,6 @@ export class AdminValidation implements OnInit {
   }
 
   approve(pro: ProfessionalProfile): void {
-    if (!pro.emailVerified || !pro.phoneVerified) {
-      this.store.pushToast('error', 'El técnico debe verificar su correo y teléfono antes de ser aprobado.');
-      return;
-    }
     this.noteErrorProId.set('');
     this.store.reviewProfessional(
       pro.id,

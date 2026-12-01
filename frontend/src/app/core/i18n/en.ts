@@ -49,11 +49,11 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   'auth.trustGuideDesc': 'Quick tour',
   'auth.welcomeBack': 'Welcome back',
   'auth.createAccount': 'Create your account',
-  'auth.verifyTitle': 'Verification & resubmission',
+  'auth.verifyTitle': 'Application status & resubmission',
   'auth.recoverTitle': 'Reset password',
   'auth.subtitleLogin': 'Enter your credentials to access your dashboard.',
   'auth.subtitleRegister': 'Sign up as a client or technician and explore our interactive tour.',
-  'auth.subtitleVerify': 'Verify your email and phone via OTP or resubmit reviewed documents.',
+  'auth.subtitleVerify': 'Check your application status or resubmit reviewed documents.',
   'auth.subtitleRecover': 'We will send you a temporary link to reset your password.',
 
   'catalog.badge': 'Peru · Verified professionals in your city',

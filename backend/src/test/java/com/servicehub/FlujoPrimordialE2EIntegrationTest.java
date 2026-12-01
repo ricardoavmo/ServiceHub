@@ -74,26 +74,6 @@ class FlujoPrimordialE2EIntegrationTest {
         long tecnicoId = tecJson.get("tecnicoId").asLong();
         assertTrue(tecnicoId > 0);
 
-        // Verificar correo y teléfono del técnico con OTP antes de aprobar
-        for (String canal : List.of("EMAIL", "TELEFONO")) {
-            MvcResult otpRes = mockMvc.perform(post("/api/auth/verificacion/enviar")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of(
-                                    "canal", canal,
-                                    "username", "e2e.tecnico"))))
-                    .andExpect(status().isOk())
-                    .andReturn();
-            String otpCode = objectMapper.readTree(otpRes.getResponse().getContentAsString())
-                    .get("sandboxCode").asText();
-            mockMvc.perform(post("/api/auth/verificacion/confirmar")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of(
-                                    "canal", canal,
-                                    "username", "e2e.tecnico",
-                                    "codigo", otpCode))))
-                    .andExpect(status().isOk());
-        }
-
         // Aprobar el técnico como ADMIN y hacer login como técnico para obtener JWT
         String adminToken = loginToken("admin", "admin123");
         mockMvc.perform(patch("/api/tecnicos/" + tecnicoId + "/aprobar")
@@ -424,9 +404,6 @@ class FlujoPrimordialE2EIntegrationTest {
         ));
         long tecBId = tecBJson.get("tecnicoId").asLong();
 
-        verificarContactoOtp("authz.tec.a");
-        verificarContactoOtp("authz.tec.b");
-
         String adminToken = loginToken("admin", "admin123");
         mockMvc.perform(patch("/api/tecnicos/" + tecAId + "/aprobar")
                         .header("Authorization", "Bearer " + adminToken))
@@ -505,27 +482,6 @@ class FlujoPrimordialE2EIntegrationTest {
                 .andExpect(status().isAccepted())
                 .andReturn();
         return objectMapper.readTree(res.getResponse().getContentAsString());
-    }
-
-    private void verificarContactoOtp(String username) throws Exception {
-        for (String canal : List.of("EMAIL", "TELEFONO")) {
-            MvcResult otpRes = mockMvc.perform(post("/api/auth/verificacion/enviar")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of(
-                                    "canal", canal,
-                                    "username", username))))
-                    .andExpect(status().isOk())
-                    .andReturn();
-            String otpCode = objectMapper.readTree(otpRes.getResponse().getContentAsString())
-                    .get("sandboxCode").asText();
-            mockMvc.perform(post("/api/auth/verificacion/confirmar")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of(
-                                    "canal", canal,
-                                    "username", username,
-                                    "codigo", otpCode))))
-                    .andExpect(status().isOk());
-        }
     }
 
     private String loginToken(String username, String password) throws Exception {

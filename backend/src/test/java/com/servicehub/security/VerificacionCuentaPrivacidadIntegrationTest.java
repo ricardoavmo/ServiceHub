@@ -3,7 +3,6 @@ package com.servicehub.security;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.servicehub.model.Especialidad;
-import com.servicehub.repository.CodigoVerificacionCuentaRepository;
 import com.servicehub.repository.ConsentimientoDatosRepository;
 import com.servicehub.repository.EspecialidadRepository;
 import com.servicehub.service.AccountVerificationService;
@@ -21,14 +20,12 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -40,9 +37,6 @@ class VerificacionCuentaPrivacidadIntegrationTest {
 
     @Autowired
     private AccountVerificationService verificationService;
-
-    @Autowired
-    private CodigoVerificacionCuentaRepository codigoRepository;
 
     @Autowired
     private ConsentimientoDatosRepository consentimientoRepository;
@@ -68,8 +62,8 @@ class VerificacionCuentaPrivacidadIntegrationTest {
     }
 
     @Test
-    @DisplayName("OTP correo y teléfono: hash SHA-256, vigencia 10 min, un solo uso, límite de reenvíos y bloqueo de aprobación de técnico")
-    void otpVerificationResendLimitAndTechnicianApprovalGate() throws Exception {
+    @DisplayName("Documentos privados, subsanación y aprobación directa del técnico por el administrador sin OTP")
+    void privateDocumentsResubmissionAndDirectAdminApproval() throws Exception {
         Instant base = Instant.parse("2026-11-30T14:00:00Z");
         verificationService.setClock(Clock.fixed(base, ZoneOffset.UTC));
 
@@ -132,89 +126,7 @@ class VerificacionCuentaPrivacidadIntegrationTest {
                 .andReturn();
         long tecnicoId = objectMapper.readTree(regRes.getResponse().getContentAsString()).get("tecnicoId").asLong();
 
-        // 1. Intento de aprobar sin correo ni teléfono verificados -> 409 Conflict
-        mockMvc.perform(patch("/api/admin/tecnicos/" + tecnicoId + "/validar")
-                        .header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("decision", "aprobado", "note", "OK"))))
-                .andExpect(status().isConflict());
-
-        // 2. Enviar OTP de EMAIL -> verificar enfriamiento de 60s y que no se guarda en claro en BD
-        String emailCode1 = sendOtp("tec.verif.uno", "EMAIL");
-        assertTrue(codigoRepository.findAll().stream().noneMatch(c -> emailCode1.equals(c.getCodeHash())));
-
-        // Reenvío inmediato (< 60s) -> 429 con Retry-After
-        mockMvc.perform(post("/api/auth/verificacion/enviar")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "username", "tec.verif.uno",
-                                "canal", "EMAIL"))))
-                .andExpect(status().isTooManyRequests())
-                .andExpect(header().exists("Retry-After"));
-
-        // Avanzar 11 minutos -> código expirado (vigencia 10 min) -> 400
-        Instant tPlus11m = base.plus(Duration.ofMinutes(11));
-        verificationService.setClock(Clock.fixed(tPlus11m, ZoneOffset.UTC));
-        mockMvc.perform(post("/api/auth/verificacion/confirmar")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "username", "tec.verif.uno",
-                                "canal", "EMAIL",
-                                "codigo", emailCode1))))
-                .andExpect(status().isBadRequest());
-
-        // Emitir nuevo código de EMAIL y confirmarlo -> un solo uso garantizado
-        String emailCode2 = sendOtp("tec.verif.uno", "EMAIL");
-        mockMvc.perform(post("/api/auth/verificacion/confirmar")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "username", "tec.verif.uno",
-                                "canal", "EMAIL",
-                                "codigo", emailCode2))))
-                .andExpect(status().isOk());
-
-        // Reutilizar el mismo código ya usado -> 400
-        mockMvc.perform(post("/api/auth/verificacion/confirmar")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "username", "tec.verif.uno",
-                                "canal", "EMAIL",
-                                "codigo", emailCode2))))
-                .andExpect(status().isBadRequest());
-
-        // Aprobar solo con EMAIL verificado (falta TELEFONO) -> sigue dando 409 Conflict
-        mockMvc.perform(patch("/api/tecnicos/" + tecnicoId + "/aprobar")
-                        .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isConflict());
-
-        // Verificar límite horario de reenvíos en TELEFONO (máximo 5 por hora)
-        Instant phoneClock = tPlus11m;
-        String lastPhoneCode = null;
-        for (int i = 0; i < 5; i++) {
-            phoneClock = phoneClock.plusSeconds(65);
-            verificationService.setClock(Clock.fixed(phoneClock, ZoneOffset.UTC));
-            lastPhoneCode = sendOtp("tec.verif.uno", "TELEFONO");
-        }
-        // 6.º envío dentro de la misma hora -> 429 Too Many Requests
-        phoneClock = phoneClock.plusSeconds(65);
-        verificationService.setClock(Clock.fixed(phoneClock, ZoneOffset.UTC));
-        mockMvc.perform(post("/api/auth/verificacion/enviar")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "username", "tec.verif.uno",
-                                "canal", "TELEFONO"))))
-                .andExpect(status().isTooManyRequests());
-
-        // Confirmar el 5.º código vigente de TELEFONO -> éxito
-        mockMvc.perform(post("/api/auth/verificacion/confirmar")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "username", "tec.verif.uno",
-                                "canal", "TELEFONO",
-                                "codigo", lastPhoneCode))))
-                .andExpect(status().isOk());
-
-        // 3. Rechazo del admin sin motivo -> 400; con motivo -> 200 y el técnico puede subsanar y reenviar
+        // 1. Rechazo del admin sin motivo -> 400; con motivo -> 200 y el técnico puede subsanar y reenviar
         mockMvc.perform(patch("/api/admin/tecnicos/" + tecnicoId + "/validar")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -378,17 +290,6 @@ class VerificacionCuentaPrivacidadIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(res.getResponse().getContentAsString()).get("objectKey").asText();
-    }
-
-    private String sendOtp(String username, String canal) throws Exception {
-        MvcResult res = mockMvc.perform(post("/api/auth/verificacion/enviar")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "username", username,
-                                "canal", canal))))
-                .andExpect(status().isOk())
-                .andReturn();
-        return objectMapper.readTree(res.getResponse().getContentAsString()).get("sandboxCode").asText();
     }
 
     private String loginToken(String username, String password) throws Exception {

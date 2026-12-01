@@ -117,32 +117,6 @@ public class AuthController {
         return ResponseEntity.status(status).body(resp);
     }
 
-    /** Envía un código OTP de 6 dígitos (vigencia 10 min, 1 solo uso) al correo o teléfono registrado. */
-    @PostMapping("/verificacion/enviar")
-    public ResponseEntity<Map<String, Object>> enviarVerificacion(
-            @RequestBody com.servicehub.service.AccountVerificationService.EnviarVerificacionRequest request,
-            Authentication authentication) {
-        String authName = extractAuthenticatedUsername(authentication);
-        var target = accountVerificationService.resolveTargetUsuario(
-                authName, request != null ? request.getUsername() : null);
-        return ResponseEntity.ok(accountVerificationService.enviarCodigo(
-                target, request != null ? request.getCanal() : null));
-    }
-
-    /** Confirma un código OTP de 6 dígitos y marca como verificado el correo o teléfono de la cuenta. */
-    @PostMapping("/verificacion/confirmar")
-    public ResponseEntity<Map<String, Object>> confirmarVerificacion(
-            @RequestBody com.servicehub.service.AccountVerificationService.ConfirmarVerificacionRequest request,
-            Authentication authentication) {
-        String authName = extractAuthenticatedUsername(authentication);
-        var target = accountVerificationService.resolveTargetUsuario(
-                authName, request != null ? request.getUsername() : null);
-        return ResponseEntity.ok(accountVerificationService.confirmarCodigo(
-                target,
-                request != null ? request.getCanal() : null,
-                request != null ? request.getCodigo() : null));
-    }
-
     /** Permite a un técnico pendiente/rechazado consultar el estado y motivo de observación con sus credenciales. */
     @PostMapping("/verificacion/estado-postulacion")
     public ResponseEntity<Map<String, Object>> consultarEstadoPostulacion(

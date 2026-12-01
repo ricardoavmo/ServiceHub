@@ -864,36 +864,6 @@ export class ApiService {
     return this.http.post<BackendTecnicoDTO>(`${this.base}/admin/tecnicos/${id}/verificar-identidad`, {});
   }
 
-  sendVerificationOtp(
-    canal: 'EMAIL' | 'TELEFONO',
-    username?: string,
-  ): Observable<{
-    canal: string;
-    maskedDestination: string;
-    expiresInSeconds: number;
-    resendCooldownSeconds: number;
-    sandboxCode?: string;
-  }> {
-    return this.http.post<{
-      canal: string;
-      maskedDestination: string;
-      expiresInSeconds: number;
-      resendCooldownSeconds: number;
-      sandboxCode?: string;
-    }>(`${this.base}/auth/verificacion/enviar`, { canal, username });
-  }
-
-  confirmVerificationOtp(
-    canal: 'EMAIL' | 'TELEFONO',
-    codigo: string,
-    username?: string,
-  ): Observable<{ verified: boolean; canal: string; emailVerified: boolean; phoneVerified: boolean }> {
-    return this.http.post<{ verified: boolean; canal: string; emailVerified: boolean; phoneVerified: boolean }>(
-      `${this.base}/auth/verificacion/confirmar`,
-      { canal, codigo, username },
-    );
-  }
-
   getPendingApplicationStatus(
     username: string,
     password: string,
@@ -902,8 +872,6 @@ export class ApiService {
     nombre: string;
     approvalStatus: string;
     approvalNote?: string | null;
-    emailVerified: boolean;
-    phoneVerified: boolean;
     maskedEmail: string;
     maskedPhone: string;
     resubmissionCount: number;
@@ -922,8 +890,6 @@ export class ApiService {
       nombre: string;
       approvalStatus: string;
       approvalNote?: string | null;
-      emailVerified: boolean;
-      phoneVerified: boolean;
       maskedEmail: string;
       maskedPhone: string;
       resubmissionCount: number;

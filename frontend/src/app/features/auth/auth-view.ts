@@ -163,7 +163,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                 [class.shadow-sm]="mode() === 'verify'"
                 [class.text-zinc-600]="mode() !== 'verify'"
               >
-                Verificar / Subsanar
+                Estado / Subsanar
               </button>
             </div>
           }
@@ -744,13 +744,13 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
             </form>
           }
 
-          <!-- VERIFY OTP & RESUBMIT DOCUMENTS (Postulantes / Cuentas pendientes) -->
+          <!-- APPLICATION STATUS & RESUBMIT DOCUMENTS (Postulantes / Cuentas pendientes) -->
           @if (mode() === 'verify') {
             <div class="space-y-4">
               <div class="p-3.5 rounded-xl bg-orange-50 border border-orange-200 text-xs text-orange-900">
-                <p class="font-bold">Verificación de contacto (OTP 6 dígitos) y subsanación documental</p>
+                <p class="font-bold">Estado de postulación y subsanación documental</p>
                 <p class="mt-0.5">
-                  Un técnico requiere correo y teléfono verificados antes de que el administrador pueda aprobar su cuenta.
+                  Tu cuenta será revisada y aprobada por un administrador. Aquí puedes consultar el estado de tu solicitud o reenviar documentos observados.
                 </p>
               </div>
 
@@ -767,7 +767,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                   />
                 </div>
                 <div>
-                  <label for="ver-pass" class="block text-xs font-semibold text-zinc-700 mb-1">Contraseña (para estado/reenvío)</label>
+                  <label for="ver-pass" class="block text-xs font-semibold text-zinc-700 mb-1">Contraseña</label>
                   <input
                     id="ver-pass"
                     type="password"
@@ -776,81 +776,6 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                     placeholder="Tu contraseña"
                     class="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 text-sm"
                   />
-                </div>
-              </div>
-
-              <!-- OTP Correo y Teléfono -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div class="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="font-bold text-zinc-900">Correo electrónico</span>
-                    @if (verifyEmailDone()) {
-                      <span class="text-emerald-700 font-bold">Verificado ✓</span>
-                    }
-                  </div>
-                  <button
-                    type="button"
-                    (click)="sendPendingOtp('EMAIL')"
-                    class="w-full min-h-[34px] px-3 rounded-lg bg-white border border-zinc-300 font-semibold text-zinc-800 hover:border-orange-400"
-                  >
-                    Enviar OTP al correo
-                  </button>
-                  @if (verifyEmailSandbox()) {
-                    <p class="font-mono-tabular font-bold text-orange-800">Dev OTP: {{ verifyEmailSandbox() }}</p>
-                  }
-                  <div class="flex gap-1.5">
-                    <input
-                      type="text"
-                      maxlength="6"
-                      [value]="verifyEmailCode()"
-                      (input)="verifyEmailCode.set($any($event.target).value)"
-                      placeholder="6 dígitos"
-                      class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-300 bg-white font-mono-tabular"
-                    />
-                    <button
-                      type="button"
-                      (click)="confirmPendingOtp('EMAIL')"
-                      class="px-3 rounded-lg sh-btn-primary text-xs shrink-0"
-                    >
-                      OK
-                    </button>
-                  </div>
-                </div>
-
-                <div class="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="font-bold text-zinc-900">Teléfono celular</span>
-                    @if (verifyPhoneDone()) {
-                      <span class="text-emerald-700 font-bold">Verificado ✓</span>
-                    }
-                  </div>
-                  <button
-                    type="button"
-                    (click)="sendPendingOtp('TELEFONO')"
-                    class="w-full min-h-[34px] px-3 rounded-lg bg-white border border-zinc-300 font-semibold text-zinc-800 hover:border-orange-400"
-                  >
-                    Enviar OTP al celular
-                  </button>
-                  @if (verifyPhoneSandbox()) {
-                    <p class="font-mono-tabular font-bold text-orange-800">Dev OTP: {{ verifyPhoneSandbox() }}</p>
-                  }
-                  <div class="flex gap-1.5">
-                    <input
-                      type="text"
-                      maxlength="6"
-                      [value]="verifyPhoneCode()"
-                      (input)="verifyPhoneCode.set($any($event.target).value)"
-                      placeholder="6 dígitos"
-                      class="w-full min-h-[36px] px-2.5 rounded-lg border border-zinc-300 bg-white font-mono-tabular"
-                    />
-                    <button
-                      type="button"
-                      (click)="confirmPendingOtp('TELEFONO')"
-                      class="px-3 rounded-lg sh-btn-primary text-xs shrink-0"
-                    >
-                      OK
-                    </button>
-                  </div>
                 </div>
               </div>
 
@@ -1012,12 +937,6 @@ export class AuthView {
 
   readonly verifyUsername = signal('');
   readonly verifyPassword = signal('');
-  readonly verifyEmailCode = signal('');
-  readonly verifyPhoneCode = signal('');
-  readonly verifyEmailSandbox = signal('');
-  readonly verifyPhoneSandbox = signal('');
-  readonly verifyEmailDone = signal(false);
-  readonly verifyPhoneDone = signal(false);
   readonly pendingAppStatus = signal<{
     nombre: string;
     approvalStatus: string;
@@ -1143,43 +1062,6 @@ export class AuthView {
     });
   }
 
-  sendPendingOtp(canal: 'EMAIL' | 'TELEFONO'): void {
-    const u = this.verifyUsername().trim();
-    if (!u) {
-      this.store.pushToast('error', 'Ingresa primero tu nombre de usuario.');
-      return;
-    }
-    this.api.sendVerificationOtp(canal, u).subscribe({
-      next: (res) => {
-        if (canal === 'EMAIL') this.verifyEmailSandbox.set(res.sandboxCode ?? '');
-        else this.verifyPhoneSandbox.set(res.sandboxCode ?? '');
-        this.store.pushToast('success', `Código enviado a ${res.maskedDestination} (vigencia 10 min).`);
-      },
-      error: (err) => {
-        this.store.pushToast('error', err?.error?.message || err?.error?.error || 'No se pudo enviar el código OTP.');
-      },
-    });
-  }
-
-  confirmPendingOtp(canal: 'EMAIL' | 'TELEFONO'): void {
-    const u = this.verifyUsername().trim();
-    const code = (canal === 'EMAIL' ? this.verifyEmailCode() : this.verifyPhoneCode()).trim();
-    if (!u || code.length !== 6) {
-      this.store.pushToast('error', 'Ingresa tu usuario y el código numérico de 6 dígitos.');
-      return;
-    }
-    this.api.confirmVerificationOtp(canal, code, u).subscribe({
-      next: (res) => {
-        this.verifyEmailDone.set(res.emailVerified);
-        this.verifyPhoneDone.set(res.phoneVerified);
-        this.store.pushToast('success', `Verificación de ${canal.toLowerCase()} completada.`);
-      },
-      error: (err) => {
-        this.store.pushToast('error', err?.error?.error || 'Código incorrecto o expirado.');
-      },
-    });
-  }
-
   loadPendingStatus(): void {
     const u = this.verifyUsername().trim();
     const p = this.verifyPassword();
@@ -1190,8 +1072,6 @@ export class AuthView {
     this.api.getPendingApplicationStatus(u, p).subscribe({
       next: (st) => {
         this.pendingAppStatus.set(st);
-        this.verifyEmailDone.set(st.emailVerified);
-        this.verifyPhoneDone.set(st.phoneVerified);
       },
       error: (err) => {
         this.store.pushToast('error', err?.error?.message || err?.error?.error || 'Credenciales inválidas.');
