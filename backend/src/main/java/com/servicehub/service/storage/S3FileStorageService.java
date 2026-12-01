@@ -203,8 +203,8 @@ public class S3FileStorageService implements FileStorageService {
         if (!publicBaseUrl.isBlank()) {
             return publicBaseUrl + "/" + objectKey;
         }
-        URI baseUri = resolveBaseUri();
-        return baseUri.toString().replaceAll("/+$", "") + buildCanonicalUri(objectKey);
+        // Bucket privado: servir archivos public/ vía proxy firmado del backend sin exponer el bucket
+        return "/api/archivos/publicos/ver?key=" + URLEncoder.encode(objectKey, StandardCharsets.UTF_8);
     }
 
     private void putObject(String objectKey, byte[] body, String contentType) {

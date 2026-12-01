@@ -109,6 +109,10 @@ class FileStorageIntegrationTest {
         assertNotNull(decoded);
         assertTrue(decoded.getWidth() <= 1600 && decoded.getHeight() <= 1600, "La imagen debe haberse redimensionado");
 
+        // Endpoint proxy público sirve public/ sin autenticación y bloquea private/ con 403
+        mockMvc.perform(get("/api/archivos/publicos/ver").param("key", pubKey))
+                .andExpect(status().isOk());
+
         // 3. Archivo privado (evidencia de disputa) -> prefijo private/, URL prefirmada válida funciona, alterada o vencida -> 403
         MockMultipartFile privImg = new MockMultipartFile("archivo", "evidencia.jpg", "image/jpeg", jpegWithExif);
         MvcResult privRes = mockMvc.perform(multipart("/api/archivos/privados")
@@ -136,6 +140,10 @@ class FileStorageIntegrationTest {
                         .param("key", privKey)
                         .param("expires", "1000000")
                         .param("sig", "deadbeef"))
+                .andExpect(status().isForbidden());
+
+        // Intento de leer archivo privado vía endpoint público -> 403 Forbidden
+        mockMvc.perform(get("/api/archivos/publicos/ver").param("key", privKey))
                 .andExpect(status().isForbidden());
 
         // Limpieza
@@ -210,5 +218,18 @@ class FileStorageIntegrationTest {
 
         // URL pública usa CDN configurado
         assertEquals("https://cdn.servicehub.pe/public/avatares/u1.jpg", s3.getPublicUrl("public/avatares/u1.jpg"));
+
+        // Sin S3_PUBLIC_BASE_URL (bucket privado): usa proxy firmado del backend
+        S3FileStorageService s3PrivateBucket = new S3FileStorageService(
+                "https://s3.us-east-005.backblazeb2.com",
+                "servicehub-prod",
+                "us-east-005",
+                "AKIA_TEST_KEY",
+                "SECRET_TEST_KEY_FOR_UNIT_TEST",
+                "",
+                sanitizer);
+        assertEquals(
+                "/api/archivos/publicos/ver?key=public%2Favatares%2Fu1.jpg",
+                s3PrivateBucket.getPublicUrl("public/avatares/u1.jpg"));
     }
 }

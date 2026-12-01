@@ -33,7 +33,7 @@ Esta guía explica paso a paso cómo desplegar la primera versión de **ServiceH
 1. Crea una cuenta gratuita en [backblaze.com/cloud-storage](https://www.backblaze.com/cloud-storage) (no requiere tarjeta para los 10 GB gratis).
 2. Ve a **Buckets → Create a Bucket**:
    - **Bucket Name:** ej. `servicehub-files-v1` (debe ser único globalmente).
-   - **Files in Bucket are:** selecciona **Public** si deseas que avatares/portafolio (`public/`) carguen directo por URL pública *(los archivos sensibles en `private/` usan nombres aleatorios UUID y el backend entrega URLs prefirmadas temporales de 5–15 min)*.
+   - **Files in Bucket are:** selecciona **Private** *(recomendado: los archivos sensibles en `private/` usan URLs prefirmadas temporales de 5–15 min, y los avatares/portafolio en `public/` se sirven automáticamente mediante el proxy firmado del backend `/api/archivos/publicos/ver`)*.
    - Al crearlo, anota el **Endpoint** que muestra el bucket (ej. `s3.us-east-005.backblazeb2.com`). Tu región es la parte central (ej. `us-east-005`).
 3. Ve a **Application Keys → Add a New Application Key**:
    - **Name:** `servicehub-render`
@@ -42,7 +42,7 @@ Esta guía explica paso a paso cómo desplegar la primera versión de **ServiceH
    - Guarda los dos valores que aparecen una sola vez:
      - `keyID` → será tu **`S3_ACCESS_KEY`**
      - `applicationKey` → será tu **`S3_SECRET_KEY`**
-4. *(Opcional para avatares/portafolio públicos)* Si tu bucket es público, en el detalle del bucket copia la **Friendly URL** base (`https://f005.backblazeb2.com/file/<tu-bucket>`) para usarla en `S3_PUBLIC_BASE_URL`.
+4. **No configures `S3_PUBLIC_BASE_URL` en Render** cuando el bucket es privado (déjala sin definir para que el backend sirva `public/` de forma segura usando tus credenciales S3).
 
 ---
 
@@ -84,7 +84,6 @@ Esta guía explica paso a paso cómo desplegar la primera versión de **ServiceH
 | `S3_BUCKET` | `<nombre-de-tu-bucket>` | Nombre exacto del bucket B2 |
 | `S3_ACCESS_KEY` | `<keyID>` | Application Key ID de B2 |
 | `S3_SECRET_KEY` | `<applicationKey>` | Application Key secreta de B2 |
-| `S3_PUBLIC_BASE_URL` | `https://f005.backblazeb2.com/file/<tu-bucket>` | Opcional; URL pública de B2 para avatares/portafolio |
 | `CORS_ALLOWED_ORIGINS` | `https://<tu-proyecto>.vercel.app` | Actualízalo al finalizar el Paso 4 |
 | `FRONTEND_URL` | `https://<tu-proyecto>.vercel.app` | Actualízalo al finalizar el Paso 4 |
 

@@ -66,7 +66,7 @@ public class SecurityConfig {
                     auth
                             .requestMatchers("/", "/actuator/health", "/actuator/health/**", "/api/auth/**", "/api/pagos/webhook", "/ws/**").permitAll()
                             .requestMatchers("/actuator/**").hasRole("ADMIN")
-                            .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/archivos/privados").permitAll()
+                            .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/archivos/privados", "/api/archivos/publicos/ver").permitAll()
                             .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/mi-perfil").hasRole("TECNICO")
                             .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tecnicos/pendientes").hasRole("ADMIN")
                             .requestMatchers(org.springframework.http.HttpMethod.GET,

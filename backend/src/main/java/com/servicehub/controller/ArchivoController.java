@@ -91,6 +91,27 @@ public class ArchivoController {
     }
 
     /**
+     * Sirve archivos públicos (avatares, portafolio) a través del backend cuando el bucket S3/B2 es privado.
+     * Solo permite claves bajo el prefijo public/; cualquier intento de acceder a private/ responde 403.
+     */
+    @GetMapping("/publicos/ver")
+    public ResponseEntity<byte[]> verPublico(@RequestParam("key") String objectKey) {
+        if (objectKey == null
+                || !objectKey.startsWith(StorageScope.PUBLIC.getPrefix() + "/")
+                || objectKey.contains("..")
+                || objectKey.contains("\\")) {
+            throw new AccessDeniedException("Solo se permiten archivos bajo prefijo public/.");
+        }
+        byte[] bytes = fileStorageService.load(objectKey);
+        String contentType = guessContentType(objectKey);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(24)).cachePublic())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .contentType(MediaType.parseMediaType(contentType))
+                .body(bytes);
+    }
+
+    /**
      * Descarga controlada para URLs prefirmadas locales (dev/test).
      * Exige firma HMAC-SHA256 válida y vigencia no expirada.
      */

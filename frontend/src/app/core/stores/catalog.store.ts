@@ -11,6 +11,7 @@ import {
   WORK_SAMPLE_IMAGE,
 } from '../models/servicehub.models';
 import { ApiService, BackendClienteDTO, BackendTecnicoDTO } from '../services/api.service';
+import { environment } from '../../../environments/environment';
 import { AuthStore } from './auth.store';
 import { NotificationsStore } from './notifications.store';
 
@@ -21,6 +22,15 @@ export class CatalogStore {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthStore);
   private readonly notifications = inject(NotificationsStore);
+  private readonly backendOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+
+  private resolveAssetUrl(url?: string): string | undefined {
+    if (!url) return undefined;
+    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/assets/')) {
+      return url;
+    }
+    return `${this.backendOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
+  }
 
   readonly isLoadingCatalog = signal<boolean>(false);
   readonly config = signal<PlatformConfig>({
@@ -219,7 +229,7 @@ export class CatalogStore {
       name: `${cli.nombre} ${cli.apellido}`.trim(),
       dni: cli.dni,
       username: cli.username,
-      avatarUrl: cli.avatarUrl,
+      avatarUrl: this.resolveAssetUrl(cli.avatarUrl),
       email: cli.email,
       phone: cli.telefono ?? '',
       city: cli.ciudad || (cli.distrito ? this.getCityForDistrict(cli.distrito) : 'Lima'),
@@ -279,7 +289,7 @@ export class CatalogStore {
             id: String(raw.id),
             title: raw.title,
             description: raw.description,
-            imageUrl: raw.imageUrl || WORK_SAMPLE_IMAGE,
+            imageUrl: this.resolveAssetUrl(raw.imageUrl) || WORK_SAMPLE_IMAGE,
             completedDate: raw.completedDate || '',
             district: raw.distrito?.nombre || raw.district || 'Lima',
           };
@@ -325,7 +335,7 @@ export class CatalogStore {
       name: `${t.nombre} ${t.apellido}`.trim(),
       email: t.email ?? '',
       phone: t.telefono ?? '',
-      avatarUrl: t.avatarUrl ?? '/assets/images/pro_gasfitero_1794952087926.jpg',
+      avatarUrl: this.resolveAssetUrl(t.avatarUrl) ?? '/assets/images/pro_gasfitero_1794952087926.jpg',
       specialties: [t.especialidadNombre ?? 'General', ...(t.especialidadesAdicionales ?? [])],
       primarySpecialty: t.especialidadNombre ?? 'General',
       primarySpecialtyId: t.especialidadId,
