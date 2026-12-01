@@ -23,6 +23,7 @@ import { ContractsStore } from '../stores/contracts.store';
 import { NotificationsStore, ToastMessage } from '../stores/notifications.store';
 import { WalletStore } from '../stores/wallet.store';
 import { ApiService, BackendSolicitudResponse } from './api.service';
+import { WsService } from './ws.service';
 
 export type { ToastMessage } from '../stores/notifications.store';
 
@@ -33,6 +34,7 @@ export type { ToastMessage } from '../stores/notifications.store';
 @Injectable({ providedIn: 'root' })
 export class ServiceHubStore {
   private readonly api = inject(ApiService);
+  private readonly ws = inject(WsService);
   private readonly i18n = inject(I18nService);
 
   readonly authStore = inject(AuthStore);
@@ -192,6 +194,7 @@ export class ServiceHubStore {
 
   logout(): void {
     this.authStore.clearStoredToken();
+    this.ws.disconnect(true);
     this.isAuthenticated.set(false);
     this.onboardingActive.set(false);
     this.activeRole.set('cliente');

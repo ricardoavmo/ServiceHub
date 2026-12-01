@@ -9,6 +9,7 @@ import com.servicehub.repository.AuditLogRepository;
 import com.servicehub.repository.PasswordResetTokenRepository;
 import com.servicehub.repository.UsuarioRepository;
 import com.servicehub.service.PasswordResetService;
+import com.servicehub.service.storage.FileStorageService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,20 +19,24 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -54,6 +59,9 @@ class AuthSecurityIntegrationTest {
 
     @Autowired
     private UsuarioRepository usuarioRepository;
+
+    @Autowired
+    private FileStorageService fileStorageService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -268,5 +276,36 @@ class AuthSecurityIntegrationTest {
                 .withProperty("app.cors.allowed-origins", "*");
         prodWildcard.setActiveProfiles("prod");
         assertThrows(IllegalStateException.class, () -> new EnvironmentSecurityValidator(prodWildcard).validate());
+    }
+
+    @Test
+    @DisplayName("Rate limit documentos: bloquea con 429 + Retry-After tras 20 cargas desde la misma IP")
+    void documentUploadRateLimitBlocksAfterTwentyAttempts() throws Exception {
+        Instant baseTime = Instant.parse("2026-11-30T12:00:00Z");
+        rateLimiter.setClock(Clock.fixed(baseTime, ZoneOffset.UTC));
+
+        byte[] pdfBytes = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF".getBytes(StandardCharsets.US_ASCII);
+        List<String> uploadedKeys = new ArrayList<>();
+
+        try {
+            for (int i = 0; i < 20; i++) {
+                MockMultipartFile file = new MockMultipartFile("archivo", "doc-" + i + ".pdf", "application/pdf", pdfBytes);
+                MvcResult res = mockMvc.perform(multipart("/api/auth/documentos")
+                                .file(file)
+                                .header("X-Forwarded-For", "198.51.100.77"))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+                uploadedKeys.add(objectMapper.readTree(res.getResponse().getContentAsString()).get("objectKey").asText());
+            }
+
+            MockMultipartFile extraFile = new MockMultipartFile("archivo", "doc-21.pdf", "application/pdf", pdfBytes);
+            mockMvc.perform(multipart("/api/auth/documentos")
+                            .file(extraFile)
+                            .header("X-Forwarded-For", "198.51.100.77"))
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(header().exists("Retry-After"));
+        } finally {
+            uploadedKeys.forEach(fileStorageService::delete);
+        }
     }
 }

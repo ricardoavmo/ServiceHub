@@ -5,6 +5,7 @@ import com.servicehub.exception.ResourceNotFoundException;
 import com.servicehub.model.*;
 import com.servicehub.repository.*;
 import com.servicehub.security.AuthorizationService;
+import com.servicehub.security.RealtimeSolicitudPublisher;
 import com.servicehub.service.notification.ExternalNotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -53,6 +54,7 @@ public class ReprogramacionService {
     private final NotificacionRepository notificacionRepo;
     private final ExternalNotificationService externalNotificationService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final RealtimeSolicitudPublisher realtimeSolicitudPublisher;
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listarPropuestas(Long solicitudId) {
@@ -291,7 +293,7 @@ public class ReprogramacionService {
         }
 
         SolicitudDTO.Response resp = solicitudService.toResponse(sol);
-        messagingTemplate.convertAndSend("/topic/solicitudes", (Object) resp);
+        realtimeSolicitudPublisher.publish(resp);
         messagingTemplate.convertAndSend("/topic/contratos/" + solicitudId + "/reprogramaciones", (Object) listarPropuestas(solicitudId));
         return resp;
     }

@@ -7,4 +7,5 @@ import java.util.List;
 
 public interface DisputaEvidenciaRepository extends JpaRepository<DisputaEvidencia, Long> {
     List<DisputaEvidencia> findByDisputaIdOrderByCreatedAtAsc(Long disputaId);
+    List<DisputaEvidencia> findByArchivoStorageKey(String archivoStorageKey);
 }

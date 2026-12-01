@@ -2,13 +2,13 @@ package com.servicehub.controller;
 
 import com.servicehub.dto.SolicitudDTO;
 import com.servicehub.model.EstadoSolicitud;
+import com.servicehub.security.RealtimeSolicitudPublisher;
 import com.servicehub.service.SolicitudService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,12 +32,22 @@ import java.util.Map;
 public class SolicitudController {
 
     private final SolicitudService solicitudService;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final RealtimeSolicitudPublisher realtimeSolicitudPublisher;
     private final com.servicehub.service.AsignacionInteligenteService asignacionInteligenteService;
 
     private SolicitudDTO.Response broadcast(SolicitudDTO.Response resp) {
-        messagingTemplate.convertAndSend("/topic/solicitudes", (Object) resp);
-        return resp;
+        return realtimeSolicitudPublisher.publish(resp);
+    }
+
+    private boolean isTecnicoOnly(Authentication auth) {
+        if (auth == null) return false;
+        boolean hasTecnico = auth.getAuthorities().stream().anyMatch(a -> "ROLE_TECNICO".equals(a.getAuthority()));
+        boolean hasAdmin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        return hasTecnico && !hasAdmin;
+    }
+
+    private SolicitudDTO.Response redactForCaller(SolicitudDTO.Response resp, Authentication auth) {
+        return isTecnicoOnly(auth) ? realtimeSolicitudPublisher.copyWithoutPin(resp) : resp;
     }
 
     /** GET /api/solicitudes/abiertas-invitadas → invitaciones activas de solicitudes abiertas para el técnico autenticado. */
@@ -78,14 +88,18 @@ public class SolicitudController {
     @GetMapping("/mis-solicitudes")
     @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO', 'CLIENTE')")
     public ResponseEntity<List<SolicitudDTO.Response>> misSolicitudes(Authentication auth) {
-        return ResponseEntity.ok(solicitudService.listarPorUsuario(auth.getName()));
+        List<SolicitudDTO.Response> list = solicitudService.listarPorUsuario(auth.getName());
+        if (isTecnicoOnly(auth)) {
+            list = list.stream().map(realtimeSolicitudPublisher::copyWithoutPin).toList();
+        }
+        return ResponseEntity.ok(list);
     }
 
     /** GET /api/solicitudes/{id} → obtiene una solicitud por ID (solo participantes o ADMIN). */
     @GetMapping("/{id}")
     @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
-    public ResponseEntity<SolicitudDTO.Response> obtener(@PathVariable Long id) {
-        return ResponseEntity.ok(solicitudService.obtenerPorId(id));
+    public ResponseEntity<SolicitudDTO.Response> obtener(@PathVariable Long id, Authentication auth) {
+        return ResponseEntity.ok(redactForCaller(solicitudService.obtenerPorId(id), auth));
     }
 
     /** POST /api/solicitudes → crea una nueva solicitud en estado SOLICITADA (solo ADMIN o el propio cliente). */

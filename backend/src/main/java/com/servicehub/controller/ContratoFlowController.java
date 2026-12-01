@@ -5,6 +5,7 @@ import com.servicehub.dto.SolicitudDTO;
 import com.servicehub.exception.ResourceNotFoundException;
 import com.servicehub.model.*;
 import com.servicehub.repository.*;
+import com.servicehub.security.RealtimeSolicitudPublisher;
 import com.servicehub.service.PagoEscrowService;
 import com.servicehub.service.SolicitudService;
 import jakarta.validation.Valid;
@@ -45,6 +46,7 @@ public class ContratoFlowController {
     private final TecnicoRepository tecnicoRepo;
     private final ClienteRepository clienteRepo;
     private final SimpMessagingTemplate messagingTemplate;
+    private final RealtimeSolicitudPublisher realtimeSolicitudPublisher;
     private final PagoEscrowService pagoEscrowService;
     private final com.servicehub.service.notification.ExternalNotificationService externalNotificationService;
     private final com.servicehub.service.NegociacionPrecioService negociacionPrecioService;
@@ -57,15 +59,24 @@ public class ContratoFlowController {
     private static final double MAX_REALISTIC_SPEED_KMH = 120.0;
 
     private SolicitudDTO.Response broadcast(SolicitudDTO.Response resp) {
-        messagingTemplate.convertAndSend("/topic/solicitudes", resp);
-        return resp;
+        return realtimeSolicitudPublisher.publish(resp);
+    }
+
+    private boolean isTecnicoOnly(Authentication auth) {
+        if (auth == null) return false;
+        boolean hasTecnico = auth.getAuthorities().stream().anyMatch(a -> "ROLE_TECNICO".equals(a.getAuthority()));
+        boolean hasAdmin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        return hasTecnico && !hasAdmin;
     }
 
     @GetMapping("/{id}/detalle")
     @PreAuthorize("@authz.canAccessSolicitud(#id, authentication)")
     @Transactional(readOnly = true)
-    public ResponseEntity<Map<String, Object>> detalle(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> detalle(@PathVariable Long id, Authentication auth) {
         SolicitudDTO.Response contrato = solicitudService.obtenerPorId(id);
+        if (isTecnicoOnly(auth)) {
+            contrato = realtimeSolicitudPublisher.copyWithoutPin(contrato);
+        }
         java.util.Map<String, Object> detalleMap = new java.util.LinkedHashMap<>();
         detalleMap.put("contrato", contrato);
         detalleMap.put("ofertas", ofertaRepo.findBySolicitudIdOrderByIdAsc(id));
@@ -181,7 +192,7 @@ public class ContratoFlowController {
                 TipoEventoNotificacion.TECNICO_EN_CAMINO,
                 Map.of("codigo", sol.getCodigo() != null ? sol.getCodigo() : "#" + id));
         SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
-        messagingTemplate.convertAndSend("/topic/contratos/" + id + "/tracking", resp);
+        messagingTemplate.convertAndSend("/topic/contratos/" + id + "/tracking", realtimeSolicitudPublisher.copyWithoutPin(resp));
         return ResponseEntity.ok(broadcast(resp));
     }
 
@@ -248,7 +259,7 @@ public class ContratoFlowController {
         }
 
         SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
-        messagingTemplate.convertAndSend("/topic/contratos/" + id + "/tracking", resp);
+        messagingTemplate.convertAndSend("/topic/contratos/" + id + "/tracking", realtimeSolicitudPublisher.copyWithoutPin(resp));
         return ResponseEntity.ok(broadcast(resp));
     }
 

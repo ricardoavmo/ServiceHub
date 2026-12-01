@@ -5,6 +5,7 @@ import com.servicehub.exception.ResourceNotFoundException;
 import com.servicehub.model.*;
 import com.servicehub.repository.*;
 import com.servicehub.security.AuthorizationService;
+import com.servicehub.security.RealtimeSolicitudPublisher;
 import com.servicehub.service.notification.ExternalNotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +52,7 @@ public class NegociacionPrecioService {
     private final UsuarioRepository usuarioRepo;
     private final AuthorizationService authz;
     private final SimpMessagingTemplate messagingTemplate;
+    private final RealtimeSolicitudPublisher realtimeSolicitudPublisher;
     private final ExternalNotificationService externalNotificationService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -616,7 +618,7 @@ public class NegociacionPrecioService {
 
     private SolicitudDTO.Response emitirActualizacion(SolicitudServicio sol) {
         SolicitudDTO.Response resp = solicitudService.toResponse(sol);
-        messagingTemplate.convertAndSend("/topic/solicitudes", (Object) resp);
+        realtimeSolicitudPublisher.publish(resp);
         messagingTemplate.convertAndSend("/topic/contratos/" + sol.getId() + "/negociacion", (Object) construirEstadoMap(sol));
         return resp;
     }

@@ -8,10 +8,10 @@ import com.servicehub.exception.ResourceNotFoundException;
 import com.servicehub.model.*;
 import com.servicehub.payment.PaymentGateway;
 import com.servicehub.repository.*;
+import com.servicehub.security.RealtimeSolicitudPublisher;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,7 +43,7 @@ public class PagoEscrowService {
     private final AuditLogRepository auditLogRepository;
     private final PaymentGateway paymentGateway;
     private final com.servicehub.service.notification.ExternalNotificationService externalNotificationService;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final RealtimeSolicitudPublisher realtimeSolicitudPublisher;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -161,8 +161,7 @@ public class PagoEscrowService {
         }
 
         SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
-        messagingTemplate.convertAndSend("/topic/solicitudes", resp);
-        return resp;
+        return realtimeSolicitudPublisher.publish(resp);
     }
 
     /**
@@ -227,8 +226,7 @@ public class PagoEscrowService {
                 "Solicitud #" + solicitudId + " · Bruto S/ " + montoALiberar + " · Neto S/ " + net);
 
         SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
-        messagingTemplate.convertAndSend("/topic/solicitudes", resp);
-        return resp;
+        return realtimeSolicitudPublisher.publish(resp);
     }
 
     /**
@@ -287,8 +285,7 @@ public class PagoEscrowService {
                 "Solicitud #" + solicitudId + " · S/ " + montoReembolso + " · Ref " + refundResult.externalRefundId());
 
         SolicitudDTO.Response resp = solicitudService.toResponse(solicitudRepository.save(sol));
-        messagingTemplate.convertAndSend("/topic/solicitudes", resp);
-        return resp;
+        return realtimeSolicitudPublisher.publish(resp);
     }
 
     /**
@@ -347,7 +344,7 @@ public class PagoEscrowService {
                     solicitudRepository.save(sol);
                     registrarAudit("WEBHOOK_" + paymentGateway.getProviderName(), "PAGO_WEBHOOK_CONFIRMADO",
                             "Evento " + eventId + " · Solicitud #" + sol.getId() + " · S/ " + gross + " retenidos");
-                    messagingTemplate.convertAndSend("/topic/solicitudes", solicitudService.toResponse(sol));
+                    realtimeSolicitudPublisher.publish(solicitudService.toResponse(sol));
                 }
             } else if ("charge.failed".equalsIgnoreCase(eventType)) {
                 if (pg.getEstadoPago() == EstadoPago.PENDIENTE) {

@@ -66,4 +66,6 @@ public interface SolicitudRepository extends JpaRepository<SolicitudServicio, Lo
         /** Consulta JPQL: Filtrar solicitudes por ID de especialidad requerida. */
         @Query("SELECT s FROM SolicitudServicio s WHERE s.especialidadRequerida.id = :especialidadId ORDER BY s.fechaSolicitud DESC")
         List<SolicitudServicio> buscarPorEspecialidad(@Param("especialidadId") Long especialidadId);
+
+        List<SolicitudServicio> findByFotoStorageKey(String fotoStorageKey);
 }

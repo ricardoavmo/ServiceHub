@@ -146,6 +146,47 @@ class FileStorageIntegrationTest {
     }
 
     @Test
+    @DisplayName("Anti-IDOR: GET /api/archivos/presign permite al propietario y ADMIN, y rechaza con 403 a terceros")
+    void testPresignBlocksUnauthorizedUsers() throws Exception {
+        String clienteToken = login("cliente", "cliente123");
+        String tecnicoToken = login("tecnico", "tecnico123");
+        String adminToken = login("admin", "admin123");
+
+        byte[] jpeg = createJpegWithExifGps(200, 200);
+        MockMultipartFile privImg = new MockMultipartFile("archivo", "evidencia-privada.jpg", "image/jpeg", jpeg);
+        MvcResult privRes = mockMvc.perform(multipart("/api/archivos/privados")
+                        .file(privImg)
+                        .param("categoria", "disputas")
+                        .header("Authorization", "Bearer " + clienteToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        JsonNode privJson = objectMapper.readTree(privRes.getResponse().getContentAsString());
+        String privKey = privJson.get("objectKey").asText();
+        String thumbKey = privJson.get("thumbnailKey").asText();
+
+        // Propietario -> 200 OK
+        mockMvc.perform(get("/api/archivos/presign")
+                        .param("key", privKey)
+                        .header("Authorization", "Bearer " + clienteToken))
+                .andExpect(status().isOk());
+
+        // ADMIN -> 200 OK
+        mockMvc.perform(get("/api/archivos/presign")
+                        .param("key", privKey)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        // Tercero sin relación con el archivo -> 403 Forbidden
+        mockMvc.perform(get("/api/archivos/presign")
+                        .param("key", privKey)
+                        .header("Authorization", "Bearer " + tecnicoToken))
+                .andExpect(status().isForbidden());
+
+        fileStorageService.delete(privKey);
+        fileStorageService.delete(thumbKey);
+    }
+
+    @Test
     @DisplayName("S3FileStorageService genera URL prefirmada SigV4 válida con TTL restringido entre 5 y 15 minutos")
     void testS3PresignedUrlGenerationAndTtlClamping() {
         S3FileStorageService s3 = new S3FileStorageService(

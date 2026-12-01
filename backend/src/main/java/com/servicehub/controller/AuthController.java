@@ -45,6 +45,7 @@ public class AuthController {
     private static final int LOGIN_MAX_ATTEMPTS = 5;
     private static final int FORGOT_MAX_ATTEMPTS = 5;
     private static final int REGISTER_MAX_ATTEMPTS = 15;
+    private static final int DOCUMENT_UPLOAD_MAX_ATTEMPTS = 20;
 
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
@@ -55,7 +56,23 @@ public class AuthController {
 
     /** Sube un documento de verificación privado (DNI, antecedentes, certificado o foto) para el registro de técnicos. */
     @PostMapping(value = "/documentos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<Map<String, String>> subirDocumento(@RequestParam("archivo") MultipartFile archivo) {
+    public ResponseEntity<Map<String, String>> subirDocumento(
+            @RequestParam("archivo") MultipartFile archivo,
+            Authentication authentication,
+            HttpServletRequest httpRequest) {
+        String ip = extractClientIp(httpRequest);
+        String authName = extractAuthenticatedUsername(authentication);
+        String rateKey = authName != null ? "user:" + authName : "ip:" + ip;
+
+        AuthRateLimiter.Decision decision = rateLimiter.recordAttempt(
+                "documentos", rateKey, DOCUMENT_UPLOAD_MAX_ATTEMPTS, RATE_LIMIT_WINDOW);
+        if (!decision.allowed()) {
+            logRateLimitBlock("documentos", rateKey);
+            throw new RateLimitExceededException(
+                    "Demasiadas cargas de documentos. Intenta nuevamente más tarde.",
+                    decision.retryAfterSeconds());
+        }
+
         if (archivo == null || archivo.isEmpty()) {
             throw new IllegalArgumentException("El archivo es obligatorio");
         }
@@ -65,6 +82,14 @@ public class AuthController {
                 com.servicehub.service.storage.StorageScope.PRIVATE,
                 "documentos",
                 true);
+        if (authName != null) {
+            String key = stored.objectKey();
+            auditLogRepository.save(AuditLog.builder()
+                    .actor(authName)
+                    .action("ARCHIVO_PRIVADO_SUBIDO")
+                    .target(key.length() > 190 ? key.substring(0, 190) : key)
+                    .build());
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "url", stored.url(),
                 "objectKey", stored.objectKey(),

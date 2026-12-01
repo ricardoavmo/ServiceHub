@@ -1,10 +1,11 @@
 package com.servicehub.controller;
 
+import com.servicehub.dto.SolicitudDTO;
+import com.servicehub.security.RealtimeSolicitudPublisher;
 import com.servicehub.service.CancelacionNoShowService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -21,7 +22,7 @@ import java.util.Map;
 public class CancelacionController {
 
     private final CancelacionNoShowService cancelacionService;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final RealtimeSolicitudPublisher realtimeSolicitudPublisher;
 
     /** Devuelve el cálculo exacto de penalidad y reembolso antes de que el cliente confirme cancelar. */
     @GetMapping("/{id}/cancelacion-preview")
@@ -39,8 +40,8 @@ public class CancelacionController {
             Authentication auth) {
         Map<String, Object> result = cancelacionService.aplicarCancelacionConReglas(
                 id, req != null ? req.getMotivo() : null, auth.getName(), LocalDateTime.now());
-        if (result.get("contrato") != null) {
-            messagingTemplate.convertAndSend("/topic/solicitudes", result.get("contrato"));
+        if (result.get("contrato") instanceof SolicitudDTO.Response resp) {
+            realtimeSolicitudPublisher.publish(resp);
         }
         return ResponseEntity.ok(result);
     }
@@ -54,8 +55,8 @@ public class CancelacionController {
             Authentication auth) {
         Map<String, Object> result = cancelacionService.reportarNoShowTecnico(
                 id, req != null ? req.getMotivo() : null, auth.getName(), LocalDateTime.now());
-        if (result.get("contrato") != null) {
-            messagingTemplate.convertAndSend("/topic/solicitudes", result.get("contrato"));
+        if (result.get("contrato") instanceof SolicitudDTO.Response resp) {
+            realtimeSolicitudPublisher.publish(resp);
         }
         return ResponseEntity.ok(result);
     }
@@ -69,8 +70,8 @@ public class CancelacionController {
             Authentication auth) {
         Map<String, Object> result = cancelacionService.reportarNoShowCliente(
                 id, req.getLat(), req.getLng(), req.getMotivo(), auth.getName());
-        if (result.get("contrato") != null) {
-            messagingTemplate.convertAndSend("/topic/solicitudes", result.get("contrato"));
+        if (result.get("contrato") instanceof SolicitudDTO.Response resp) {
+            realtimeSolicitudPublisher.publish(resp);
         }
         return ResponseEntity.ok(result);
     }

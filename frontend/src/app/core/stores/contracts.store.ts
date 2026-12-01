@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import {
   calculateCommission,
   calculateDistanceKm,
@@ -42,6 +42,13 @@ export class ContractsStore {
   private readonly notifications = inject(NotificationsStore);
 
   readonly contracts = signal<ServiceContract[]>([]);
+  private activeSolicitudTopics: string[] = [];
+
+  constructor() {
+    effect(() => {
+      this.subscribeToRealtimeSolicitudes();
+    });
+  }
 
   readonly clientContracts = computed(() =>
     this.contracts().filter((c) => c.clientId === this.auth.activeClientId()),
@@ -135,12 +142,48 @@ export class ContractsStore {
   }
 
   subscribeToRealtimeSolicitudes(): void {
-    this.ws.subscribe('/topic/solicitudes', (payload: unknown) => {
-      if (!this.auth.isAuthenticated()) return;
-      const s = payload as BackendSolicitudResponse;
-      if (!s || !s.id) return;
-      this.applyRealtimeSolicitudUpdate(s);
-    });
+    const isAuth = this.auth.isAuthenticated();
+    const role = this.auth.activeRole();
+    const clientId = Number(this.auth.activeClientId());
+    const proId = Number(this.auth.activeProId());
+    const specId = this.catalog.activePro()?.primarySpecialtyId;
+
+    const desiredTopics: string[] = [];
+    if (isAuth && this.auth.getStoredToken()) {
+      if (role === 'admin') {
+        desiredTopics.push('/topic/admin/solicitudes');
+      } else if (role === 'cliente') {
+        if (Number.isFinite(clientId) && clientId > 0) {
+          desiredTopics.push(`/topic/clientes/${clientId}/solicitudes`);
+        }
+      } else if (role === 'profesional') {
+        if (Number.isFinite(proId) && proId > 0) {
+          desiredTopics.push(`/topic/tecnicos/${proId}/solicitudes`);
+        }
+        if (specId && Number.isFinite(specId) && specId > 0) {
+          desiredTopics.push(`/topic/especialidades/${specId}/solicitudes`);
+        }
+      }
+    }
+
+    for (const prevTopic of this.activeSolicitudTopics) {
+      if (!desiredTopics.includes(prevTopic)) {
+        this.ws.unsubscribe(prevTopic);
+      }
+    }
+
+    for (const topic of desiredTopics) {
+      if (!this.activeSolicitudTopics.includes(topic)) {
+        this.ws.subscribe(topic, (payload: unknown) => {
+          if (!this.auth.isAuthenticated()) return;
+          const s = payload as BackendSolicitudResponse;
+          if (!s || !s.id) return;
+          this.applyRealtimeSolicitudUpdate(s);
+        });
+      }
+    }
+
+    this.activeSolicitudTopics = desiredTopics;
   }
 
   applyRealtimeSolicitudUpdate(s: BackendSolicitudResponse): void {
@@ -168,6 +211,7 @@ export class ContractsStore {
       ? {
           ...existing,
           ...mapped,
+          verificationCode: s.codigoVerificacion ? s.codigoVerificacion : existing.verificationCode,
           checklist: existing.checklist.length ? existing.checklist : mapped.checklist,
           negotiationHistory: existing.negotiationHistory.length
             ? existing.negotiationHistory
@@ -877,6 +921,32 @@ export class ContractsStore {
     }
 
     const cleanCode = (enteredCode ?? '').trim();
+    const numericId = this.auth.hasBackendAuth(contractId);
+    if (numericId !== null) {
+      if (cleanCode.length !== 4) {
+        this.notifications.pushToast(
+          'error',
+          'Código incorrecto. Solicita el código de 4 dígitos al cliente.',
+        );
+        return false;
+      }
+
+      this.api.startExecution(numericId, cleanCode).subscribe({
+        next: (resp) => {
+          this.applyRealtimeSolicitudUpdate(resp);
+          this.notifications.pushToast('success', 'Trabajo en ejecución.');
+        },
+        error: (err) => {
+          const msg =
+            err?.error?.error ||
+            err?.error?.message ||
+            'Código incorrecto. Solicita el código de 4 dígitos al cliente.';
+          this.notifications.pushToast('error', msg);
+        },
+      });
+      return true;
+    }
+
     if (cleanCode.length !== 4 || cleanCode !== contract.verificationCode) {
       this.notifications.pushToast(
         'error',
@@ -907,11 +977,6 @@ export class ContractsStore {
         };
       }),
     );
-
-    const numericId = this.auth.hasBackendAuth(contractId);
-    if (numericId !== null) {
-      this.api.startExecution(numericId, enteredCode).subscribe({ error: noop });
-    }
 
     this.notifications.pushToast('success', 'Trabajo en ejecución.');
     return true;

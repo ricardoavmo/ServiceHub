@@ -2,6 +2,7 @@ package com.servicehub.controller;
 
 import com.servicehub.model.AuditLog;
 import com.servicehub.repository.AuditLogRepository;
+import com.servicehub.security.AuthorizationService;
 import com.servicehub.service.storage.FileStorageService;
 import com.servicehub.service.storage.LocalFileStorageService;
 import com.servicehub.service.storage.StorageScope;
@@ -33,6 +34,7 @@ public class ArchivoController {
 
     private final FileStorageService fileStorageService;
     private final AuditLogRepository auditLogRepository;
+    private final AuthorizationService authorizationService;
 
     /** Sube archivos públicos (avatares, portafolio): valida magic bytes, elimina EXIF, comprime y genera miniatura. */
     @PostMapping(value = "/publicos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -69,8 +71,14 @@ public class ArchivoController {
             @RequestParam("key") String objectKey,
             @RequestParam(value = "ttlMinutes", defaultValue = "10") long ttlMinutes,
             Authentication auth) {
-        if (!objectKey.startsWith(StorageScope.PRIVATE.getPrefix() + "/")) {
+        if (objectKey == null
+                || !objectKey.startsWith(StorageScope.PRIVATE.getPrefix() + "/")
+                || objectKey.contains("..")
+                || objectKey.contains("\\")) {
             throw new IllegalArgumentException("Solo las claves bajo prefijo private/ requieren URL prefirmada.");
+        }
+        if (!authorizationService.canAccessPrivateObject(objectKey, auth)) {
+            throw new AccessDeniedException("No tienes permiso para acceder a este archivo privado.");
         }
         Duration ttl = fileStorageService.clampPresignTtl(Duration.ofMinutes(ttlMinutes));
         String url = fileStorageService.generatePresignedUrl(objectKey, ttl);
