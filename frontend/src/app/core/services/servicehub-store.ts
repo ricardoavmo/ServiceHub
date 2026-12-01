@@ -674,8 +674,9 @@ export class ServiceHubStore {
       extraAdjustmentAmount?: number;
       extraAdjustmentReason?: string;
     },
+    options?: { silent?: boolean; skipReload?: boolean; onDone?: (ok: boolean) => void },
   ): void {
-    this.contractsStore.saveExecutionDetail(contractId, payload);
+    this.contractsStore.saveExecutionDetail(contractId, payload, options);
   }
   addContractMaterial(contractId: string, name: string, cost: number): void {
     this.contractsStore.addContractMaterial(contractId, name, cost);
@@ -686,8 +687,8 @@ export class ServiceHubStore {
   approveExtraAdjustment(contractId: string): void {
     this.contractsStore.approveExtraAdjustment(contractId);
   }
-  completeWork(contractId: string): void {
-    this.contractsStore.completeWork(contractId);
+  completeWork(contractId: string, onDone?: (ok: boolean) => void): void {
+    this.contractsStore.completeWork(contractId, onDone);
   }
   payAndRateContract(
     contractId: string,

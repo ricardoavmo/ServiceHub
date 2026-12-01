@@ -14,13 +14,13 @@ import {
   ContractStatus,
   DEFAULT_LIMA_CENTER,
   GeoPoint,
-  HERO_BANNER_IMAGE,
   PaymentMethod,
   ReviewItem,
   ServiceContract,
   UrgencyLevel,
   WORK_SAMPLE_IMAGE,
 } from '../models/servicehub.models';
+import { environment } from '../../../environments/environment';
 import { ApiService, BackendSolicitudResponse } from '../services/api.service';
 import { WsService } from '../services/ws.service';
 import { AuthStore } from './auth.store';
@@ -40,6 +40,19 @@ export class ContractsStore {
   private readonly chat = inject(ChatStore);
   private readonly wallet = inject(WalletStore);
   private readonly notifications = inject(NotificationsStore);
+  private readonly backendOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+
+  private resolveAssetUrl(url?: string): string | undefined {
+    if (!url) return undefined;
+    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/assets/')) {
+      return url;
+    }
+    if (url.startsWith('/uploads/public/')) {
+      const key = url.replace(/^\/uploads\//, '');
+      return `${this.backendOrigin}/api/archivos/publicos/ver?key=${encodeURIComponent(key)}`;
+    }
+    return `${this.backendOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
+  }
 
   readonly contracts = signal<ServiceContract[]>([]);
   private activeSolicitudTopics: string[] = [];
@@ -87,16 +100,20 @@ export class ContractsStore {
   }
 
   mapBackendContract(s: BackendSolicitudResponse): ServiceContract {
+    const proId = s.tecnicoAsignadoId ? String(s.tecnicoAsignadoId) : '';
+    const catalogAvatar = proId
+      ? this.catalog.professionals().find((p) => p.id === proId)?.avatarUrl
+      : undefined;
     return {
       id: String(s.id),
       code: s.codigo ?? `SH-${s.id}`,
       clientId: String(s.clienteId),
       clientName: s.clienteNombre,
-      proId: s.tecnicoAsignadoId ? String(s.tecnicoAsignadoId) : '',
+      proId,
       proName: s.tecnicoNombre ?? 'Por asignar',
       proPhone: s.tecnicoTelefono ?? '',
       proSpecialty: s.especialidadNombre,
-      proAvatarUrl: '/assets/images/pro_gasfitero_1794952087926.jpg',
+      proAvatarUrl: this.resolveAssetUrl(s.tecnicoAvatarUrl) ?? catalogAvatar ?? '',
       title: s.titulo,
       description: s.descripcion,
       district: s.distrito,
@@ -291,6 +308,16 @@ export class ContractsStore {
               name: m.name,
               cost: Number(m.cost ?? 0),
             })) ?? [],
+          beforePhotos:
+            detail.evidencias
+              ?.filter((e) => (e.tipo ?? '').toUpperCase() === 'ANTES')
+              .map((e) => this.resolveAssetUrl(e.url) ?? e.url)
+              .filter(Boolean) ?? [],
+          afterPhotos:
+            detail.evidencias
+              ?.filter((e) => (e.tipo ?? '').toUpperCase() === 'DESPUES')
+              .map((e) => this.resolveAssetUrl(e.url) ?? e.url)
+              .filter(Boolean) ?? [],
           negotiationHistory:
             detail.ofertas?.map((o) => ({
               id: String(o.id),
@@ -1027,9 +1054,11 @@ export class ContractsStore {
         return {
           ...c,
           beforePhotos: payload.beforePhoto
-            ? [...c.beforePhotos, payload.beforePhoto]
+            ? [...c.beforePhotos, this.resolveAssetUrl(payload.beforePhoto) ?? payload.beforePhoto]
             : c.beforePhotos,
-          afterPhotos: payload.afterPhoto ? [...c.afterPhotos, payload.afterPhoto] : c.afterPhotos,
+          afterPhotos: payload.afterPhoto
+            ? [...c.afterPhotos, this.resolveAssetUrl(payload.afterPhoto) ?? payload.afterPhoto]
+            : c.afterPhotos,
           materials,
           executionNotes: payload.notes ?? c.executionNotes,
           extraAdjustmentAmount:
@@ -1042,6 +1071,30 @@ export class ContractsStore {
     );
 
     const numericId = this.auth.hasBackendAuth(contractId);
+    if (numericId !== null && payload.beforePhoto) {
+      this.api
+        .addExecutionPhoto(numericId, { tipo: 'ANTES', url: payload.beforePhoto })
+        .subscribe({
+          next: () => this.loadContractDetail(contractId),
+          error: (err) =>
+            this.notifications.pushToast(
+              'error',
+              err?.error?.error || 'No se pudo guardar la foto ANTES en la solicitud.',
+            ),
+        });
+    }
+    if (numericId !== null && payload.afterPhoto) {
+      this.api
+        .addExecutionPhoto(numericId, { tipo: 'DESPUES', url: payload.afterPhoto })
+        .subscribe({
+          next: () => this.loadContractDetail(contractId),
+          error: (err) =>
+            this.notifications.pushToast(
+              'error',
+              err?.error?.error || 'No se pudo guardar la foto DESPUÉS en la solicitud.',
+            ),
+        });
+    }
     if (numericId !== null && payload.materialName && payload.materialCost) {
       this.api
         .addMaterial(numericId, {
@@ -1066,6 +1119,7 @@ export class ContractsStore {
       extraAdjustmentAmount?: number;
       extraAdjustmentReason?: string;
     },
+    options?: { silent?: boolean; skipReload?: boolean; onDone?: (ok: boolean) => void },
   ): void {
     const numericId = this.auth.hasBackendAuth(contractId);
     if (numericId !== null) {
@@ -1095,14 +1149,20 @@ export class ContractsStore {
                   : c,
               ),
             );
-            this.loadContractDetail(contractId);
-            this.notifications.pushToast('success', 'Diagnóstico y detalle técnico guardados.');
+            if (!options?.skipReload) {
+              this.loadContractDetail(contractId);
+            }
+            if (!options?.silent) {
+              this.notifications.pushToast('success', 'Diagnóstico y detalle técnico guardados.');
+            }
+            options?.onDone?.(true);
           },
           error: (err) => {
             this.notifications.pushToast(
               'error',
               err?.error?.error || 'No se pudo guardar el detalle técnico.',
             );
+            options?.onDone?.(false);
           },
         });
     } else {
@@ -1122,7 +1182,10 @@ export class ContractsStore {
           };
         }),
       );
-      this.notifications.pushToast('success', 'Diagnóstico y detalle técnico guardados.');
+      if (!options?.silent) {
+        this.notifications.pushToast('success', 'Diagnóstico y detalle técnico guardados.');
+      }
+      options?.onDone?.(true);
     }
   }
 
@@ -1236,9 +1299,66 @@ export class ContractsStore {
     this.notifications.pushToast('success', 'Ajuste de monto aprobado por el cliente.');
   }
 
-  completeWork(contractId: string): void {
+  completeWork(contractId: string, onDone?: (ok: boolean) => void): void {
     const contract = this.contracts().find((c) => c.id === contractId);
-    if (!contract || !canTransitionStatus(contract.status, 'completada')) return;
+    if (!contract || !canTransitionStatus(contract.status, 'completada')) {
+      onDone?.(false);
+      return;
+    }
+
+    const numericId = this.auth.hasBackendAuth(contractId);
+    if (numericId !== null) {
+      this.api.completeWork(numericId).subscribe({
+        next: (resp) => {
+          const mapped = this.mapBackendContract(resp);
+          this.contracts.update((list) =>
+            list.map((c) =>
+              c.id === contractId
+                ? {
+                    ...c,
+                    ...mapped,
+                    status: 'completada',
+                    materials: c.materials,
+                    checklist: c.checklist,
+                    negotiationHistory: c.negotiationHistory,
+                    beforePhotos: c.beforePhotos,
+                    afterPhotos: c.afterPhotos,
+                    timeline: [
+                      ...c.timeline,
+                      {
+                        id: `tl-${Date.now()}`,
+                        status: 'completada',
+                        label: 'Trabajo completado por técnico',
+                        actor: c.proName,
+                        timestamp: 'Ahora',
+                      },
+                    ],
+                  }
+                : c,
+            ),
+          );
+          this.loadContractDetail(contractId);
+          this.notifications.pushNotification(
+            'cliente',
+            'Trabajo terminado',
+            `${contract.proName} marcó ${contract.code} como completado. Confirma y procede al pago.`,
+            'completado',
+            contractId,
+          );
+          this.notifications.pushToast('success', 'Servicio marcado como completado.');
+          onDone?.(true);
+        },
+        error: (err) => {
+          this.notifications.pushToast(
+            'error',
+            err?.error?.error || err?.error?.message || 'No se pudo marcar el servicio como completado.',
+          );
+          this.loadContractDetail(contractId);
+          onDone?.(false);
+        },
+      });
+      return;
+    }
 
     this.contracts.update((list) =>
       list.map((c) => {
@@ -1246,8 +1366,6 @@ export class ContractsStore {
         return {
           ...c,
           status: 'completada',
-          beforePhotos: c.beforePhotos.length ? c.beforePhotos : [HERO_BANNER_IMAGE],
-          afterPhotos: c.afterPhotos.length ? c.afterPhotos : [WORK_SAMPLE_IMAGE],
           timeline: [
             ...c.timeline,
             {
@@ -1262,11 +1380,6 @@ export class ContractsStore {
       }),
     );
 
-    const numericId = this.auth.hasBackendAuth(contractId);
-    if (numericId !== null) {
-      this.api.completeWork(numericId).subscribe({ error: noop });
-    }
-
     this.notifications.pushNotification(
       'cliente',
       'Trabajo terminado',
@@ -1275,6 +1388,7 @@ export class ContractsStore {
       contractId,
     );
     this.notifications.pushToast('success', 'Servicio marcado como completado.');
+    onDone?.(true);
   }
 
   payAndRateContract(

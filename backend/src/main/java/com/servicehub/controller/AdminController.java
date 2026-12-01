@@ -84,7 +84,14 @@ public class AdminController {
             v.setApprovalStatus(decision);
             v.setApprovalNote(req.getNote());
         }
-        registrarAudit(auth.getName(), "Validación técnico (" + decision + ")", t.getNombre() + " " + t.getApellido());
+        String targetDesc = (t.getNombre() + " " + t.getApellido()).trim();
+        if (v.getApprovalNote() != null && !v.getApprovalNote().isBlank()) {
+            targetDesc = targetDesc + " — " + v.getApprovalNote().trim();
+        }
+        if (targetDesc.length() > 195) {
+            targetDesc = targetDesc.substring(0, 195) + "...";
+        }
+        registrarAudit(auth.getName(), "Validación técnico (" + decision + ")", targetDesc);
         externalNotificationService.notifyTecnicoAsync(
                 t,
                 TipoEventoNotificacion.VALIDACION_TECNICO,
@@ -92,6 +99,34 @@ public class AdminController {
                         "estado", decision,
                         "detalle", v.getApprovalNote() != null ? v.getApprovalNote() : ""));
         return ResponseEntity.ok(tecnicoService.toDTO(tecnicoRepo.save(t)));
+    }
+
+    /** Historial de validaciones de técnicos (exclusivo ADMIN): técnicos evaluados + bitácora cronológica. */
+    @GetMapping("/api/admin/tecnicos/historial-validaciones")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public ResponseEntity<Map<String, Object>> historialValidaciones() {
+        List<TecnicoDTO> tecnicos = tecnicoRepo.findAll().stream()
+                .filter(t -> {
+                    String st = t.getVerificacion() != null ? t.getVerificacion().getApprovalStatus() : null;
+                    return st != null && !st.isBlank() && !"pendiente".equalsIgnoreCase(st);
+                })
+                .sorted(java.util.Comparator.comparing(Tecnico::getId, java.util.Comparator.reverseOrder()))
+                .map(tecnicoService::toDTO)
+                .toList();
+
+        List<AuditLog> eventos = auditRepo.findTop100ByOrderByTimestampDesc().stream()
+                .filter(a -> {
+                    String act = a.getAction() != null ? a.getAction() : "";
+                    return act.startsWith("Validación técnico")
+                            || act.startsWith("Verificación DNI")
+                            || "REENVIO_DOCUMENTOS_TECNICO".equals(act);
+                })
+                .toList();
+
+        return ResponseEntity.ok(Map.of(
+                "tecnicos", tecnicos,
+                "eventos", eventos));
     }
 
     @PostMapping("/api/admin/tecnicos/{id}/verificar-identidad")

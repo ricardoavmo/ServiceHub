@@ -90,6 +90,7 @@ export interface BackendSolicitudResponse {
   tecnicoAsignadoId?: number;
   tecnicoNombre?: string;
   tecnicoTelefono?: string;
+  tecnicoAvatarUrl?: string;
   diagnostico?: string;
   fotoUrl?: string;
   codigo?: string;
@@ -240,6 +241,7 @@ export interface BackendContractDetail {
   negociacion?: BackendNegotiationState;
   checklist: { id: number; label: string; done: boolean }[];
   materiales: { id: number; name: string; cost: number }[];
+  evidencias?: { id: number; tipo: string; url: string; fechaSubida?: string }[];
   timeline: {
     id: number;
     status: string;
@@ -560,6 +562,16 @@ export class ApiService {
     );
   }
 
+  addExecutionPhoto(
+    contractId: number,
+    payload: { tipo: 'ANTES' | 'DESPUES'; url: string },
+  ): Observable<{ id: number; tipo: string; url: string; fechaSubida?: string }> {
+    return this.http.post<{ id: number; tipo: string; url: string; fechaSubida?: string }>(
+      `${this.base}/contratos/${contractId}/evidencias`,
+      payload,
+    );
+  }
+
   saveExecutionDetail(
     contractId: number,
     payload: {
@@ -862,6 +874,28 @@ export class ApiService {
 
   verifyProIdentityAdmin(id: number): Observable<BackendTecnicoDTO> {
     return this.http.post<BackendTecnicoDTO>(`${this.base}/admin/tecnicos/${id}/verificar-identidad`, {});
+  }
+
+  getAdminValidationHistory(): Observable<{
+    tecnicos: BackendTecnicoDTO[];
+    eventos: {
+      id: number;
+      actor: string;
+      action: string;
+      target: string;
+      timestamp: string;
+    }[];
+  }> {
+    return this.http.get<{
+      tecnicos: BackendTecnicoDTO[];
+      eventos: {
+        id: number;
+        actor: string;
+        action: string;
+        target: string;
+        timestamp: string;
+      }[];
+    }>(`${this.base}/admin/tecnicos/historial-validaciones`);
   }
 
   getPendingApplicationStatus(

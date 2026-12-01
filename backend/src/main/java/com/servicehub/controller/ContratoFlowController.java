@@ -41,6 +41,7 @@ public class ContratoFlowController {
     private final OfertaNegociacionRepository ofertaRepo;
     private final ChecklistItemRepository checklistRepo;
     private final MaterialAdicionalRepository materialRepo;
+    private final EvidenciaFotoRepository evidenciaFotoRepo;
     private final EventoTimelineRepository timelineRepo;
     private final ResenaRepository resenaRepo;
     private final TecnicoRepository tecnicoRepo;
@@ -84,6 +85,7 @@ public class ContratoFlowController {
         detalleMap.put("reprogramaciones", reprogramacionService.listarPropuestas(id));
         detalleMap.put("checklist", checklistRepo.findBySolicitudIdOrderByIdAsc(id));
         detalleMap.put("materiales", materialRepo.findBySolicitudIdOrderByIdAsc(id));
+        detalleMap.put("evidencias", evidenciaFotoRepo.findBySolicitudIdOrderByFechaSubidaAsc(id));
         detalleMap.put("timeline", timelineRepo.findBySolicitudIdOrderByTimestampAsc(id));
         detalleMap.put("resenas", resenaRepo.findBySolicitudId(id));
         return ResponseEntity.ok(detalleMap);
@@ -352,6 +354,36 @@ public class ContratoFlowController {
             pg.setAjusteExtraAprobado(false);
         }
         return ResponseEntity.ok(broadcast(solicitudService.toResponse(solicitudRepository.save(sol))));
+    }
+
+    @PostMapping("/{id}/evidencias")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('TECNICO') and @authz.canActAsTecnicoOnSolicitud(#id, authentication))")
+    @Transactional(rollbackFor = Exception.class)
+    public ResponseEntity<EvidenciaFoto> agregarEvidenciaFoto(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body) {
+        SolicitudServicio sol = solicitudService.findEntity(id);
+        String tipoRaw = body != null ? body.get("tipo") : null;
+        String urlRaw = body != null ? body.get("url") : null;
+        if (urlRaw == null || urlRaw.isBlank()) {
+            throw new IllegalArgumentException("La URL de la fotografía es obligatoria.");
+        }
+        String tipo = tipoRaw != null ? tipoRaw.trim().toUpperCase(java.util.Locale.ROOT) : "ANTES";
+        if (!"ANTES".equals(tipo) && !"DESPUES".equals(tipo) && !"PROBLEMA".equals(tipo)) {
+            throw new IllegalArgumentException("Tipo de evidencia inválido. Usa ANTES o DESPUES.");
+        }
+        EvidenciaFoto saved = evidenciaFotoRepo.save(EvidenciaFoto.builder()
+                .solicitud(sol)
+                .tipo(tipo)
+                .url(urlRaw.trim())
+                .build());
+        String label = "DESPUES".equals(tipo)
+                ? "Evidencia fotográfica DESPUÉS registrada"
+                : "Evidencia fotográfica ANTES registrada";
+        registrarTimeline(sol, sol.getEstado().name(), label,
+                sol.getTecnicoAsignado() != null ? sol.getTecnicoAsignado().getNombre() : "Técnico",
+                null);
+        return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED).body(saved);
     }
 
     @PutMapping("/{id}/ejecucion-detalle")

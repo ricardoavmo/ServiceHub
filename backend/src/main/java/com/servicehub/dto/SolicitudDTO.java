@@ -85,6 +85,7 @@ public class SolicitudDTO {
         private Long tecnicoAsignadoId;
         private String tecnicoNombre;
         private String tecnicoTelefono;
+        private String tecnicoAvatarUrl;
         private String diagnostico;
         private String fotoUrl;
 

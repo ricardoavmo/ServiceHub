@@ -3,8 +3,17 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { environment } from '../../../environments/environment';
 import { ProfessionalProfile } from '../../core/models/servicehub.models';
+import { ApiService, BackendTecnicoDTO } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
+
+interface ValidationAuditEvent {
+  id: number;
+  actor: string;
+  action: string;
+  target: string;
+  timestamp: string;
+}
 
 @Component({
   selector: 'app-admin-validation',
@@ -12,13 +21,48 @@ import { AppIcon } from '../../shared/icon/icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      <div>
-        <h1 class="text-2xl font-bold text-zinc-900">Validación de profesionales pendientes</h1>
-        <p class="text-sm text-zinc-600 mt-1">
-          Consulta la identidad por DNI y revisa los documentos privados firmados antes de aprobar.
-        </p>
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-zinc-900">Validación de profesionales</h1>
+          <p class="text-sm text-zinc-600 mt-1">
+            Consulta la identidad por DNI, revisa documentos privados firmados y audita el historial de decisiones.
+          </p>
+        </div>
+
+        <!-- Tabs: Pendientes / Historial -->
+        <div class="inline-flex p-1 rounded-xl bg-zinc-100 border border-zinc-200 self-start sm:self-auto">
+          <button
+            type="button"
+            (click)="activeTab.set('pending')"
+            class="px-3.5 py-2 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5"
+            [class.bg-white]="activeTab() === 'pending'"
+            [class.text-zinc-900]="activeTab() === 'pending'"
+            [class.shadow-xs]="activeTab() === 'pending'"
+            [class.text-zinc-600]="activeTab() !== 'pending'"
+          >
+            <span>Pendientes</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-orange-100 text-orange-800 font-mono-tabular text-[11px]">
+              {{ store.pendingApprovalPros().length }}
+            </span>
+          </button>
+          <button
+            type="button"
+            (click)="switchToHistory()"
+            class="px-3.5 py-2 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5"
+            [class.bg-white]="activeTab() === 'history'"
+            [class.text-zinc-900]="activeTab() === 'history'"
+            [class.shadow-xs]="activeTab() === 'history'"
+            [class.text-zinc-600]="activeTab() !== 'history'"
+          >
+            <span>Historial de validaciones</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-zinc-200 text-zinc-800 font-mono-tabular text-[11px]">
+              {{ historyPros().length }}
+            </span>
+          </button>
+        </div>
       </div>
 
+      @if (activeTab() === 'pending') {
       @if (store.pendingApprovalPros().length === 0) {
         <div class="sh-card p-10 text-center space-y-2">
           <app-icon name="shield-check" [size]="28" customClass="mx-auto text-orange-600" />
@@ -173,6 +217,184 @@ import { AppIcon } from '../../shared/icon/icon';
           }
         </div>
       }
+      }
+
+      @if (activeTab() === 'history') {
+        <div class="space-y-6">
+          <!-- Filtros del historial -->
+          <div class="sh-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+              @for (f of statusFilters; track f.value) {
+                <button
+                  type="button"
+                  (click)="historyStatusFilter.set(f.value)"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors"
+                  [class.bg-zinc-900]="historyStatusFilter() === f.value"
+                  [class.text-white]="historyStatusFilter() === f.value"
+                  [class.border-zinc-900]="historyStatusFilter() === f.value"
+                  [class.bg-white]="historyStatusFilter() !== f.value"
+                  [class.text-zinc-700]="historyStatusFilter() !== f.value"
+                  [class.border-zinc-200]="historyStatusFilter() !== f.value"
+                >
+                  {{ f.label }}
+                </button>
+              }
+            </div>
+            <div class="flex items-center gap-2">
+              <input
+                type="search"
+                [value]="historySearch()"
+                (input)="historySearch.set($any($event.target).value)"
+                placeholder="Buscar por nombre, DNI o especialidad..."
+                aria-label="Buscar en historial de validaciones"
+                class="w-full md:w-72 min-h-[38px] px-3 rounded-xl border border-zinc-200 text-xs"
+              />
+              <button
+                type="button"
+                (click)="loadValidationHistory()"
+                [disabled]="loadingHistory()"
+                class="min-h-[38px] px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 shrink-0 disabled:opacity-50"
+              >
+                {{ loadingHistory() ? 'Actualizando...' : 'Actualizar' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Técnicos evaluados -->
+          @if (loadingHistory() && historyPros().length === 0) {
+            <div class="sh-card p-8 text-center text-sm text-zinc-500">
+              Cargando historial de validaciones...
+            </div>
+          } @else if (filteredHistoryPros().length === 0) {
+            <div class="sh-card p-8 text-center space-y-1.5">
+              <p class="text-sm font-bold text-zinc-900">Sin registros para este filtro</p>
+              <p class="text-xs text-zinc-500">
+                Aquí aparecerán todos los técnicos aprobados, observados o rechazados por los administradores.
+              </p>
+            </div>
+          } @else {
+            <div class="space-y-3">
+              @for (pro of filteredHistoryPros(); track pro.id) {
+                <article class="sh-card p-5 space-y-3">
+                  <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div class="flex items-start gap-3.5 min-w-0">
+                      @if (resolveUrl(pro.avatarUrl) || resolveUrl(pro.dniUrl); as thumb) {
+                        <img
+                          [src]="thumb"
+                          [alt]="pro.nombre + ' ' + pro.apellido"
+                          class="w-12 h-12 rounded-xl object-cover border border-zinc-200 shrink-0"
+                          referrerpolicy="no-referrer"
+                        />
+                      } @else {
+                        <div class="w-12 h-12 rounded-xl bg-orange-100 text-orange-800 border border-orange-200 font-extrabold text-sm flex items-center justify-center shrink-0">
+                          {{ ((pro.nombre || '') + ' ' + (pro.apellido || '')).trim().slice(0, 2).toUpperCase() }}
+                        </div>
+                      }
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <h3 class="text-sm font-bold text-zinc-900">{{ pro.nombre }} {{ pro.apellido }}</h3>
+                          <span
+                            class="px-2 py-0.5 rounded-md text-[11px] font-bold border"
+                            [class.bg-emerald-50]="pro.approvalStatus === 'aprobado'"
+                            [class.border-emerald-200]="pro.approvalStatus === 'aprobado'"
+                            [class.text-emerald-700]="pro.approvalStatus === 'aprobado'"
+                            [class.bg-amber-50]="pro.approvalStatus === 'observado' || pro.approvalStatus === 'mas_info'"
+                            [class.border-amber-200]="pro.approvalStatus === 'observado' || pro.approvalStatus === 'mas_info'"
+                            [class.text-amber-800]="pro.approvalStatus === 'observado' || pro.approvalStatus === 'mas_info'"
+                            [class.bg-rose-50]="pro.approvalStatus === 'rechazado'"
+                            [class.border-rose-200]="pro.approvalStatus === 'rechazado'"
+                            [class.text-rose-700]="pro.approvalStatus === 'rechazado'"
+                          >
+                            {{ formatStatusLabel(pro.approvalStatus) }}
+                          </span>
+                          @if ((pro.resubmissionCount ?? 0) > 0) {
+                            <span class="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[11px] font-semibold text-blue-700">
+                              Reenvíos: {{ pro.resubmissionCount }}
+                            </span>
+                          }
+                        </div>
+                        <p class="text-xs text-zinc-600 mt-0.5">
+                          DNI {{ pro.dni || '—' }} · {{ pro.especialidadNombre || 'General' }} · {{ pro.distrito || 'Lima' }} · {{ pro.email }}
+                        </p>
+                      </div>
+                    </div>
+                    <span class="text-[11px] text-zinc-500 font-mono-tabular shrink-0">
+                      Registro: {{ pro.joinedAt || '—' }}
+                    </span>
+                  </div>
+
+                  @if (pro.approvalNote) {
+                    <div class="px-3.5 py-2.5 rounded-xl bg-zinc-50 border border-zinc-200 text-xs text-zinc-700">
+                      <span class="font-bold text-zinc-900">Observación / Nota:</span>
+                      {{ pro.approvalNote }}
+                    </div>
+                  }
+
+                  <!-- Acceso rápido a documentos privados firmados -->
+                  <div class="flex flex-wrap items-center gap-2 pt-1">
+                    @for (doc of getHistoryDocs(pro); track doc.label) {
+                      @if (resolveUrl(doc.url); as fileUrl) {
+                        <button
+                          type="button"
+                          (click)="openViewer(pro.nombre + ' ' + pro.apellido + ' · ' + doc.label, fileUrl)"
+                          class="px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 hover:border-orange-300 hover:bg-orange-50 text-[11px] font-semibold text-zinc-700 inline-flex items-center gap-1"
+                        >
+                          <app-icon name="eye" [size]="13" />
+                          <span>{{ doc.label }}</span>
+                        </button>
+                      }
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          }
+
+          <!-- Bitácora cronológica de eventos de validación -->
+          <div class="sh-card p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-zinc-900">Bitácora cronológica de validaciones</h2>
+                <p class="text-xs text-zinc-500">Registro de quién aprobó, observó, rechazó o verificó DNI en el sistema.</p>
+              </div>
+              <span class="text-xs font-mono-tabular text-zinc-500">{{ historyEvents().length }} eventos</span>
+            </div>
+
+            @if (historyEvents().length === 0) {
+              <p class="text-xs text-zinc-500 py-4 text-center">Aún no hay eventos de validación registrados.</p>
+            } @else {
+              <div class="divide-y divide-zinc-100">
+                @for (ev of historyEvents(); track ev.id) {
+                  <div class="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                      <span class="px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-800 font-bold shrink-0">
+                        {{ ev.actor }}
+                      </span>
+                      <span
+                        class="px-2 py-0.5 rounded-md font-semibold shrink-0"
+                        [class.bg-emerald-50]="ev.action.includes('aprobado')"
+                        [class.text-emerald-700]="ev.action.includes('aprobado')"
+                        [class.bg-rose-50]="ev.action.includes('rechazado')"
+                        [class.text-rose-700]="ev.action.includes('rechazado')"
+                        [class.bg-amber-50]="ev.action.includes('observado') || ev.action.includes('mas_info')"
+                        [class.text-amber-800]="ev.action.includes('observado') || ev.action.includes('mas_info')"
+                        [class.bg-blue-50]="!ev.action.includes('aprobado') && !ev.action.includes('rechazado') && !ev.action.includes('observado') && !ev.action.includes('mas_info')"
+                        [class.text-blue-700]="!ev.action.includes('aprobado') && !ev.action.includes('rechazado') && !ev.action.includes('observado') && !ev.action.includes('mas_info')"
+                      >
+                        {{ ev.action }}
+                      </span>
+                      <span class="text-zinc-700 truncate">{{ ev.target }}</span>
+                    </div>
+                    <span class="text-[11px] text-zinc-500 font-mono-tabular shrink-0">
+                      {{ formatTimestamp(ev.timestamp) }}
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
 
       <!-- Visor modal de documentos privados firmados -->
       @if (viewerUrl()) {
@@ -232,7 +454,41 @@ import { AppIcon } from '../../shared/icon/icon';
 })
 export class AdminValidation implements OnInit {
   readonly store = inject(ServiceHubStore);
+  private readonly api = inject(ApiService);
   private readonly sanitizer = inject(DomSanitizer);
+
+  readonly activeTab = signal<'pending' | 'history'>('pending');
+  readonly historyPros = signal<BackendTecnicoDTO[]>([]);
+  readonly historyEvents = signal<ValidationAuditEvent[]>([]);
+  readonly loadingHistory = signal<boolean>(false);
+  readonly historyStatusFilter = signal<'all' | 'aprobado' | 'observado' | 'rechazado'>('all');
+  readonly historySearch = signal<string>('');
+
+  readonly statusFilters: readonly { value: 'all' | 'aprobado' | 'observado' | 'rechazado'; label: string }[] = [
+    { value: 'all', label: 'Todos' },
+    { value: 'aprobado', label: 'Aprobados' },
+    { value: 'observado', label: 'Observados' },
+    { value: 'rechazado', label: 'Rechazados' },
+  ];
+
+  readonly filteredHistoryPros = computed(() => {
+    const status = this.historyStatusFilter();
+    const q = this.historySearch().trim().toLowerCase();
+    return this.historyPros().filter((p) => {
+      const st = (p.approvalStatus ?? '').toLowerCase();
+      if (status !== 'all') {
+        if (status === 'observado') {
+          if (st !== 'observado' && st !== 'mas_info') return false;
+        } else if (st !== status) {
+          return false;
+        }
+      }
+      if (!q) return true;
+      const haystack = `${p.nombre} ${p.apellido} ${p.dni ?? ''} ${p.especialidadNombre ?? ''} ${p.email ?? ''}`.toLowerCase();
+      return haystack.includes(q);
+    });
+  });
+
   readonly notesMap = signal<Record<string, string>>({});
   readonly noteErrorProId = signal<string>('');
   readonly viewerTitle = signal<string>('');
@@ -251,6 +507,57 @@ export class AdminValidation implements OnInit {
 
   ngOnInit(): void {
     this.store.syncPendingProsFromBackend();
+    this.loadValidationHistory();
+  }
+
+  switchToHistory(): void {
+    this.activeTab.set('history');
+    this.loadValidationHistory();
+  }
+
+  loadValidationHistory(): void {
+    this.loadingHistory.set(true);
+    this.api.getAdminValidationHistory().subscribe({
+      next: (res) => {
+        this.historyPros.set(res.tecnicos ?? []);
+        this.historyEvents.set(res.eventos ?? []);
+        this.loadingHistory.set(false);
+      },
+      error: () => {
+        this.loadingHistory.set(false);
+      },
+    });
+  }
+
+  getHistoryDocs(pro: BackendTecnicoDTO) {
+    return [
+      { label: 'DNI (Frente)', url: pro.dniUrl ?? '' },
+      { label: 'DNI (Reverso)', url: pro.dniBackUrl ?? '' },
+      { label: 'Selfie', url: pro.selfieUrl ?? '' },
+      { label: 'Antecedentes', url: pro.policeRecordUrl ?? '' },
+      { label: 'Certificado', url: pro.specialtyCertUrl ?? '' },
+    ];
+  }
+
+  formatStatusLabel(status?: string): string {
+    const st = (status ?? '').toLowerCase();
+    if (st === 'aprobado') return 'Aprobado';
+    if (st === 'rechazado') return 'Rechazado';
+    if (st === 'observado' || st === 'mas_info') return 'Observado';
+    return 'Pendiente';
+  }
+
+  formatTimestamp(ts?: string): string {
+    if (!ts) return '—';
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return ts.replace('T', ' ').slice(0, 16);
+    return d.toLocaleString('es-PE', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   }
 
   getDocs(pro: ProfessionalProfile) {
@@ -265,8 +572,8 @@ export class AdminValidation implements OnInit {
 
   resolveUrl(raw?: string): string | null {
     if (!raw) return null;
-    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
-    if (raw.startsWith('/api/archivos/privados') || raw.startsWith('/uploads/')) {
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('/assets/')) return raw;
+    if (raw.startsWith('/api/archivos/privados') || raw.startsWith('/api/archivos/publicos/ver') || raw.startsWith('/uploads/')) {
       return `${this.backendOrigin}${raw}`;
     }
     return null;
@@ -289,6 +596,7 @@ export class AdminValidation implements OnInit {
       'aprobado',
       this.notesMap()[pro.id]?.trim() || 'Documentación privada e identidad verificadas',
     );
+    setTimeout(() => this.loadValidationHistory(), 600);
   }
 
   rejectOrObserve(pro: ProfessionalProfile, decision: 'rechazado' | 'observado'): void {
@@ -299,6 +607,7 @@ export class AdminValidation implements OnInit {
     }
     this.noteErrorProId.set('');
     this.store.reviewProfessional(pro.id, decision, note);
+    setTimeout(() => this.loadValidationHistory(), 600);
   }
 
   getNote(proId: string): string {

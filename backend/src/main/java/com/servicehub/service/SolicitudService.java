@@ -664,6 +664,7 @@ public class SolicitudService {
                         ? s.getTecnicoAsignado().getNombre() + " " + s.getTecnicoAsignado().getApellido()
                         : null)
                 .tecnicoTelefono(s.getTecnicoAsignado() != null ? s.getTecnicoAsignado().getTelefono() : null)
+                .tecnicoAvatarUrl(s.getTecnicoAsignado() != null ? s.getTecnicoAsignado().getAvatarUrl() : null)
                 .diagnostico(s.getDiagnostico())
                 .fotoUrl(s.getFotoUrl())
                 .codigo(s.getCodigo())

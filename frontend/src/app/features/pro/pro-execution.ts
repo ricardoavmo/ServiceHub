@@ -555,11 +555,12 @@ import { ReschedulePanel } from '../../shared/reschedule-panel/reschedule-panel'
 
                       <button
                         type="button"
+                        [disabled]="completing()"
                         (click)="completeService(c.id)"
-                        class="min-h-[44px] px-5 sh-btn-primary text-xs inline-flex items-center gap-1.5"
+                        class="min-h-[44px] px-5 sh-btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <app-icon name="check-circle" [size]="16" />
-                        <span>Marcar trabajo como completado</span>
+                        <span>{{ completing() ? 'Completando...' : 'Marcar trabajo como completado' }}</span>
                       </button>
                     </div>
                   }
@@ -755,6 +756,7 @@ export class ProExecution {
   readonly showReportForm = signal(false);
   readonly uploadingBefore = signal(false);
   readonly uploadingAfter = signal(false);
+  readonly completing = signal(false);
   readonly gpsConsentGranted = signal(false);
   readonly gpsActive = signal(false);
   readonly gpsError = signal('');
@@ -998,6 +1000,10 @@ export class ProExecution {
       return url;
     }
     const backendOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+    if (url.startsWith('/uploads/public/')) {
+      const key = url.replace(/^\/uploads\//, '');
+      return `${backendOrigin}/api/archivos/publicos/ver?key=${encodeURIComponent(key)}`;
+    }
     return `${backendOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
   }
 
@@ -1007,7 +1013,7 @@ export class ProExecution {
     if (kind === 'before') this.uploadingBefore.set(true);
     else this.uploadingAfter.set(true);
 
-    this.api.uploadVerificationDocument(file).subscribe({
+    this.api.uploadPublicFile(file, 'evidencias').subscribe({
       next: (resp) => {
         if (kind === 'before') this.uploadingBefore.set(false);
         else this.uploadingAfter.set(false);
@@ -1049,14 +1055,31 @@ export class ProExecution {
   }
 
   completeService(contractId: string): void {
+    if (this.completing()) return;
+    this.completing.set(true);
     const v = this.detailForm.getRawValue();
-    if (v.diagnosis.trim() || v.notes.trim()) {
-      this.store.saveExecutionDetail(contractId, {
-        diagnosis: v.diagnosis.trim(),
-        notes: v.notes.trim(),
-      });
+    const diag = v.diagnosis.trim();
+    const notes = v.notes.trim();
+    if (diag || notes) {
+      this.store.saveExecutionDetail(
+        contractId,
+        { diagnosis: diag, notes },
+        {
+          silent: true,
+          skipReload: true,
+          onDone: (ok) => {
+            if (!ok) {
+              this.completing.set(false);
+              return;
+            }
+            this.detailForm.markAsPristine();
+            this.store.completeWork(contractId, () => this.completing.set(false));
+          },
+        },
+      );
+    } else {
+      this.store.completeWork(contractId, () => this.completing.set(false));
     }
-    this.store.completeWork(contractId);
   }
 
   submitClientRating(contractId: string): void {

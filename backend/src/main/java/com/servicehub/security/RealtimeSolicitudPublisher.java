@@ -88,6 +88,7 @@ public class RealtimeSolicitudPublisher {
                 .tecnicoAsignadoId(r.getTecnicoAsignadoId())
                 .tecnicoNombre(r.getTecnicoNombre())
                 .tecnicoTelefono(r.getTecnicoTelefono())
+                .tecnicoAvatarUrl(r.getTecnicoAvatarUrl())
                 .diagnostico(r.getDiagnostico())
                 .fotoUrl(r.getFotoUrl())
                 .codigo(r.getCodigo())

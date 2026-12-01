@@ -131,12 +131,18 @@ import { ReschedulePanel } from '../../shared/reschedule-panel/reschedule-panel'
               <div class="sh-card p-6 space-y-5">
                 <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-zinc-100">
                   <div class="flex items-center gap-3 min-w-0">
-                    <img
-                      [src]="c.proAvatarUrl"
-                      [alt]="c.proName"
-                      class="w-12 h-12 rounded-xl object-cover border border-zinc-200 shrink-0"
-                      referrerpolicy="no-referrer"
-                    />
+                    @if (c.proAvatarUrl) {
+                      <img
+                        [src]="c.proAvatarUrl"
+                        [alt]="c.proName"
+                        class="w-12 h-12 rounded-xl object-cover border border-zinc-200 shrink-0"
+                        referrerpolicy="no-referrer"
+                      />
+                    } @else {
+                      <div class="w-12 h-12 rounded-xl bg-orange-100 text-orange-800 border border-orange-200 font-extrabold text-sm flex items-center justify-center shrink-0">
+                        {{ (c.proName || 'SH').slice(0, 2).toUpperCase() }}
+                      </div>
+                    }
                     <div class="min-w-0">
                       <div class="flex flex-wrap items-center gap-2">
                         <span class="font-mono-tabular text-xs font-semibold text-zinc-500">{{ c.code }}</span>
@@ -299,29 +305,48 @@ import { ReschedulePanel } from '../../shared/reschedule-panel/reschedule-panel'
 
                 <!-- Before / After Evidence -->
                 @if (c.beforePhotos.length > 0 || c.afterPhotos.length > 0) {
-                  <div class="grid grid-cols-2 gap-3">
-                    @if (c.beforePhotos.length > 0) {
-                      <div>
-                        <p class="text-xs font-semibold text-zinc-600 mb-1.5">Foto antes</p>
-                        <img
-                          [src]="c.beforePhotos[0]"
-                          alt="Evidencia antes del servicio"
-                          class="w-full h-28 rounded-xl object-cover border border-zinc-200"
-                          referrerpolicy="no-referrer"
-                        />
-                      </div>
-                    }
-                    @if (c.afterPhotos.length > 0) {
-                      <div>
-                        <p class="text-xs font-semibold text-zinc-600 mb-1.5">Foto después</p>
-                        <img
-                          [src]="c.afterPhotos[0]"
-                          alt="Evidencia después del servicio"
-                          class="w-full h-28 rounded-xl object-cover border border-zinc-200"
-                          referrerpolicy="no-referrer"
-                        />
-                      </div>
-                    }
+                  <div class="space-y-3">
+                    <p class="text-xs font-bold text-zinc-800">Evidencias fotográficas del técnico</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      @if (c.beforePhotos.length > 0) {
+                        <div class="space-y-1.5">
+                          <p class="text-xs font-semibold text-zinc-600">
+                            Antes ({{ c.beforePhotos.length }})
+                          </p>
+                          <div class="grid grid-cols-2 gap-2">
+                            @for (photo of c.beforePhotos; track $index) {
+                              <a [href]="photo" target="_blank" rel="noopener noreferrer" class="block">
+                                <img
+                                  [src]="photo"
+                                  alt="Evidencia antes del servicio"
+                                  class="w-full h-28 rounded-xl object-cover border border-zinc-200 hover:opacity-90 transition-opacity"
+                                  referrerpolicy="no-referrer"
+                                />
+                              </a>
+                            }
+                          </div>
+                        </div>
+                      }
+                      @if (c.afterPhotos.length > 0) {
+                        <div class="space-y-1.5">
+                          <p class="text-xs font-semibold text-zinc-600">
+                            Después ({{ c.afterPhotos.length }})
+                          </p>
+                          <div class="grid grid-cols-2 gap-2">
+                            @for (photo of c.afterPhotos; track $index) {
+                              <a [href]="photo" target="_blank" rel="noopener noreferrer" class="block">
+                                <img
+                                  [src]="photo"
+                                  alt="Evidencia después del servicio"
+                                  class="w-full h-28 rounded-xl object-cover border border-zinc-200 hover:opacity-90 transition-opacity"
+                                  referrerpolicy="no-referrer"
+                                />
+                              </a>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </div>
                   </div>
                 }
 
