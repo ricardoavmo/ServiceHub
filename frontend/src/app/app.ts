@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { environment } from '../environments/environment';
 import { I18nService } from './core/i18n/i18n.service';
 import { TranslatePipe } from './core/i18n/translate.pipe';
 import { ServiceHubStore } from './core/services/servicehub-store';
@@ -46,7 +47,8 @@ export class App {
     if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('/assets/')) {
       return raw;
     }
-    return `http://localhost:8080${raw.startsWith('/') ? '' : '/'}${raw}`;
+    const backendOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+    return `${backendOrigin}${raw.startsWith('/') ? '' : '/'}${raw}`;
   });
 
   readonly navLinks = computed<NavLinkItem[]>(() => {

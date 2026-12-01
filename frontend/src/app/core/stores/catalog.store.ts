@@ -172,6 +172,31 @@ export class CatalogStore {
     });
   }
 
+  syncProByIdFromBackend(proId: string): void {
+    const numericId = Number(proId);
+    if (!Number.isFinite(numericId) || numericId <= 0) return;
+    this.api.getProById(numericId).subscribe({
+      next: (dto) => {
+        const mapped = this.mapBackendPro(dto);
+        this.professionals.update((list) => {
+          const existing = list.find((p) => p.id === mapped.id);
+          const merged: ProfessionalProfile = existing
+            ? {
+                ...mapped,
+                portfolio: existing.portfolio.length ? existing.portfolio : mapped.portfolio,
+                reviews: existing.reviews.length ? existing.reviews : mapped.reviews,
+                reviewCount: existing.reviews.length ? existing.reviewCount : mapped.reviewCount,
+              }
+            : mapped;
+          return existing
+            ? list.map((p) => (p.id === mapped.id ? merged : p))
+            : [...list, merged];
+        });
+      },
+      error: noop,
+    });
+  }
+
   syncActiveClientFromBackend(clientId: number): void {
     this.api.getClientById(clientId).subscribe({
       next: (cli) => this.applyBackendClient(cli),

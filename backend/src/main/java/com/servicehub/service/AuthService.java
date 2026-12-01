@@ -57,6 +57,14 @@ public class AuthService {
                         return null;
                 String clean = nombre.trim();
                 return distritoRepository.findByNombreIgnoreCase(clean)
+                                .map(existing -> {
+                                        if (!isBlank(ciudad) && (isBlank(existing.getZona())
+                                                        || "Lima Metropolitana".equalsIgnoreCase(existing.getZona()))) {
+                                                existing.setZona(ciudad.trim());
+                                                return distritoRepository.save(existing);
+                                        }
+                                        return existing;
+                                })
                                 .orElseGet(() -> distritoRepository
                                                 .save(com.servicehub.model.Distrito.builder()
                                                                 .nombre(clean)
@@ -439,8 +447,20 @@ public class AuthService {
                                 cli.setAvatarUrl(req.getAvatarUrl().trim());
                         }
                         clienteRepository.save(cli);
-                } else if (usuario.getRol() == Rol.TECNICO && usuario.getTecnico() != null) {
+                } else if (usuario.getRol() == Rol.TECNICO) {
                         Tecnico tec = usuario.getTecnico();
+                        if (tec == null) {
+                                tec = tecnicoRepository.findByDni(usuario.getUsername())
+                                                .or(() -> tecnicoRepository.findByEmailIgnoreCase(usuario.getUsername()))
+                                                .orElse(null);
+                                if (tec != null) {
+                                        usuario.setTecnico(tec);
+                                        usuarioRepository.save(usuario);
+                                }
+                        }
+                        if (tec == null) {
+                                throw new ResourceNotFoundException("No se encontró el perfil de técnico asociado a la cuenta");
+                        }
                         if (!isBlank(req.getEmail())) {
                                 String email = req.getEmail().trim();
                                 if (!email.equalsIgnoreCase(tec.getEmail() != null ? tec.getEmail().trim() : "")) {
@@ -492,6 +512,12 @@ public class AuthService {
                                 if (tec.getDistrito() != null) {
                                         set.add(tec.getDistrito());
                                 }
+                                tec.setDistritosCobertura(set);
+                        } else if (tec.getDistrito() != null) {
+                                java.util.Set<com.servicehub.model.Distrito> set = tec.getDistritosCobertura() != null
+                                                ? new java.util.HashSet<>(tec.getDistritosCobertura())
+                                                : new java.util.HashSet<>();
+                                set.add(tec.getDistrito());
                                 tec.setDistritosCobertura(set);
                         }
                         if (req.getSpecialties() != null && !req.getSpecialties().isEmpty()) {

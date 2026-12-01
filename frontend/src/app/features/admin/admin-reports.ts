@@ -10,6 +10,7 @@ import {
 import { ApiService, BackendWithdrawalRequest } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AppIcon } from '../../shared/icon/icon';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-admin-reports',
@@ -576,7 +577,8 @@ export class AdminReports implements OnInit {
   resolveBackendUrl(url: unknown): string {
     const s = String(url ?? '');
     if (s.startsWith('http://') || s.startsWith('https://')) return s;
-    return `http://localhost:8080${s.startsWith('/') ? '' : '/'}${s}`;
+    const backendOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+    return `${backendOrigin}${s.startsWith('/') ? '' : '/'}${s}`;
   }
 
   loadDisputesAndMetrics(): void {

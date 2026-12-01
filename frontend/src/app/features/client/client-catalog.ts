@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { HERO_BANNER_IMAGE } from '../../core/models/servicehub.models';
@@ -389,11 +389,15 @@ import { OpenRequestModal } from './open-request-modal';
     </section>
   `,
 })
-export class ClientCatalog {
+export class ClientCatalog implements OnInit {
   readonly store = inject(ServiceHubStore);
   readonly heroImg = HERO_BANNER_IMAGE;
   readonly showCatalogMap = signal(true);
   readonly showOpenRequestModal = signal(false);
+
+  ngOnInit(): void {
+    this.store.syncAvailableProsFromBackend();
+  }
 
   isFav(proId: string): boolean {
     return this.store.activeClient()?.favoriteProIds.includes(proId) ?? false;

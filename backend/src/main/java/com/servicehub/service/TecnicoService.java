@@ -131,7 +131,7 @@ public class TecnicoService {
             }
             tecnico.setEmail(dto.getEmail());
         }
-        if (dto.getDistrito() != null) tecnico.setDistrito(resolverDistrito(dto.getDistrito()));
+        if (dto.getDistrito() != null) tecnico.setDistrito(resolverDistrito(dto.getDistrito(), dto.getCiudad()));
         if (dto.getBio() != null) tecnico.setBio(dto.getBio());
         if (dto.getHorario() != null) tecnico.setHorario(dto.getHorario());
         if (dto.getTarifaBase() != null) tecnico.setTarifaBase(dto.getTarifaBase());
@@ -369,9 +369,24 @@ public class TecnicoService {
     }
 
     private com.servicehub.model.Distrito resolverDistrito(String nombre) {
+        return resolverDistrito(nombre, null);
+    }
+
+    private com.servicehub.model.Distrito resolverDistrito(String nombre, String ciudad) {
         if (nombre == null || nombre.isBlank()) return null;
         String clean = nombre.trim();
         return distritoRepository.findByNombreIgnoreCase(clean)
-                .orElseGet(() -> distritoRepository.save(com.servicehub.model.Distrito.builder().nombre(clean).build()));
+                .map(existing -> {
+                    if (ciudad != null && !ciudad.isBlank() && (existing.getZona() == null || existing.getZona().isBlank()
+                            || "Lima Metropolitana".equalsIgnoreCase(existing.getZona()))) {
+                        existing.setZona(ciudad.trim());
+                        return distritoRepository.save(existing);
+                    }
+                    return existing;
+                })
+                .orElseGet(() -> distritoRepository.save(com.servicehub.model.Distrito.builder()
+                        .nombre(clean)
+                        .zona(ciudad != null && !ciudad.isBlank() ? ciudad.trim() : "Lima")
+                        .build()));
     }
 }

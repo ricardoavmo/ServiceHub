@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-dispute-panel',
@@ -166,7 +167,8 @@ export class DisputePanel {
   resolveUrl(url: unknown): string {
     const s = String(url ?? '');
     if (s.startsWith('http://') || s.startsWith('https://')) return s;
-    return `http://localhost:8080${s.startsWith('/') ? '' : '/'}${s}`;
+    const backendOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+    return `${backendOrigin}${s.startsWith('/') ? '' : '/'}${s}`;
   }
 
   onFileSelected(ev: Event): void {

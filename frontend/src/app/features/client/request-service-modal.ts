@@ -1,5 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, PLATFORM_ID, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, PLATFORM_ID, computed, effect, inject, input, output, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import {
   AbstractControl,
@@ -441,15 +441,33 @@ export class RequestServiceModal implements OnInit {
     { validators: [futureDateTimeValidator] },
   );
 
+  constructor() {
+    effect(() => {
+      const pro = this.professional();
+      const hasDistricts = this.store.districtsList().length > 0;
+      const allowed = this.allowedDistricts();
+      const currentDist = this.form.controls.district.value;
+      const districtStillAllowed = !!currentDist && allowed.includes(currentDist);
+
+      if (districtStillAllowed && (this.form.controls.city.dirty || this.form.controls.district.dirty)) {
+        return;
+      }
+
+      const clientDistrict = this.store.activeClient()?.district;
+      const nextDistrict =
+        clientDistrict && allowed.includes(clientDistrict)
+          ? clientDistrict
+          : (pro.primaryDistrict && allowed.includes(pro.primaryDistrict)
+              ? pro.primaryDistrict
+              : (allowed[0] ?? pro.primaryDistrict));
+      const nextCity = hasDistricts
+        ? this.store.getCityForDistrict(nextDistrict)
+        : (pro.primaryCity || this.store.getCityForDistrict(nextDistrict));
+      this.form.patchValue({ city: nextCity, district: nextDistrict }, { emitEvent: false });
+    });
+  }
+
   ngOnInit(): void {
-    const allowed = this.allowedDistricts();
-    const clientDistrict = this.store.activeClient()?.district;
-    const initialDistrict =
-      clientDistrict && allowed.includes(clientDistrict)
-        ? clientDistrict
-        : (allowed[0] ?? this.professional().primaryDistrict);
-    const initialCity = this.store.getCityForDistrict(initialDistrict);
-    this.form.patchValue({ city: initialCity, district: initialDistrict });
     this.destroyRef.onDestroy(() => {
       if (this.debounceTimer) clearTimeout(this.debounceTimer);
     });

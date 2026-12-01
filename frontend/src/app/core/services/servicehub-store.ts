@@ -504,6 +504,9 @@ export class ServiceHubStore {
   syncAvailableProsFromBackend(): void {
     this.catalogStore.syncAvailableProsFromBackend();
   }
+  syncProByIdFromBackend(proId: string): void {
+    this.catalogStore.syncProByIdFromBackend(proId);
+  }
   syncActiveClientFromBackend(clientId: number): void {
     this.catalogStore.syncActiveClientFromBackend(clientId);
   }

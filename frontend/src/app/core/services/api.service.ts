@@ -355,6 +355,10 @@ export class ApiService {
     return this.http.get<BackendTecnicoDTO[]>(`${this.base}/tecnicos/disponibles`);
   }
 
+  getProById(id: number): Observable<BackendTecnicoDTO> {
+    return this.http.get<BackendTecnicoDTO>(`${this.base}/tecnicos/${id}`);
+  }
+
   getMyProProfile(): Observable<BackendTecnicoDTO> {
     return this.http.get<BackendTecnicoDTO>(`${this.base}/tecnicos/mi-perfil`);
   }

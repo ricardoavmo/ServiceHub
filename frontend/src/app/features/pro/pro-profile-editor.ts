@@ -140,7 +140,7 @@ import { NotificationPreferencesPanel } from '../../shared/notification-preferen
                     class="w-full min-h-[42px] px-3.5 rounded-xl border border-zinc-200 bg-white text-sm"
                   >
                     @for (city of store.citiesList(); track city) {
-                      <option [value]="city">{{ city }}</option>
+                      <option [value]="city" [selected]="city === selectedCity()">{{ city }}</option>
                     }
                   </select>
                 </div>
@@ -154,7 +154,7 @@ import { NotificationPreferencesPanel } from '../../shared/notification-preferen
                     class="w-full min-h-[42px] px-3.5 rounded-xl border border-zinc-200 bg-white text-sm"
                   >
                     @for (dist of districtsForBaseCity(); track dist) {
-                      <option [value]="dist">{{ dist }}</option>
+                      <option [value]="dist" [selected]="dist === profileForm.controls.distrito.value">{{ dist }}</option>
                     }
                   </select>
                 </div>
@@ -490,9 +490,12 @@ export class ProProfileEditor implements OnInit {
   readonly errorMessage = signal('');
   private hydratedId = '';
 
-  readonly districtsForBaseCity = computed(() =>
-    this.store.getDistrictsByCity(this.selectedCity()),
-  );
+  readonly districtsForBaseCity = computed(() => {
+    const list = this.store.getDistrictsByCity(this.selectedCity());
+    if (list.length > 0) return list;
+    const current = this.store.activePro()?.primaryDistrict;
+    return current ? [current] : [];
+  });
 
   readonly portfolioDistricts = computed(() =>
     this.store.getDistrictsByCity(this.portfolioCity()),
@@ -527,9 +530,11 @@ export class ProProfileEditor implements OnInit {
   constructor() {
     effect(() => {
       const pro = this.store.activePro();
-      if (pro && pro.id !== this.hydratedId) {
+      if (!pro) return;
+      if (this.store.districtsList().length === 0 && !pro.primaryDistrict) return;
+      const city = pro.primaryCity || this.store.getCityForDistrict(pro.primaryDistrict) || 'Lima';
+      if (pro.id !== this.hydratedId) {
         this.hydratedId = pro.id;
-        const city = pro.primaryCity || this.store.getCityForDistrict(pro.primaryDistrict) || 'Lima';
         this.selectedCity.set(city);
         this.selectedSpecialties.set([...pro.specialties]);
         this.selectedDistricts.set([...pro.coverageDistricts]);
@@ -545,6 +550,13 @@ export class ProProfileEditor implements OnInit {
           schedule: pro.schedule ?? 'Lun a Sáb · 08:00 - 19:00',
           bio: pro.bio ?? '',
         });
+        this.profileForm.markAsPristine();
+      } else if (!this.profileForm.dirty) {
+        this.selectedCity.set(city);
+        this.selectedDistricts.set([...pro.coverageDistricts]);
+        if (pro.primaryDistrict) {
+          this.profileForm.controls.distrito.setValue(pro.primaryDistrict, { emitEvent: false });
+        }
       }
     });
   }
@@ -614,6 +626,20 @@ export class ProProfileEditor implements OnInit {
     this.saving.set(true);
     this.errorMessage.set('');
     const v = this.profileForm.getRawValue();
+    const previousPrimaryDistrict = this.store.activePro()?.primaryDistrict;
+    let coverage = [...this.selectedDistricts()];
+    if (
+      previousPrimaryDistrict &&
+      coverage.length === 1 &&
+      coverage[0] === previousPrimaryDistrict &&
+      v.distrito !== previousPrimaryDistrict
+    ) {
+      coverage = [v.distrito];
+    } else if (v.distrito && !coverage.includes(v.distrito)) {
+      coverage.push(v.distrito);
+    }
+    this.selectedDistricts.set(coverage);
+
     this.store.updateMyAccountProfile(
       {
         username: v.username.trim(),
@@ -628,11 +654,13 @@ export class ProProfileEditor implements OnInit {
         horario: v.schedule.trim(),
         aniosExperiencia: Number(v.yearsExperience),
         specialties: this.selectedSpecialties(),
-        coverageDistricts: this.selectedDistricts(),
+        coverageDistricts: coverage,
       },
       (ok, err) => {
         this.saving.set(false);
-        if (!ok && err) {
+        if (ok) {
+          this.profileForm.markAsPristine();
+        } else if (err) {
           this.errorMessage.set(err);
         }
       },

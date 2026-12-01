@@ -20,6 +20,7 @@ import {
 } from '../../core/models/servicehub.models';
 import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
+import { environment } from '../../../environments/environment';
 import { AppIcon } from '../../shared/icon/icon';
 import { MapView } from '../../shared/map-view/map-view';
 import { StatusBadge } from '../../shared/status-badge/status-badge';
@@ -880,6 +881,13 @@ export class ProExecution {
 
   private startGpsWatch(contractId: string): void {
     if (!isPlatformBrowser(this.platformId)) return;
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      this.gpsError.set(
+        'El navegador móvil bloquea el GPS en HTTP (red local). Abre con HTTPS o habilita este origen en chrome://flags/#unsafely-treat-insecure-origin-as-secure.',
+      );
+      this.gpsConsentGranted.set(false);
+      return;
+    }
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       this.gpsError.set('Tu navegador no soporta geolocalización GPS.');
       this.gpsConsentGranted.set(false);
@@ -989,7 +997,8 @@ export class ProExecution {
     if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/assets/')) {
       return url;
     }
-    return `http://localhost:8080${url.startsWith('/') ? '' : '/'}${url}`;
+    const backendOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+    return `${backendOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
   }
 
   onEvidencePhotoSelected(event: Event, contractId: string, kind: 'before' | 'after'): void {

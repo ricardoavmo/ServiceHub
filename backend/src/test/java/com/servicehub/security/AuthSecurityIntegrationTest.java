@@ -22,6 +22,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -38,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -307,5 +309,42 @@ class AuthSecurityIntegrationTest {
         } finally {
             uploadedKeys.forEach(fileStorageService::delete);
         }
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("Actualizar perfil técnico persiste ciudad base, distrito base y cobertura en BD y catálogo")
+    void updateTecnicoProfilePersistsCiudadAndDistrito() throws Exception {
+        MvcResult loginRes = mockMvc.perform(post("/api/auth/login")
+                        .header("X-Forwarded-For", "198.51.100.88")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "tecnico",
+                                "password", "tecnico123"
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String tecToken = objectMapper.readTree(loginRes.getResponse().getContentAsString()).get("token").asText();
+
+        MvcResult updateRes = mockMvc.perform(put("/api/auth/mi-perfil")
+                        .header("Authorization", "Bearer " + tecToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "ciudad", "Arequipa",
+                                "distrito", "Yanahuara",
+                                "bio", "Técnico especialista con amplia experiencia en soporte."
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String refreshedToken = objectMapper.readTree(updateRes.getResponse().getContentAsString()).get("token").asText();
+
+        MvcResult perfilRes = mockMvc.perform(get("/api/tecnicos/mi-perfil")
+                        .header("Authorization", "Bearer " + refreshedToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode perfilJson = objectMapper.readTree(perfilRes.getResponse().getContentAsString());
+        assertEquals("Yanahuara", perfilJson.get("distrito").asText());
+        assertEquals("Arequipa", perfilJson.get("ciudad").asText());
+        assertTrue(perfilJson.get("coverageDistricts").toString().contains("Yanahuara"));
     }
 }

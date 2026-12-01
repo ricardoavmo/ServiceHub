@@ -335,6 +335,7 @@ export class ProfessionalDetail implements OnInit {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
+      this.store.syncProByIdFromBackend(id);
       this.store.syncProPortfolioFromBackend(id);
       this.store.syncProReviewsFromBackend(id);
     }
