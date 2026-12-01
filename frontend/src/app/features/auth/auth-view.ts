@@ -245,7 +245,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                     id="login-username"
                     type="text"
                     formControlName="username"
-                    placeholder="cliente, tecnico o admin"
+                    placeholder="Ingresa tu usuario"
                     class="w-full min-h-[46px] pl-10 pr-3.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
                   />
                 </div>
@@ -291,33 +291,6 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                 @if (loginForm.controls.password.touched && loginForm.controls.password.errors) {
                   <p class="text-xs text-rose-600 mt-1">La contraseña debe tener al menos 6 caracteres.</p>
                 }
-              </div>
-
-              <div class="pt-1">
-                <p class="text-[11px] font-semibold text-zinc-500 mb-2">Accesos rápidos de demostración</p>
-                <div class="flex flex-wrap gap-2 text-xs">
-                  <button
-                    type="button"
-                    (click)="fillDemo('cliente', 'cliente123', 'cliente')"
-                    class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-800 text-zinc-700 font-medium transition-colors"
-                  >
-                    Demo Cliente
-                  </button>
-                  <button
-                    type="button"
-                    (click)="fillDemo('tecnico', 'tecnico123', 'profesional')"
-                    class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-800 text-zinc-700 font-medium transition-colors"
-                  >
-                    Demo Técnico
-                  </button>
-                  <button
-                    type="button"
-                    (click)="fillDemo('admin', 'admin123', 'admin')"
-                    class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-800 text-zinc-700 font-medium transition-colors"
-                  >
-                    Demo Admin
-                  </button>
-                </div>
               </div>
 
               <button
@@ -1248,11 +1221,6 @@ export class AuthView {
           this.store.pushToast('error', err?.error?.error || 'Adjunta al menos un documento actualizado.');
         },
       });
-  }
-
-  fillDemo(username: string, password: string, role: UserRole): void {
-    this.selectedRole.set(role);
-    this.loginForm.patchValue({ username, password });
   }
 
   submitLogin(): void {

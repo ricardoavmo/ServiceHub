@@ -6,6 +6,7 @@
     "start": "ng serve --host 0.0.0.0 --allowed-hosts=true",
     "dev": "cross-env ng serve --port=3000 --host=0.0.0.0 --allowed-hosts=true ${DISABLE_HMR:+--live-reload=false}",
     "build": "ng build",
+    "build:vercel": "node scripts/set-env.mjs && ng build && node scripts/prepare-spa.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "e2e": "playwright test",
