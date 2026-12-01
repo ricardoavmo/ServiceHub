@@ -31,12 +31,18 @@ import { AppIcon } from '../../shared/icon/icon';
             <article class="sh-card p-6 space-y-4">
               <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
                 <div class="flex items-start gap-4">
-                  <img
-                    [src]="resolveUrl(pro.documents.selfieUrl) || pro.avatarUrl"
-                    [alt]="pro.name"
-                    class="w-16 h-16 rounded-2xl object-cover border border-zinc-200 shrink-0"
-                    referrerpolicy="no-referrer"
-                  />
+                  @if (resolveUrl(pro.documents.selfieUrl) || pro.avatarUrl; as thumbUrl) {
+                    <img
+                      [src]="thumbUrl"
+                      [alt]="pro.name"
+                      class="w-16 h-16 rounded-2xl object-cover border border-zinc-200 shrink-0"
+                      referrerpolicy="no-referrer"
+                    />
+                  } @else {
+                    <div class="w-16 h-16 rounded-2xl bg-orange-100 text-orange-800 border border-orange-200 font-extrabold text-lg flex items-center justify-center shrink-0">
+                      {{ pro.name.slice(0, 2).toUpperCase() }}
+                    </div>
+                  }
                   <div>
                     <div class="flex flex-wrap items-center gap-2">
                       <h2 class="text-lg font-bold text-zinc-900">{{ pro.name }}</h2>

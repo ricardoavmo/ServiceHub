@@ -8,7 +8,10 @@ import java.time.Duration;
  */
 public interface AuthRateLimiter {
 
-    record Decision(boolean allowed, long retryAfterSeconds) {
+    record Decision(boolean allowed, long retryAfterSeconds, int remainingAttempts) {
+        public Decision(boolean allowed, long retryAfterSeconds) {
+            this(allowed, retryAfterSeconds, 0);
+        }
     }
 
     /** Verifica si la clave está actualmente bloqueada (sin incrementar el contador). */

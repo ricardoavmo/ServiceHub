@@ -28,12 +28,18 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
             @for (pro of favoritePros(); track pro.id) {
               <div class="sh-card p-4 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                  <img
-                    [src]="pro.avatarUrl"
-                    [alt]="pro.name"
-                    class="w-12 h-12 rounded-xl object-cover border border-zinc-200 shrink-0"
-                    referrerpolicy="no-referrer"
-                  />
+                  @if (pro.avatarUrl) {
+                    <img
+                      [src]="pro.avatarUrl"
+                      [alt]="pro.name"
+                      class="w-12 h-12 rounded-xl object-cover border border-zinc-200 shrink-0"
+                      referrerpolicy="no-referrer"
+                    />
+                  } @else {
+                    <div class="w-12 h-12 rounded-xl bg-orange-100 text-orange-800 border border-orange-200 font-extrabold text-sm flex items-center justify-center shrink-0">
+                      {{ pro.name.slice(0, 2).toUpperCase() }}
+                    </div>
+                  }
                   <div class="min-w-0">
                     <p class="text-sm font-bold text-zinc-900 truncate">{{ pro.name }}</p>
                     <p class="text-xs text-orange-700">{{ pro.primarySpecialty }} · {{ pro.rating.toFixed(1) }}</p>

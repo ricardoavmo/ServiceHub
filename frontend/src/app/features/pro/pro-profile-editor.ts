@@ -37,12 +37,18 @@ import { NotificationPreferencesPanel } from '../../shared/notification-preferen
           >
             <!-- Avatar & Identity -->
             <div class="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-zinc-100">
-              <img
-                [src]="resolveAssetUrl(avatarPreview() || pro.avatarUrl)"
-                [alt]="pro.name"
-                class="w-20 h-20 rounded-2xl object-cover border border-zinc-200 shrink-0"
-                referrerpolicy="no-referrer"
-              />
+              @if (avatarPreview() || pro.avatarUrl) {
+                <img
+                  [src]="resolveAssetUrl(avatarPreview() || pro.avatarUrl)"
+                  [alt]="pro.name"
+                  class="w-20 h-20 rounded-2xl object-cover border border-zinc-200 shrink-0"
+                  referrerpolicy="no-referrer"
+                />
+              } @else {
+                <div class="w-20 h-20 rounded-2xl bg-orange-100 text-orange-800 border border-orange-200 font-extrabold text-xl flex items-center justify-center shrink-0">
+                  {{ pro.name.slice(0, 2).toUpperCase() }}
+                </div>
+              }
               <div class="space-y-1.5 flex-1">
                 <p class="text-base font-bold text-zinc-900">{{ pro.name }}</p>
                 <p class="text-xs text-zinc-500">
@@ -554,6 +560,9 @@ export class ProProfileEditor implements OnInit {
       } else if (!this.profileForm.dirty) {
         this.selectedCity.set(city);
         this.selectedDistricts.set([...pro.coverageDistricts]);
+        if (pro.avatarUrl) {
+          this.avatarPreview.set(pro.avatarUrl);
+        }
         if (pro.primaryDistrict) {
           this.profileForm.controls.distrito.setValue(pro.primaryDistrict, { emitEvent: false });
         }
@@ -582,8 +591,9 @@ export class ProProfileEditor implements OnInit {
     this.api.uploadPublicFile(file, 'avatares').subscribe({
       next: (resp) => {
         this.avatarPreview.set(resp.url);
-        this.uploadingPhoto.set(false);
-        this.store.pushToast('success', 'Foto cargada. Guarda los cambios para aplicarla.');
+        this.store.updateMyAccountProfile({ avatarUrl: resp.url }, () => {
+          this.uploadingPhoto.set(false);
+        });
       },
       error: (err) => {
         this.uploadingPhoto.set(false);
@@ -596,6 +606,10 @@ export class ProProfileEditor implements OnInit {
     if (!url) return '';
     if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/assets/')) {
       return url;
+    }
+    if (url.startsWith('/uploads/public/')) {
+      const key = url.replace(/^\/uploads\//, '');
+      return `${this.backendOrigin}/api/archivos/publicos/ver?key=${encodeURIComponent(key)}`;
     }
     return `${this.backendOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
   }

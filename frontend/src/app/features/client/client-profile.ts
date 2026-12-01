@@ -271,8 +271,9 @@ export class ClientProfileView implements OnInit {
     this.api.uploadPublicFile(file, 'avatares').subscribe({
       next: (resp) => {
         this.avatarPreview.set(resp.url);
-        this.uploadingPhoto.set(false);
-        this.store.pushToast('success', 'Foto cargada. Haz clic en «Guardar cambios» para aplicarla.');
+        this.store.updateMyAccountProfile({ avatarUrl: resp.url }, () => {
+          this.uploadingPhoto.set(false);
+        });
       },
       error: (err) => {
         this.uploadingPhoto.set(false);

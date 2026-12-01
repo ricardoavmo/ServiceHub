@@ -124,7 +124,7 @@ describe('Pruebas de componentes clave (Tarea 7)', () => {
     expect(comp.form.valid).toBe(true);
   });
 
-  it('AdminValidation impide aprobar técnico sin correo/teléfono verificados y abre visor de documento privado', () => {
+  it('AdminValidation aprueba técnico directamente sin exigir OTP y abre visor de documento privado', () => {
     TestBed.configureTestingModule({
       imports: [AdminValidation],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -134,25 +134,24 @@ describe('Pruebas de componentes clave (Tarea 7)', () => {
     const httpMock = TestBed.inject(HttpTestingController);
     httpMock.match(() => true);
 
-    const pendingUnverified = createMockPro({
+    const pendingPro = createMockPro({
       id: '305',
       name: 'Luis Postulante',
       approvalStatus: 'pendiente',
       accountStatus: 'pendiente',
-      emailVerified: true,
+      emailVerified: false,
       phoneVerified: false,
     });
-    store.professionals.set([pendingUnverified]);
+    store.professionals.set([pendingPro]);
 
     const fixture = TestBed.createComponent(AdminValidation);
     fixture.detectChanges();
     httpMock.match(() => true);
 
-    // Intentar aprobar sin teléfono verificado dispara toast de error y mantiene estado pendiente
-    fixture.componentInstance.approve(pendingUnverified);
+    // El administrador puede aprobar directamente sin requerir verificación OTP previa
+    fixture.componentInstance.approve(pendingPro);
     const lastToast = store.toasts()[store.toasts().length - 1];
-    expect(lastToast?.tone).toBe('error');
-    expect(lastToast?.text).toContain('verificar su correo y teléfono');
+    expect(lastToast?.tone).toBe('success');
 
     // Abrir visor privado PDF
     fixture.componentInstance.openViewer(

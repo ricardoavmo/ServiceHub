@@ -109,10 +109,10 @@ class TecnicoServiceTest {
     }
 
     @Test
-    @DisplayName("Aprobar técnico debe cambiar estado a DISPONIBLE y activar la cuenta del usuario")
+    @DisplayName("Aprobar técnico debe cambiar estado a DISPONIBLE y activar la cuenta del usuario sin requerir OTP")
     void testAprobarTecnicoExitoso() {
-        tecnicoPendiente.setEmailVerified(true);
-        tecnicoPendiente.setPhoneVerified(true);
+        tecnicoPendiente.setEmailVerified(false);
+        tecnicoPendiente.setPhoneVerified(false);
         when(tecnicoRepository.findById(1L)).thenReturn(Optional.of(tecnicoPendiente));
         when(usuarioRepository.findByTecnicoId(1L)).thenReturn(Optional.of(usuarioTecnico));
         when(tecnicoRepository.save(any(Tecnico.class))).thenAnswer(i -> i.getArgument(0));
@@ -122,16 +122,6 @@ class TecnicoServiceTest {
         assertEquals(EstadoTecnico.DISPONIBLE.name(), dto.getEstado());
         assertTrue(usuarioTecnico.isActivo());
         verify(usuarioRepository, times(1)).save(usuarioTecnico);
-    }
-
-    @Test
-    @DisplayName("Aprobar técnico sin correo o teléfono verificado debe lanzar IllegalStateException")
-    void testAprobarTecnicoSinVerificarLanzaExcepcion() {
-        tecnicoPendiente.setEmailVerified(true);
-        tecnicoPendiente.setPhoneVerified(false);
-        when(tecnicoRepository.findById(1L)).thenReturn(Optional.of(tecnicoPendiente));
-
-        assertThrows(IllegalStateException.class, () -> tecnicoService.aprobar(1L));
     }
 
     @Test

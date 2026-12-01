@@ -27,12 +27,18 @@ import { RequestServiceModal } from './request-service-modal';
             <div class="sh-card p-6 space-y-5">
               <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div class="flex items-start gap-4">
-                  <img
-                    [src]="p.avatarUrl"
-                    [alt]="p.name"
-                    class="w-20 h-20 rounded-2xl object-cover border border-zinc-200 shrink-0"
-                    referrerpolicy="no-referrer"
-                  />
+                  @if (p.avatarUrl) {
+                    <img
+                      [src]="p.avatarUrl"
+                      [alt]="p.name"
+                      class="w-20 h-20 rounded-2xl object-cover border border-zinc-200 shrink-0"
+                      referrerpolicy="no-referrer"
+                    />
+                  } @else {
+                    <div class="w-20 h-20 rounded-2xl bg-orange-100 text-orange-800 border border-orange-200 font-extrabold text-xl flex items-center justify-center shrink-0">
+                      {{ p.name.slice(0, 2).toUpperCase() }}
+                    </div>
+                  }
                   <div>
                     <div class="flex flex-wrap items-center gap-2">
                       <h1 class="text-xl sm:text-2xl font-bold text-zinc-900">{{ p.name }}</h1>

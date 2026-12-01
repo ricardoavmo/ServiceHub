@@ -121,7 +121,7 @@ public class LocalFileStorageService implements FileStorageService {
         if (!objectKey.startsWith(StorageScope.PUBLIC.getPrefix() + "/")) {
             throw new IllegalArgumentException("Solo objetos bajo prefijo public/ tienen URL pública directa.");
         }
-        return "/uploads/" + objectKey;
+        return "/api/archivos/publicos/ver?key=" + URLEncoder.encode(objectKey, StandardCharsets.UTF_8);
     }
 
     /** Verifica firma HMAC y expiración de una URL prefirmada local. */

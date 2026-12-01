@@ -186,7 +186,7 @@ public class AuthController {
 
     /** Endpoint público de autenticación (login) con límite anti fuerza bruta por usuario + IP. */
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(
+    public ResponseEntity<?> login(
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest) {
         String username = request.getUsername().trim().toLowerCase(Locale.ROOT);
@@ -198,7 +198,8 @@ public class AuthController {
         if (!preCheck.allowed()) {
             logRateLimitBlock("login", rateKey);
             throw new RateLimitExceededException(
-                    "Demasiados intentos fallidos. Intenta nuevamente más tarde.",
+                    "Demasiados intentos fallidos. Podrás volver a intentar en "
+                            + formatRetryAfter(preCheck.retryAfterSeconds()) + ".",
                     preCheck.retryAfterSeconds());
         }
 
@@ -206,10 +207,44 @@ public class AuthController {
             AuthResponse response = authService.login(request);
             rateLimiter.reset("login", rateKey);
             return ResponseEntity.ok(response);
-        } catch (BadCredentialsException | CuentaNoActivaException ex) {
+        } catch (BadCredentialsException ex) {
+            AuthRateLimiter.Decision afterFail = rateLimiter.recordAttempt(
+                    "login", rateKey, LOGIN_MAX_ATTEMPTS, RATE_LIMIT_WINDOW);
+            int remaining = afterFail.remainingAttempts();
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("error", "Unauthorized");
+            body.put("remainingAttempts", remaining);
+            body.put("maxAttempts", LOGIN_MAX_ATTEMPTS);
+            if (remaining <= 0) {
+                long retryAfter = Math.max(1L, afterFail.retryAfterSeconds());
+                body.put("retryAfterSeconds", retryAfter);
+                body.put("message", "Credenciales inválidas. Has agotado tus " + LOGIN_MAX_ATTEMPTS
+                        + " intentos; podrás volver a intentar en " + formatRetryAfter(retryAfter) + ".");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .header("Retry-After", String.valueOf(retryAfter))
+                        .body(body);
+            }
+            String intentoLabel = remaining == 1 ? "intento" : "intentos";
+            body.put("message", "Usuario o contraseña incorrectos. Te quedan " + remaining + " "
+                    + intentoLabel + " antes del bloqueo temporal.");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+        } catch (CuentaNoActivaException ex) {
             rateLimiter.recordAttempt("login", rateKey, LOGIN_MAX_ATTEMPTS, RATE_LIMIT_WINDOW);
             throw ex;
         }
+    }
+
+    private static String formatRetryAfter(long totalSeconds) {
+        long secs = Math.max(1L, totalSeconds);
+        long minutes = secs / 60;
+        long remSeconds = secs % 60;
+        if (minutes <= 0) {
+            return secs + (secs == 1 ? " segundo" : " segundos");
+        }
+        if (remSeconds == 0) {
+            return minutes + (minutes == 1 ? " minuto" : " minutos");
+        }
+        return minutes + " min " + remSeconds + " s";
     }
 
     /** Solicitud de recuperación de contraseña. Siempre devuelve 200 con el mismo mensaje genérico. */

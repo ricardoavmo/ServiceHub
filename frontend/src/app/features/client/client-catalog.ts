@@ -315,12 +315,18 @@ import { OpenRequestModal } from './open-request-modal';
               <div class="space-y-3.5">
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex items-start gap-3.5 min-w-0">
-                    <img
-                      [src]="pro.avatarUrl"
-                      [alt]="pro.name"
-                      class="pro-avatar shrink-0"
-                      referrerpolicy="no-referrer"
-                    />
+                    @if (pro.avatarUrl) {
+                      <img
+                        [src]="pro.avatarUrl"
+                        [alt]="pro.name"
+                        class="pro-avatar shrink-0"
+                        referrerpolicy="no-referrer"
+                      />
+                    } @else {
+                      <div class="pro-avatar shrink-0 bg-orange-100 text-orange-800 border border-orange-200 font-extrabold text-base flex items-center justify-center">
+                        {{ pro.name.slice(0, 2).toUpperCase() }}
+                      </div>
+                    }
                     <div class="min-w-0">
                       <h3 class="text-base font-bold text-zinc-900 truncate">{{ pro.name }}</h3>
                       <p class="text-xs font-semibold text-orange-700 mt-0.5">

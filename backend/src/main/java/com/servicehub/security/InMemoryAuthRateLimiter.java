@@ -40,7 +40,7 @@ public class InMemoryAuthRateLimiter implements AuthRateLimiter {
         String compositeKey = scope + ":" + key;
         Deque<Instant> timestamps = buckets.get(compositeKey);
         if (timestamps == null) {
-            return new Decision(true, 0);
+            return new Decision(true, 0, maxAttempts);
         }
         Instant now = clock.instant();
         synchronized (timestamps) {
@@ -50,9 +50,9 @@ public class InMemoryAuthRateLimiter implements AuthRateLimiter {
                 long retryAfter = oldest != null
                         ? Math.max(1L, Duration.between(now, oldest.plus(window)).toSeconds() + 1L)
                         : window.toSeconds();
-                return new Decision(false, retryAfter);
+                return new Decision(false, retryAfter, 0);
             }
-            return new Decision(true, 0);
+            return new Decision(true, 0, Math.max(0, maxAttempts - timestamps.size()));
         }
     }
 
@@ -68,10 +68,18 @@ public class InMemoryAuthRateLimiter implements AuthRateLimiter {
                 long retryAfter = oldest != null
                         ? Math.max(1L, Duration.between(now, oldest.plus(window)).toSeconds() + 1L)
                         : window.toSeconds();
-                return new Decision(false, retryAfter);
+                return new Decision(false, retryAfter, 0);
             }
             timestamps.addLast(now);
-            return new Decision(true, 0);
+            int remaining = Math.max(0, maxAttempts - timestamps.size());
+            long retryAfter = 0;
+            if (remaining == 0) {
+                Instant oldest = timestamps.peekFirst();
+                retryAfter = oldest != null
+                        ? Math.max(1L, Duration.between(now, oldest.plus(window)).toSeconds() + 1L)
+                        : window.toSeconds();
+            }
+            return new Decision(true, retryAfter, remaining);
         }
     }
 

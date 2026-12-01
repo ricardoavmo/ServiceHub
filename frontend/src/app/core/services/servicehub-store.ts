@@ -149,6 +149,13 @@ export class ServiceHubStore {
     password: string,
     _fallbackRole?: UserRole,
     onSuccess?: (role: UserRole) => void,
+    onError?: (info: {
+      message: string;
+      status?: number;
+      remainingAttempts?: number;
+      maxAttempts?: number;
+      retryAfterSeconds?: number;
+    }) => void,
   ): void {
     this.api.login(username, password).subscribe({
       next: (resp) => {
@@ -183,11 +190,26 @@ export class ServiceHubStore {
         onSuccess?.(role);
       },
       error: (err) => {
+        const body = err?.error ?? {};
+        const retryHeader = err?.headers?.get?.('Retry-After');
+        const retryAfterSeconds =
+          typeof body.retryAfterSeconds === 'number'
+            ? body.retryAfterSeconds
+            : retryHeader
+              ? Number(retryHeader)
+              : undefined;
         const msg =
-          err?.error?.message ||
-          err?.error?.error ||
+          body.message ||
+          body.error ||
           'Credenciales inválidas o no se pudo conectar. Inténtalo nuevamente.';
         this.pushToast('error', msg);
+        onError?.({
+          message: msg,
+          status: err?.status,
+          remainingAttempts: typeof body.remainingAttempts === 'number' ? body.remainingAttempts : undefined,
+          maxAttempts: typeof body.maxAttempts === 'number' ? body.maxAttempts : undefined,
+          retryAfterSeconds: Number.isFinite(retryAfterSeconds) ? retryAfterSeconds : undefined,
+        });
       },
     });
   }
@@ -383,7 +405,7 @@ export class ServiceHubStore {
       name: payload.name,
       email: payload.email,
       phone: payload.phone,
-      avatarUrl: '/assets/images/pro_gasfitero_1794952087926.jpg',
+      avatarUrl: '',
       specialties: [payload.primarySpecialty],
       primarySpecialty: payload.primarySpecialty,
       yearsExperience: payload.yearsExperience,

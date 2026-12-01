@@ -24,12 +24,18 @@ import { StatusBadge } from '../../shared/status-badge/status-badge';
         <!-- Top technician bar + Availability Switch -->
         <div class="sh-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div class="flex items-center gap-4">
-            <img
-              [src]="pro.avatarUrl"
-              [alt]="pro.name"
-              class="w-14 h-14 rounded-2xl object-cover border border-zinc-200 shrink-0"
-              referrerpolicy="no-referrer"
-            />
+            @if (pro.avatarUrl) {
+              <img
+                [src]="pro.avatarUrl"
+                [alt]="pro.name"
+                class="w-14 h-14 rounded-2xl object-cover border border-zinc-200 shrink-0"
+                referrerpolicy="no-referrer"
+              />
+            } @else {
+              <div class="w-14 h-14 rounded-2xl bg-orange-100 text-orange-800 border border-orange-200 font-extrabold text-lg flex items-center justify-center shrink-0">
+                {{ pro.name.slice(0, 2).toUpperCase() }}
+              </div>
+            }
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <h1 class="text-xl font-bold text-zinc-900">{{ pro.name }}</h1>

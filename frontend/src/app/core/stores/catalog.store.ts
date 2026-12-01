@@ -29,6 +29,10 @@ export class CatalogStore {
     if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/assets/')) {
       return url;
     }
+    if (url.startsWith('/uploads/public/')) {
+      const key = url.replace(/^\/uploads\//, '');
+      return `${this.backendOrigin}/api/archivos/publicos/ver?key=${encodeURIComponent(key)}`;
+    }
     return `${this.backendOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
   }
 
@@ -164,7 +168,10 @@ export class CatalogStore {
       next: (dto) => {
         const mapped = this.mapBackendPro(dto);
         this.auth.activeProId.set(mapped.id);
-        this.professionals.set([mapped]);
+        this.professionals.update((list) => {
+          const exists = list.some((p) => p.id === mapped.id);
+          return exists ? list.map((p) => (p.id === mapped.id ? mapped : p)) : [mapped, ...list];
+        });
       },
       error: noop,
     });
@@ -335,7 +342,7 @@ export class CatalogStore {
       name: `${t.nombre} ${t.apellido}`.trim(),
       email: t.email ?? '',
       phone: t.telefono ?? '',
-      avatarUrl: this.resolveAssetUrl(t.avatarUrl) ?? '/assets/images/pro_gasfitero_1794952087926.jpg',
+      avatarUrl: this.resolveAssetUrl(t.avatarUrl) ?? '',
       specialties: [t.especialidadNombre ?? 'General', ...(t.especialidadesAdicionales ?? [])],
       primarySpecialty: t.especialidadNombre ?? 'General',
       primarySpecialtyId: t.especialidadId,

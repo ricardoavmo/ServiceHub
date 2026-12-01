@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -293,12 +293,47 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
                 }
               </div>
 
+              @if (loginLockoutSeconds() > 0) {
+                <div
+                  role="alert"
+                  class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1"
+                >
+                  <p class="font-bold flex items-center gap-1.5">
+                    <app-icon name="shield-alert" [size]="15" />
+                    <span>Acceso bloqueado temporalmente</span>
+                  </p>
+                  <p>
+                    Has superado el límite de intentos fallidos. Podrás volver a intentar en
+                    <strong class="font-mono-tabular">{{ loginLockoutFormatted() }}</strong>.
+                  </p>
+                </div>
+              } @else if (loginError()) {
+                <div
+                  role="alert"
+                  class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1"
+                >
+                  <p class="font-semibold">{{ loginError() }}</p>
+                  @if (loginRemainingAttempts() !== null) {
+                    <p class="font-bold text-amber-950">
+                      Intentos restantes: {{ loginRemainingAttempts() }} de {{ loginMaxAttempts() }}
+                    </p>
+                  }
+                </div>
+              }
+
               <button
                 type="submit"
-                class="w-full min-h-[48px] sh-btn-primary text-sm inline-flex items-center justify-center gap-2 mt-2"
+                [disabled]="loginLockoutSeconds() > 0"
+                class="w-full min-h-[48px] sh-btn-primary text-sm inline-flex items-center justify-center gap-2 mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <app-icon name="log-in" [size]="17" />
-                <span>Ingresar a ServiceHub</span>
+                <span>
+                  {{
+                    loginLockoutSeconds() > 0
+                      ? 'Espera ' + loginLockoutFormatted() + ' para reintentar'
+                      : 'Ingresar a ServiceHub'
+                  }}
+                </span>
               </button>
 
               <p class="text-center text-xs text-zinc-500 pt-2">
@@ -900,6 +935,7 @@ export class AuthView {
   private readonly api = inject(ApiService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly mode = signal<'login' | 'register' | 'recover' | 'verify'>('login');
   readonly selectedRole = signal<UserRole>('cliente');
@@ -911,6 +947,22 @@ export class AuthView {
   readonly recoverLoading = signal<boolean>(false);
   readonly recoverMessage = signal<string>('');
   readonly recoverError = signal<string>('');
+
+  readonly loginError = signal<string>('');
+  readonly loginRemainingAttempts = signal<number | null>(null);
+  readonly loginMaxAttempts = signal<number>(5);
+  readonly loginLockoutSeconds = signal<number>(0);
+  private lockoutTimerId: ReturnType<typeof setInterval> | null = null;
+
+  readonly loginLockoutFormatted = computed(() => {
+    const total = Math.max(0, this.loginLockoutSeconds());
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    if (mins <= 0) {
+      return `${secs} ${secs === 1 ? 'segundo' : 'segundos'}`;
+    }
+    return `${mins}:${secs.toString().padStart(2, '0')} min`;
+  });
 
   readonly docsError = signal<boolean>(false);
 
@@ -1103,22 +1155,72 @@ export class AuthView {
       });
   }
 
+  private startLockoutTimer(seconds: number): void {
+    this.clearLockoutTimer();
+    const initial = Math.max(1, Math.ceil(seconds));
+    this.loginLockoutSeconds.set(initial);
+    this.lockoutTimerId = setInterval(() => {
+      const next = this.loginLockoutSeconds() - 1;
+      if (next <= 0) {
+        this.loginLockoutSeconds.set(0);
+        this.loginError.set('');
+        this.loginRemainingAttempts.set(null);
+        this.clearLockoutTimer();
+      } else {
+        this.loginLockoutSeconds.set(next);
+      }
+    }, 1000);
+    this.destroyRef.onDestroy(() => this.clearLockoutTimer());
+  }
+
+  private clearLockoutTimer(): void {
+    if (this.lockoutTimerId !== null) {
+      clearInterval(this.lockoutTimerId);
+      this.lockoutTimerId = null;
+    }
+  }
+
   submitLogin(): void {
+    if (this.loginLockoutSeconds() > 0) return;
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
       return;
     }
+    this.loginError.set('');
     const role = this.selectedRole();
     const { username, password } = this.loginForm.getRawValue();
-    this.store.loginWithBackend(username, password, role, (actualRole) => {
-      const route =
-        actualRole === 'cliente'
-          ? '/cliente'
-          : actualRole === 'profesional'
-            ? '/profesional'
-            : '/admin';
-      this.router.navigateByUrl(route);
-    });
+    this.store.loginWithBackend(
+      username,
+      password,
+      role,
+      (actualRole) => {
+        this.clearLockoutTimer();
+        this.loginLockoutSeconds.set(0);
+        this.loginError.set('');
+        this.loginRemainingAttempts.set(null);
+        const route =
+          actualRole === 'cliente'
+            ? '/cliente'
+            : actualRole === 'profesional'
+              ? '/profesional'
+              : '/admin';
+        this.router.navigateByUrl(route);
+      },
+      (errInfo) => {
+        this.loginError.set(errInfo.message);
+        if (typeof errInfo.maxAttempts === 'number') {
+          this.loginMaxAttempts.set(errInfo.maxAttempts);
+        }
+        if (typeof errInfo.remainingAttempts === 'number') {
+          this.loginRemainingAttempts.set(errInfo.remainingAttempts);
+        } else {
+          this.loginRemainingAttempts.set(null);
+        }
+        if (errInfo.retryAfterSeconds && errInfo.retryAfterSeconds > 0) {
+          this.startLockoutTimer(errInfo.retryAfterSeconds);
+        }
+      },
+    );
   }
 
   submitRegister(): void {
