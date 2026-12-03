@@ -577,6 +577,19 @@ export class ServiceHubStore {
   ): void {
     this.catalogStore.addPortfolioWork(proId, title, description, district, imageUrl);
   }
+  updatePortfolioWork(
+    proId: string,
+    workId: string,
+    title: string,
+    description: string,
+    district: string,
+    imageUrl?: string,
+  ): void {
+    this.catalogStore.updatePortfolioWork(proId, workId, title, description, district, imageUrl);
+  }
+  deletePortfolioWork(proId: string, workId: string): void {
+    this.catalogStore.deletePortfolioWork(proId, workId);
+  }
   deleteDistrict(id: number, nombre: string): void {
     this.catalogStore.deleteDistrict(id, nombre);
   }

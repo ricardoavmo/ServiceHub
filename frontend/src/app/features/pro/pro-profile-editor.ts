@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { environment } from '../../../environments/environment';
+import { PortfolioWork } from '../../core/models/servicehub.models';
 import { ApiService } from '../../core/services/api.service';
 import { ServiceHubStore } from '../../core/services/servicehub-store';
 import { AccountVerificationPrivacyPanel } from '../../shared/account-verification-privacy-panel/account-verification-privacy-panel';
@@ -344,14 +345,27 @@ import { NotificationPreferencesPanel } from '../../shared/notification-preferen
 
             <form
               [formGroup]="portfolioForm"
-              (ngSubmit)="addWork(pro.id)"
+              (ngSubmit)="submitWork(pro.id)"
               class="sh-card p-5 space-y-4"
             >
-              <div>
-                <h2 class="text-base font-bold text-zinc-900">Agregar trabajo a galería</h2>
-                <p class="text-xs text-zinc-500 mt-0.5">
-                  Muestra evidencias reales de tus servicios para generar mayor confianza en los clientes.
-                </p>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-bold text-zinc-900">
+                    {{ editingWorkId() ? 'Editar trabajo de galería' : 'Agregar trabajo a galería' }}
+                  </h2>
+                  <p class="text-xs text-zinc-500 mt-0.5">
+                    Muestra evidencias reales de tus servicios para generar mayor confianza en los clientes.
+                  </p>
+                </div>
+                @if (editingWorkId()) {
+                  <button
+                    type="button"
+                    (click)="cancelEditWork()"
+                    class="px-2.5 py-1 rounded-lg border border-zinc-200 bg-white text-[11px] font-semibold text-zinc-600 hover:bg-zinc-50 cursor-pointer shrink-0"
+                  >
+                    Cancelar
+                  </button>
+                }
               </div>
 
               <div>
@@ -458,10 +472,106 @@ import { NotificationPreferencesPanel } from '../../shared/notification-preferen
                 [disabled]="portfolioForm.invalid || !portfolioPhotoUrl() || uploadingPortfolioPhoto()"
                 class="w-full min-h-[42px] sh-btn-primary text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
-                <app-icon name="plus" [size]="15" />
-                <span>Publicar en portafolio ({{ pro.portfolio.length }})</span>
+                <app-icon [name]="editingWorkId() ? 'check' : 'plus'" [size]="15" />
+                <span>
+                  {{
+                    editingWorkId()
+                      ? 'Guardar cambios del trabajo'
+                      : 'Publicar en portafolio (' + pro.portfolio.length + ')'
+                  }}
+                </span>
               </button>
             </form>
+
+            <!-- Published Portfolio Works Management -->
+            <div class="sh-card p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-bold text-zinc-900">Mis trabajos publicados</h2>
+                  <p class="text-[11px] text-zinc-500">Así los verán los clientes en tu perfil público.</p>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-xs font-bold text-orange-800">
+                  {{ pro.portfolio.length }}
+                </span>
+              </div>
+
+              @if (pro.portfolio.length === 0) {
+                <p class="text-xs text-zinc-500 py-4 text-center rounded-xl bg-zinc-50 border border-dashed border-zinc-200">
+                  Aún no has publicado trabajos en tu galería. Agrega el primero arriba.
+                </p>
+              } @else {
+                <div class="space-y-3.5 max-h-[34rem] overflow-y-auto pr-1">
+                  @for (work of pro.portfolio; track work.id) {
+                    <article
+                      class="rounded-2xl border overflow-hidden bg-white transition-all"
+                      [class.border-orange-400]="editingWorkId() === work.id"
+                      [class.ring-2]="editingWorkId() === work.id"
+                      [class.ring-orange-100]="editingWorkId() === work.id"
+                      [class.border-zinc-200]="editingWorkId() !== work.id"
+                    >
+                      <button
+                        type="button"
+                        (click)="previewWork.set(work)"
+                        class="relative block w-full h-36 overflow-hidden group cursor-pointer text-left"
+                      >
+                        <img
+                          [src]="resolveAssetUrl(work.imageUrl)"
+                          [alt]="work.title"
+                          class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                          referrerpolicy="no-referrer"
+                        />
+                        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-white">
+                          <span class="inline-flex items-center gap-1 font-medium truncate">
+                            <app-icon name="map-pin" [size]="12" />
+                            <span>{{ work.district }}</span>
+                          </span>
+                          <span class="font-mono-tabular text-white/90 shrink-0">{{ work.completedDate }}</span>
+                        </div>
+                      </button>
+
+                      <div class="p-3.5 space-y-2.5">
+                        <div class="space-y-1">
+                          <h3 class="text-sm font-bold text-zinc-900 leading-snug">{{ work.title }}</h3>
+                          <p class="text-xs text-zinc-600 leading-relaxed line-clamp-2">
+                            {{ work.description }}
+                          </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100">
+                          <button
+                            type="button"
+                            (click)="previewWork.set(work)"
+                            class="px-2.5 py-1.5 rounded-lg bg-orange-50 border border-orange-200 text-xs font-semibold text-orange-800 hover:bg-orange-100 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                          >
+                            <app-icon name="eye" [size]="13" />
+                            <span>Vista previa</span>
+                          </button>
+
+                          <div class="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              (click)="startEditWork(work)"
+                              class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50 hover:border-zinc-300 cursor-pointer transition-colors"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              (click)="deleteWork(pro.id, work)"
+                              aria-label="Eliminar trabajo"
+                              class="px-2.5 py-1.5 rounded-lg border border-orange-200 bg-orange-50/70 text-xs font-semibold text-orange-800 hover:bg-orange-100 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <app-icon name="trash" [size]="13" />
+                              <span>Quitar</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  }
+                </div>
+              }
+            </div>
           </div>
         </div>
 
@@ -474,6 +584,81 @@ import { NotificationPreferencesPanel } from '../../shared/notification-preferen
         />
 
         <app-notification-preferences-panel />
+
+        <!-- Portfolio Work Preview Modal (same style as client view + technician actions) -->
+        @if (previewWork(); as pw) {
+          <div
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-[2px]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Vista previa del trabajo publicado"
+            tabindex="0"
+            (click)="previewWork.set(null)"
+            (keydown.escape)="previewWork.set(null)"
+          >
+            <div
+              class="w-full max-w-lg bg-white rounded-2xl border border-zinc-200 shadow-2xl overflow-hidden"
+              role="document"
+              tabindex="-1"
+              (click)="$event.stopPropagation()"
+              (keydown)="$event.stopPropagation()"
+            >
+              <div class="relative h-64 bg-zinc-100">
+                <img
+                  [src]="resolveAssetUrl(pw.imageUrl)"
+                  [alt]="pw.title"
+                  class="w-full h-full object-cover"
+                  referrerpolicy="no-referrer"
+                />
+                <button
+                  type="button"
+                  (click)="previewWork.set(null)"
+                  aria-label="Cerrar vista previa"
+                  class="absolute top-3 right-3 w-9 h-9 rounded-full bg-zinc-950/65 text-white flex items-center justify-center hover:bg-zinc-950 cursor-pointer transition-colors"
+                >
+                  <app-icon name="x" [size]="16" />
+                </button>
+              </div>
+              <div class="p-5 space-y-3">
+                <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 font-semibold">
+                    <app-icon name="map-pin" [size]="12" />
+                    <span>{{ pw.district }}</span>
+                  </span>
+                  <span class="font-mono-tabular">{{ pw.completedDate }}</span>
+                </div>
+                <h3 class="text-lg font-bold text-zinc-900">{{ pw.title }}</h3>
+                <p class="text-sm text-zinc-600 leading-relaxed whitespace-pre-line">{{ pw.description }}</p>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-100">
+                  <button
+                    type="button"
+                    (click)="deleteWork(pro.id, pw)"
+                    class="min-h-[38px] px-3.5 rounded-xl border border-orange-200 bg-orange-50/70 text-xs font-semibold text-orange-800 hover:bg-orange-100 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <app-icon name="trash" [size]="14" />
+                    <span>Quitar</span>
+                  </button>
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      (click)="startEditWork(pw); previewWork.set(null)"
+                      class="min-h-[38px] px-4 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer transition-colors"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      (click)="previewWork.set(null)"
+                      class="min-h-[38px] px-4 sh-btn-primary text-xs"
+                    >
+                      Cerrar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        }
       }
     </section>
   `,
@@ -489,6 +674,9 @@ export class ProProfileEditor implements OnInit {
   readonly portfolioCity = signal('Lima');
   readonly portfolioPhotoUrl = signal('');
   readonly uploadingPortfolioPhoto = signal(false);
+  readonly editingWorkId = signal<string | null>(null);
+  readonly previewWork = signal<PortfolioWork | null>(null);
+  private loadedPortfolioForId = '';
   readonly coverageCityFilter = signal('');
   readonly avatarPreview = signal('');
   readonly uploadingPhoto = signal(false);
@@ -539,6 +727,10 @@ export class ProProfileEditor implements OnInit {
       if (!pro) return;
       if (this.store.districtsList().length === 0 && !pro.primaryDistrict) return;
       const city = pro.primaryCity || this.store.getCityForDistrict(pro.primaryDistrict) || 'Lima';
+      if (pro.id !== this.loadedPortfolioForId) {
+        this.loadedPortfolioForId = pro.id;
+        this.store.syncProPortfolioFromBackend(pro.id);
+      }
       if (pro.id !== this.hydratedId) {
         this.hydratedId = pro.id;
         this.selectedCity.set(city);
@@ -705,15 +897,60 @@ export class ProProfileEditor implements OnInit {
     });
   }
 
-  addWork(proId: string): void {
-    if (this.portfolioForm.invalid || !this.portfolioPhotoUrl()) return;
-    const v = this.portfolioForm.getRawValue();
-    this.store.addPortfolioWork(proId, v.title, v.description, v.district, this.portfolioPhotoUrl());
+  startEditWork(work: PortfolioWork): void {
+    this.editingWorkId.set(work.id);
+    const city = this.store.getCityForDistrict(work.district) || 'Lima';
+    this.portfolioCity.set(city);
+    this.portfolioPhotoUrl.set(work.imageUrl || '');
+    this.portfolioForm.patchValue({
+      title: work.title,
+      district: work.district,
+      description: work.description,
+    });
+  }
+
+  cancelEditWork(): void {
+    this.editingWorkId.set(null);
     this.portfolioPhotoUrl.set('');
     this.portfolioForm.reset({
       title: '',
       district: this.portfolioDistricts()[0] ?? 'Miraflores',
       description: '',
     });
+  }
+
+  deleteWork(proId: string, work: PortfolioWork): void {
+    if (this.editingWorkId() === work.id) {
+      this.cancelEditWork();
+    }
+    if (this.previewWork()?.id === work.id) {
+      this.previewWork.set(null);
+    }
+    this.store.deletePortfolioWork(proId, work.id);
+  }
+
+  submitWork(proId: string): void {
+    if (this.portfolioForm.invalid || !this.portfolioPhotoUrl()) return;
+    const v = this.portfolioForm.getRawValue();
+    const editId = this.editingWorkId();
+    if (editId) {
+      this.store.updatePortfolioWork(
+        proId,
+        editId,
+        v.title.trim(),
+        v.description.trim(),
+        v.district,
+        this.portfolioPhotoUrl(),
+      );
+    } else {
+      this.store.addPortfolioWork(
+        proId,
+        v.title.trim(),
+        v.description.trim(),
+        v.district,
+        this.portfolioPhotoUrl(),
+      );
+    }
+    this.cancelEditWork();
   }
 }

@@ -494,6 +494,21 @@ export class ApiService {
     return this.http.post<BackendPortfolioWork>(`${this.base}/tecnicos/${tecnicoId}/portafolio`, payload);
   }
 
+  updateProPortfolio(
+    tecnicoId: number,
+    workId: number,
+    payload: { title: string; description: string; district: string; imageUrl?: string },
+  ): Observable<BackendPortfolioWork> {
+    return this.http.put<BackendPortfolioWork>(
+      `${this.base}/tecnicos/${tecnicoId}/portafolio/${workId}`,
+      payload,
+    );
+  }
+
+  deleteProPortfolio(tecnicoId: number, workId: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/tecnicos/${tecnicoId}/portafolio/${workId}`);
+  }
+
   getMyContracts(): Observable<BackendSolicitudResponse[]> {
     return this.http.get<BackendSolicitudResponse[]>(`${this.base}/solicitudes/mis-solicitudes`);
   }

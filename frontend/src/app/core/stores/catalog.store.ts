@@ -169,8 +169,16 @@ export class CatalogStore {
         const mapped = this.mapBackendPro(dto);
         this.auth.activeProId.set(mapped.id);
         this.professionals.update((list) => {
-          const exists = list.some((p) => p.id === mapped.id);
-          return exists ? list.map((p) => (p.id === mapped.id ? mapped : p)) : [mapped, ...list];
+          const prev = list.find((p) => p.id === mapped.id);
+          const merged = prev
+            ? {
+                ...mapped,
+                portfolio: prev.portfolio,
+                reviews: prev.reviews,
+                reviewCount: prev.reviews.length > 0 ? prev.reviewCount : mapped.reviewCount,
+              }
+            : mapped;
+          return prev ? list.map((p) => (p.id === mapped.id ? merged : p)) : [merged, ...list];
         });
       },
       error: noop,
@@ -181,8 +189,21 @@ export class CatalogStore {
     this.api.getAvailablePros().subscribe({
       next: (pros) => {
         if (pros.length > 0) {
-          const mapped = pros.map((p) => this.mapBackendPro(p));
-          this.professionals.set(mapped);
+          this.professionals.update((prevList) => {
+            const prevById = new Map(prevList.map((p) => [p.id, p]));
+            return pros.map((dto) => {
+              const mapped = this.mapBackendPro(dto);
+              const prev = prevById.get(mapped.id);
+              return prev
+                ? {
+                    ...mapped,
+                    portfolio: prev.portfolio,
+                    reviews: prev.reviews,
+                    reviewCount: prev.reviews.length > 0 ? prev.reviewCount : mapped.reviewCount,
+                  }
+                : mapped;
+            });
+          });
         }
       },
       error: noop,
@@ -529,6 +550,7 @@ export class CatalogStore {
   ): void {
     const today = new Date().toISOString().slice(0, 10);
     const resolvedImage = imageUrl && imageUrl.trim() ? imageUrl.trim() : WORK_SAMPLE_IMAGE;
+    const tempId = `pf-${Date.now()}`;
     this.professionals.update((list) =>
       list.map((p) =>
         p.id === proId
@@ -536,7 +558,7 @@ export class CatalogStore {
               ...p,
               portfolio: [
                 {
-                  id: `pf-${Date.now()}`,
+                  id: tempId,
                   title,
                   description,
                   imageUrl: resolvedImage,
@@ -554,10 +576,124 @@ export class CatalogStore {
     if (numericId !== null) {
       this.api
         .addProPortfolio(numericId, { title, description, district, imageUrl: resolvedImage })
-        .subscribe({ error: noop });
+        .subscribe({
+          next: (saved) => {
+            this.professionals.update((list) =>
+              list.map((p) =>
+                p.id === proId
+                  ? {
+                      ...p,
+                      portfolio: p.portfolio.map((w) =>
+                        w.id === tempId
+                          ? {
+                              id: String(saved.id),
+                              title: saved.title,
+                              description: saved.description,
+                              imageUrl: saved.imageUrl || resolvedImage,
+                              completedDate: saved.completedDate || today,
+                              district: saved.distrito?.nombre || district,
+                            }
+                          : w,
+                      ),
+                    }
+                  : p,
+              ),
+            );
+          },
+          error: () => {
+            this.syncProPortfolioFromBackend(proId);
+            this.notifications.pushToast('error', 'No se pudo guardar el trabajo en el servidor.');
+          },
+        });
     }
 
     this.notifications.pushToast('success', 'Trabajo agregado a tu galería de portafolio.');
+  }
+
+  updatePortfolioWork(
+    proId: string,
+    workId: string,
+    title: string,
+    description: string,
+    district: string,
+    imageUrl?: string,
+  ): void {
+    const resolvedImage = imageUrl && imageUrl.trim() ? imageUrl.trim() : undefined;
+    this.professionals.update((list) =>
+      list.map((p) =>
+        p.id === proId
+          ? {
+              ...p,
+              portfolio: p.portfolio.map((w) =>
+                w.id === workId
+                  ? {
+                      ...w,
+                      title,
+                      description,
+                      district,
+                      imageUrl: resolvedImage ?? w.imageUrl,
+                    }
+                  : w,
+              ),
+            }
+          : p,
+      ),
+    );
+
+    const numericProId = this.auth.hasBackendAuth(proId);
+    const numericWorkId = Number(workId);
+    if (numericProId !== null && Number.isFinite(numericWorkId) && numericWorkId > 0) {
+      this.api
+        .updateProPortfolio(numericProId, numericWorkId, {
+          title,
+          description,
+          district,
+          imageUrl: resolvedImage,
+        })
+        .subscribe({
+          next: () => {
+            this.notifications.pushToast('success', 'Trabajo del portafolio actualizado.');
+          },
+          error: (err) => {
+            this.syncProPortfolioFromBackend(proId);
+            this.notifications.pushToast(
+              'error',
+              err?.error?.error || 'No se pudo actualizar el trabajo del portafolio.',
+            );
+          },
+        });
+    } else {
+      this.notifications.pushToast('success', 'Trabajo del portafolio actualizado.');
+    }
+  }
+
+  deletePortfolioWork(proId: string, workId: string): void {
+    this.professionals.update((list) =>
+      list.map((p) =>
+        p.id === proId
+          ? { ...p, portfolio: p.portfolio.filter((w) => w.id !== workId) }
+          : p,
+      ),
+    );
+
+    const numericProId = this.auth.hasBackendAuth(proId);
+    const numericWorkId = Number(workId);
+    if (numericProId !== null && Number.isFinite(numericWorkId) && numericWorkId > 0) {
+      this.api.deleteProPortfolio(numericProId, numericWorkId).subscribe({
+        next: () => {
+          this.notifications.pushToast('info', 'Trabajo eliminado de tu portafolio.');
+        },
+        error: (err) => {
+          this.syncProPortfolioFromBackend(proId);
+          this.notifications.pushToast(
+            'error',
+            err?.error?.error || 'No se pudo eliminar el trabajo del portafolio.',
+          );
+        },
+      });
+    } else {
+      this.notifications.pushToast('info', 'Trabajo eliminado de tu portafolio.');
+    }
   }
 
   deleteDistrict(id: number, nombre: string): void {
